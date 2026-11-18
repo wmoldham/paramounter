@@ -21,6 +21,22 @@
   already gives the validated `ppm` (8 and 10) - and they would tighten `ppm` to 5,
   which was not tested there. Check [check_estimates()] before turning them on.
 
+* `tolerance_min_scans` also applies to the zones matched across files for the
+  instrument shifts, `mass_shift` and `rt_shift`. Those set grouping `binSize` and `bw`
+  from their largest value, so they are tolerances too, and the zones they are matched
+  on were already required to be isolated but not to be peaks. The default (`1L`)
+  leaves results unchanged, and `legacy = TRUE` ignores it.
+
+  Found on the extracellular (culture medium) run of a polarity-switching HILIC
+  Orbitrap study, negative mode, four pools, with `tolerance_isolated = TRUE` and
+  `tolerance_min_scans = 5L`. Twelve of the 13 features matched across the pools spanned
+  at most 0.52 mDa. The thirteenth, at m/z 625.825, was an isolated zone of 2-3 scans in
+  three of the pools and read 2.5 mDa high in one, which set `binSize` to 0.0026 on its
+  own - 4 ppm at m/z 625, but 26 ppm at m/z 100, where `binSize` applies just the same.
+  Dropping any one pool never helped (2.5-13 mDa). Matching only zones of 5 or more
+  scans left 11 features and a `binSize` of 0.0005, in line with the run's other three
+  measured sets (0.0005-0.0009).
+
 # paramounter 0.2.0
 
 Acts on a field report from an untargeted Orbitrap lipidomics study (438

@@ -84,7 +84,10 @@ checked <- function(check, name) {
 #'   `legacy = TRUE`.
 #' @param tolerance_min_scans Single positive integer. The *tolerance*
 #'   distributions are measured only on zones at least this many scans wide
-#'   (default `1L`, every zone). Ignored under `legacy = TRUE`.
+#'   (default `1L`, every zone). The same minimum applies to the zones matched
+#'   across files for the instrument shifts (`mass_shift`, `rt_shift`), which
+#'   are tolerances too and are always measured on isolated zones. Ignored under
+#'   `legacy = TRUE`.
 #'
 #'   The two settings answer the same problem and are meant to be used together.
 #'   On some data most measured zones are not chromatographic peaks at all: on a

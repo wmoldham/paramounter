@@ -390,6 +390,12 @@ zones that are chromatographic peaks: no neighbour in the mass bin within
 seconds. Both conditions are needed there: the isolated zones alone still had a
 95th-percentile `ppm` of 30, because an isolated 2-scan blip is still a blip.
 
+`tolerance_min_scans` also applies to the zones matched across files for `mass_shift`
+and `rt_shift`, since grouping `binSize` and `bw` come from their largest values. On a
+four-pool HILIC run of culture medium, one isolated 2-scan blip matched in every pool
+set `binSize` to 0.0026 when the other 12 matches spanned at most 0.0005; with the scan
+minimum it was 0.0005.
+
 ```r
 params <- paramounter(files, pm_config(tolerance_isolated = TRUE, tolerance_min_scans = 5))
 ```

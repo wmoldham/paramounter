@@ -135,6 +135,34 @@ test_that("tolerance zone settings restrict only the tolerance distributions", {
   expect_equal(cut@distributions$ppm, 1)
 })
 
+test_that("the scan minimum also applies to the zones matched for the shifts", {
+  # one peak (8-9 scans) and one isolated 2-scan blip, both found in both files;
+  # the blip sits 3 mDa apart between files, the peak 0.2 mDa
+  zoi <- function(mz, rt, width) {
+    data.frame(
+      ppm = c(1, 2), mz_diff = c(0.001, 0.002), width_seconds = width * 1.2,
+      width_scans = width, sn = c(50, 60), height = c(1e5, 2e5),
+      reference_mz = mz, apex_rt = rt, isolated = c(TRUE, TRUE)
+    )
+  }
+  pf <- list(
+    list(noise = c(100, 200), zoi = zoi(c(200, 300), c(100, 400), c(8L, 2L))),
+    list(noise = c(100, 200), zoi = zoi(c(200.0002, 300.003), c(102, 401), c(9L, 2L)))
+  )
+  fn <- c("a.mzML", "b.mzML")
+  all <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100))
+  wide <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_min_scans = 5L))
+  expect_equal(sort(all@distributions$mass_shift), c(0.0002, 0.003), tolerance = 1e-9)
+  expect_equal(wide@distributions$mass_shift, 0.0002, tolerance = 1e-9)
+  expect_equal(wide@distributions$rt_shift, 2)
+  # isolation is already required of matched zones, so it alone changes nothing
+  iso <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE))
+  expect_equal(iso@distributions$mass_shift, all@distributions$mass_shift)
+  # and the minimum is ignored under legacy, like the other tolerance settings
+  leg <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, legacy = TRUE, tolerance_min_scans = 5L))
+  expect_length(leg@distributions$mass_shift, 2L)
+})
+
 test_that("tolerance zone settings are ignored under legacy and fail loudly when empty", {
   zoi <- data.frame(
     ppm = c(1, 2), mz_diff = c(0.001, 0.002), width_seconds = c(1, 2),

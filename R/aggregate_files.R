@@ -64,9 +64,10 @@ compute_ppm_cutoff <- function(ppm, trim, quantile) {
 #' because the cutoff has already bounded it.
 #'
 #' Given two or more files it also derives each file's clean zones, meaning those
-#' that survived the cutoff and were flagged isolated, and runs
-#' `match_zoi_across_files()` then `estimate_instrument_shift()` to obtain the
-#' mass- and retention-time-shift distributions.
+#' that survived the cutoff and were flagged isolated (and, outside legacy, are
+#' at least `tolerance_min_scans` wide), and runs `match_zoi_across_files()` then
+#' `estimate_instrument_shift()` to obtain the mass- and retention-time-shift
+#' distributions.
 #'
 #' @param per_file List with one element per file, each the list returned by the
 #'   per-file measurement step (with numeric `noise` and a data frame `zoi`).
@@ -155,9 +156,14 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   distributions$height <- trim_distribution(kept$height, trim, "low")
 
   if (length(per_file) > 1L) {
+    # The shifts are tolerances too (they set grouping `binSize` and `bw` from
+    # their largest value), so the scan minimum applies to the zones matched
+    # across files as well. Those zones are already isolated. Without it, one
+    # isolated 2-scan blip matched in every file can set `binSize` alone.
+    min_scans <- if (config@legacy) 1L else config@tolerance_min_scans
     clean <- lapply(per_file, function(pf) {
       z <- pf$zoi
-      keep_clean <- z$ppm < cutoff & z$isolated
+      keep_clean <- z$ppm < cutoff & z$isolated & z$width_scans >= min_scans
       data.frame(mz = z$reference_mz[keep_clean], rt = z$apex_rt[keep_clean])
     })
     matched <- match_zoi_across_files(
