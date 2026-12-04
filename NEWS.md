@@ -1,11 +1,54 @@
 # paramounter (development version)
 
+Each parameter is now measured where it is used. Detection settings still come from
+the raw files. The final grouping acts on peaks that are already detected and aligned,
+which no raw file can show, so it is measured on those peaks. `legacy = TRUE` still
+reproduces the original exactly.
+
+## Changed
+
+* **The final grouping is measured on the aligned data.** `to_xcms(params, data)`,
+  given an aligned `XcmsExperiment`, returns a `group` measured on its peaks: one
+  density grouping of up to 30 injections (or `samples`) at a wide window, keeping the
+  features that are plainly one ion (found in at least 70% of injections, never twice
+  in one). The m/z window is twice the `tolerance_quantile` of their m/z range, as a
+  ppm window when the range grows with m/z and a fixed `binSize` when it does not;
+  `bw` is six times their median retention-time SD. This replaces the README's advice
+  to sweep `bw` downwards after alignment. Not available under `legacy = TRUE`, which
+  has no such step.
+
+  On a fasting study's four arms (HILIC and reversed-phase Orbitrap, both polarities)
+  the measured windows landed on the plateau that sweeping found, at the cost of one
+  grouping pass instead of 15-25. 0.2.0's grouping values, taken from the raw drift,
+  were wrong for every arm.
+
+* **Alignment is by peak groups.** `to_xcms()$retention` is now a `PeakGroupsParam`
+  (`minFraction = 0.9`, loess, `span = 0.4`), with `samples` as the alignment subset.
+  On the shipped urine data Obiwarp raised the median retention-time SD of one ion
+  across injections from 1.13 s unaligned to 2.01 s; peak groups brought it to
+  1.04 s. `legacy = TRUE` keeps the original's Obiwarp with `binSize = 1`.
+
+* **The order the README teaches is xcms's own**: detect, group (anchors only), align,
+  then group again with `to_xcms(params, data)`. 0.2.0 grouped before Obiwarp, which
+  neither uses nor drops features, so the features were built on unaligned times.
+
+* **`to_xcms()`'s arguments are `params, data, samples, sample_groups`.**
+  `sample_groups` moved from second to fourth, so pass it by name.
+
+* **Tolerances are measured on peak-like zones by default**: `tolerance_isolated =
+  TRUE` and `tolerance_min_scans = 5L` (below). On a reversed-phase Orbitrap
+  lipidomics run the default zones were blips (median 3 scans), giving `ppm` 8-10
+  where known plasma lipids scatter at most about 3 ppm, and a negative-mode
+  `peakwidth` of 5-13 s against real base widths of 24-64 s. The peak-like zones gave
+  5 ppm in both polarities. `pm_config(tolerance_isolated = FALSE,
+  tolerance_min_scans = 1)` restores 0.2.0's behaviour.
+
 ## New
 
 * `pm_config(tolerance_isolated = , tolerance_min_scans = )` restrict the zones the
   *tolerance* distributions (`ppm`, `mz_diff`, `width_seconds`) are measured on to
-  isolated zones and to zones at least that many scans wide. Both default to every zone,
-  so existing results are unchanged, and both are ignored under `legacy = TRUE`.
+  isolated zones and to zones at least that many scans wide. Both are ignored under
+  `legacy = TRUE`. They are on by default (`TRUE`, `5L`); see "Changed" above.
 
   They act on a field report from a polarity-switching HILIC Orbitrap run (1.2 s per
   scan per polarity), where most zones were not chromatographic peaks: the median zone
@@ -17,15 +60,12 @@
   enough (95th-percentile `ppm` 30): an isolated 2-scan blip is still a blip.
 
   Threshold distributions keep every zone, following the tolerance/threshold rule.
-  On the Orbitrap lipidomics data behind 0.2.0 the options are not needed - the default
-  already gives the validated `ppm` (8 and 10) - and they would tighten `ppm` to 5,
-  which was not tested there. Check [check_estimates()] before turning them on.
 
 * `tolerance_min_scans` also applies to the zones matched across files for the
   instrument shifts, `mass_shift` and `rt_shift`. Those set grouping `binSize` and `bw`
   from their largest value, so they are tolerances too, and the zones they are matched
-  on were already required to be isolated but not to be peaks. The default (`1L`)
-  leaves results unchanged, and `legacy = TRUE` ignores it.
+  on were already required to be isolated but not to be peaks. `legacy = TRUE` ignores
+  it.
 
   Found on the extracellular (culture medium) run of a polarity-switching HILIC
   Orbitrap study, negative mode, four pools, with `tolerance_isolated = TRUE` and

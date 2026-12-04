@@ -162,8 +162,8 @@ which removes single-point spikes and runs that have merged with a neighbour.
 `flag_isolated_zoi()` marks peaks that have no neighbouring peak within 300 seconds
 in the same mass bin. Only these are used in step 12, because a crowded peak cannot
 be matched reliably between files. They can optionally be the only peaks the
-tolerances are measured on as well; see
-[When most zones are not peaks](#when-most-zones-are-not-peaks).
+tolerances are measured on, which is the default; see
+[Tolerances are measured on peak-like zones](#tolerances-are-measured-on-peak-like-zones).
 
 ### Step 10. Discard unreliable peaks
 
@@ -217,15 +217,17 @@ the role the parameter plays.
 A tolerance is set from the upper end, so that it is wide enough to accommodate the
 worst-behaved genuine peak. Those that govern how a peak is built are drawn from
 `tolerance_quantile` rather than from the maximum, because a single noise-limited
-measurement should not widen the tolerance for every peak in the file. Those that
-govern grouping are still drawn from the maximum.
+measurement should not widen the tolerance for every peak in the file. The drift
+between files is drawn from the maximum, and serves only the grouping that comes
+before alignment; the final grouping is measured on the aligned peaks instead (see
+below).
 
 | measurement | xcms parameter | taken from |
 |---|---|---|
 | `ppm` | `ppm` | `tolerance_quantile` |
 | `width_seconds` | upper bound of `peakwidth` | `tolerance_quantile` |
-| `mass_shift` | `binSize` for grouping | the largest value |
-| `rt_shift` | `bw` for grouping | the largest value |
+| `mass_shift` | `binSize` for grouping before alignment | the largest value |
+| `rt_shift` | `bw` for grouping before alignment | the largest value |
 
 Under `legacy = TRUE` every tolerance is the maximum, as in the original method.
 
@@ -247,34 +249,60 @@ the range becomes 0 to the largest width rounded up plus 7, halved. It is not ap
 by default, because a lower bound of zero asks `CentWave` for peaks of no width and
 the height-to-width constant it tests was calibrated on Bruker Q-TOF counts.
 
-### Grouping parameters and retention time correction
+### Grouping is measured after alignment
 
-`bw` and `binSize` carry a caveat the others do not. They are derived from `rt_shift` and
-`mass_shift`, which are measured on the files as acquired, but they are consumed by
-`groupChromPeaks()`, which in the usual xcms order runs *after* `adjustRtime()`. Retention
-time correction exists to remove between-injection drift, so by the time grouping happens,
-much of the drift these parameters were sized against is already gone.
+`bw` and `binSize` for the final grouping are not taken from the raw files. They are
+consumed by `groupChromPeaks()`, which runs after detection *and* after retention time
+alignment, and what they have to match is the spread one ion's peaks still have once
+alignment is done. No raw file can show that. The drift paramounter measures between
+raw files is the spread *before* alignment, and grouping at it merges co-eluting
+species: on a plasma lipidomics study of 216 injections it gave `bw` 7.2 seconds where
+the residual drift after alignment was 4.8, and 32% of features held peaks spread over
+more than 20 seconds.
 
-The estimate is therefore conservative, and where alignment works well it can be
-conservative enough to matter: grouping tolerates the full uncorrected drift, so peaks the
-chromatography resolves may be collected into a single feature. In a plasma lipidomics run
-of 216 injections, `bw` was measured at 7.2 seconds while residual drift after peak group
-alignment was 4.8 seconds. At the measured value, 32% of features contained chromatographic
-peaks spread over more than 20 seconds of retention time, and inspection of the extracted
-ion chromatograms showed these to be co-eluting species merged together. Reducing `bw` to
-just below the residual drift brought that to 8%, while the detection rate in pooled
-quality control injections fell by under four percentage points.
+So `to_xcms()` is called a second time, on the aligned `XcmsExperiment`, and measures
+the grouping from its peaks:
 
-If you align before grouping, treat the residual drift as a ceiling for `bw` rather than as
-the answer, and sweep downwards from it. The negative mode of the same study had 9.6 seconds
-of residual drift, but grouping at 8 seconds still merged 15% of features; the merge rate
-only reached the positive mode's level at 6 seconds, and the quality control detection rate
-was flat the whole way down. Detection falling off is the signal that a real feature is now
-being split across injections, and it is a more direct guide than the drift figure alone.
+- It groups up to 30 injections (or `samples`) once, at a deliberately wide window, and
+  keeps the features that are plainly one ion: found in at least 70% of the injections,
+  and never twice in one.
+- The m/z window is twice the `tolerance_quantile` of those features' m/z range. The
+  factor of two is not a fit: xcms slices the m/z axis in half-steps of the window, so
+  an ion needs a window twice its range to land in one slice. When the range grows with
+  m/z, as on an Orbitrap or a Q-TOF, the window is set in ppm on a 0.5 mDa floor;
+  otherwise it is a fixed `binSize`.
+- `bw` is six times the median retention time SD of those features. The median is
+  used because the upper tail of the SD grows with the number of injections measured.
 
-The same argument applies to `binSize` for mass drift, though its effect is usually smaller.
-What this package measures is the instrument as it ran; where a later processing step removes
-part of what was measured, the parameter depending on it is worth revisiting.
+This takes one grouping pass. A message reports what was measured. The drift-based
+`group` from the first call is still used, but only for the grouping that peak-group
+alignment anchors on, before any alignment has happened.
+
+On the four arms of a fasting study (HILIC and reversed-phase Orbitrap, both
+polarities), the grouping measured on each arm's 23-28 pooled QC injections was scored on
+those injections against the windows the study had found by sweeping, and against what
+0.2.0 gave. *Well-found* counts features present in at least 70% of the pools;
+*doubled*, features holding two peaks from one pool in at least half the pools they
+appear in; *two ions*, doubled features whose two peaks differ consistently in m/z.
+
+| arm | measured | swept | well-found, measured / swept / 0.2.0 | doubled | two ions |
+|---|---|---|---|---|---|
+| HILIC pos | 0.5 mDa + 8.2 ppm, 11.9 s | 3 mDa, 15 s | 3,301 / 3,258 / 3,055 | 154 / 263 | 1 / 3 |
+| HILIC neg | 0.5 mDa + 7.2 ppm, 12.1 s | 3 mDa, 15 s | 3,831 / 3,832 / 3,560 | 252 / 358 | 0 / 4 |
+| lipid pos | 0.5 mDa + 9.5 ppm, 3.8 s | 0.5 mDa + 12 ppm, 4 s | 17,035 / 17,100 / 16,620 | 342 / 397 | 3 / 6 |
+| lipid neg | 0.5 mDa + 9.7 ppm, 4.6 s | 0.5 mDa + 12 ppm, 4 s | 8,234 / 8,222 / 5,696 | 221 / 148 | 3 / 1 |
+
+The measured grouping was never more than 0.4% below the swept well-found count, and
+above it in two arms, with fewer doubled features over the four together; 0.2.0 lost
+3-31%. The factor of
+six for `bw` was calibrated on these arms; it is the only multiple tried that held all
+four within 0.5%. Measuring took one grouping pass: 35 seconds for a HILIC arm (about
+160,000 peaks), 1.5 and 4 minutes for the lipid arms (440,000 and 720,000).
+
+Alignment itself uses peak groups (`PeakGroupsParam`), anchored on features found in
+90% of the injections or of `samples`. On the shipped urine data Obiwarp made the
+alignment worse: the median retention time SD of one ion across the five injections
+went from 1.13 seconds unaligned to 2.01 seconds, where peak groups brought it to 1.04.
 
 ## Usage
 
@@ -297,19 +325,29 @@ plot(params)
 ```
 
 `to_xcms()` returns the three parameter objects an xcms workflow needs, ready to pass
-to the corresponding functions.
+to the corresponding functions. It is called twice: once before processing, and
+again on the aligned data, where it measures the final grouping (see [Grouping is
+measured after alignment](#grouping-is-measured-after-alignment)). Here `data` is
+an `XcmsExperiment` of every injection in the study and `qc` the indices of its
+pooled QC injections.
 
 ```r
-xp <- to_xcms(params)
+xp <- to_xcms(params, samples = qc)
 
 data <- xcms::findChromPeaks(data, xp$chrom_peaks)
-data <- xcms::groupChromPeaks(data, xp$group)
+data <- xcms::groupChromPeaks(data, xp$group) # anchors for alignment
 data <- xcms::adjustRtime(data, xp$retention)
+
+xp <- to_xcms(params, data, samples = qc) # grouping measured on the aligned peaks
+data <- xcms::groupChromPeaks(data, xp$group)
 ```
+
+`samples` is optional. Without it, alignment uses every injection and grouping is
+measured on up to 30 injections spread evenly through `data`.
 
 Two or more files are required to measure instrument drift. With a single file the
 `mass_shift` and `rt_shift` distributions are empty, `to_xcms()` issues a warning,
-and the grouping parameters fall back to defaults.
+and the grouping before alignment falls back to defaults.
 
 `to_msdial()` and `to_mzmine()` return a table of parameter names and values, which
 are entered into those programs manually.
@@ -329,8 +367,8 @@ pm_config(
   match_rt_tol = 30,
   trim = 0.97,               # kept from each threshold distribution
   tolerance_quantile = 0.95, # taken from each tolerance distribution
-  tolerance_isolated = FALSE,# measure tolerances on isolated zones only
-  tolerance_min_scans = 1,   # ...and only on zones at least this many scans wide
+  tolerance_isolated = TRUE, # measure tolerances on isolated zones only
+  tolerance_min_scans = 5,   # ...and only on zones at least this many scans wide
   legacy = FALSE
 )
 ```
@@ -346,12 +384,16 @@ instrument can do.
 
 ```r
 check_estimates(params)
-#>        quantity      kind  estimate    median ratio
-#> 1           ppm tolerance 2.000e+01 5.664e+00  3.53
-#> 2       mz_diff tolerance 1.000e-02 1.523e-03  6.56
-#> 3 width_seconds tolerance 4.100e+01 5.851e+00  7.01
-#> 6         noise threshold 2.980e+02 4.640e+02  1.56
-#> 9            sn threshold 3.000e+00 1.329e+01  4.43
+#>        quantity      kind     estimate       median    ratio
+#> 8        height threshold 4.300000e+02 2.062000e+03 4.795349
+#> 9            sn threshold 3.000000e+00 1.335851e+01 4.452836
+#> 6         noise threshold 2.980000e+02 4.640000e+02 1.557047
+#> 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000
+#> 2       mz_diff tolerance 1.000000e-02 1.638480e-03 6.103218
+#> 3 width_seconds tolerance 6.700000e+01 1.795550e+01 3.731447
+#> 1           ppm tolerance 1.400000e+01 4.758270e+00 2.942246
+#> 5      rt_shift tolerance 4.944000e+00 2.852000e+00 1.733520
+#> 4    mass_shift tolerance 3.484821e-03 2.742932e-03 1.270473
 ```
 
 `ratio` is how many times further from the median the parameter sits. Read the
@@ -370,11 +412,13 @@ A large ratio here is the method working as intended. Tightening these has been
 measured to discard real features, so leave them alone unless your own data says
 otherwise.
 
-### When most zones are not peaks
+### Tolerances are measured on peak-like zones
 
 Lowering `tolerance_quantile` helps when a tolerance is set by a tail of poorly
 measured peaks. It cannot help when the bulk of the distribution is poor, which
-happens when most measured zones are not chromatographic peaks at all.
+happens when most measured zones are not chromatographic peaks at all. On both
+Orbitrap studies behind this package that was the case, so by default the tolerances
+are measured only on zones that look like peaks.
 
 On a polarity-switching HILIC Orbitrap run, with 1.2 seconds between scans of one
 polarity, the median zone was 2 scans wide and only 230 of 27,654 zones were isolated.
@@ -385,7 +429,7 @@ integrations of known metabolites came out at a fraction of their true area.
 
 `tolerance_isolated` and `tolerance_min_scans` restrict the tolerance distributions to
 zones that are chromatographic peaks: no neighbour in the mass bin within
-`isolation_gap`, and at least that many scans wide. On the same file, isolated zones of
+`isolation_gap`, and at least that many scans wide (5 by default). On the same file, isolated zones of
 5 or more scans gave a 95th-percentile `ppm` of 2.7 and peak widths from 5 to 104
 seconds. Both conditions are needed there: the isolated zones alone still had a
 95th-percentile `ppm` of 30, because an isolated 2-scan blip is still a blip.
@@ -396,17 +440,24 @@ four-pool HILIC run of culture medium, one isolated 2-scan blip matched in every
 set `binSize` to 0.0026 when the other 12 matches spanned at most 0.0005; with the scan
 minimum it was 0.0005.
 
+On a reversed-phase Orbitrap lipidomics study of human plasma (216 positive and 225
+negative injections) the unrestricted zones were blips too, with a median of 3 scans.
+They gave `ppm` 8 and 10 and, in negative mode, a `peakwidth` of 5-13 seconds, which
+would cut every real negative-mode peak (24-64 seconds at the base). The peak-like zones
+gave 5 ppm in both polarities. Measured on 22 abundant plasma lipids, a 5 ppm window
+kept at least 99.2% of every peak's area.
+
+The thresholds still use every zone, following the rule above. To measure on every
+zone, as 0.2.0 did:
+
 ```r
-params <- paramounter(files, pm_config(tolerance_isolated = TRUE, tolerance_min_scans = 5))
+params <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 1))
 ```
 
-The thresholds still use every zone, following the rule above. The options are off by
-default and are not a general improvement. On the Orbitrap lipidomics data behind 0.2.0
-the default already gives the validated `ppm`, and turning them on would tighten it
-from 8-10 to 5, a value never tested there. A zone-level `ppm` is also a narrower
-quantity than what `CentWave` bounds, which is the scan-to-scan scatter along a whole
-peak including its weak edges, so a very small value may need headroom before it is
-used.
+A zone-level `ppm` is a narrower quantity than what `CentWave` bounds, which is the
+scan-to-scan scatter along a whole peak including its weak edges. On the lipid study
+the largest step between consecutive centroids of a known peak was 7.7 ppm, at the 5%
+edges, so check `check_estimates()` when the value comes out very small.
 
 ### Reproducing the original exactly
 
@@ -419,9 +470,11 @@ implementation or reproduces it exactly.
 | a peak counts as isolated when | both neighbours are distant | only the following peak is distant |
 | matching peaks across files | takes the closest candidate | takes the first candidate in the window |
 | mass and peak-width tolerances | a quantile of the distribution | the largest value measured |
-| zones the tolerances are measured on | every zone, unless `tolerance_isolated` or `tolerance_min_scans` is set | every zone |
+| zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
-| grouping bandwidth for xcms | taken from the measured drift | fixed at 5 |
+| grouping bandwidth for xcms, before alignment | taken from the measured drift | fixed at 5 |
+| retention time alignment for xcms | peak groups (`PeakGroupsParam`) | Obiwarp, `binSize = 1` |
+| grouping after alignment, `to_xcms(params, data)` | measured on the aligned peaks | not available |
 
 The default is `FALSE`: the corrections are applied unless you ask for the original.
 Set `legacy = TRUE` when you want to compare against published results, as the next

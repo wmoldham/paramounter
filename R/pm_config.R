@@ -80,11 +80,11 @@ checked <- function(check, name) {
 #' @param tolerance_isolated Single `TRUE` or `FALSE`. When `TRUE`, the
 #'   *tolerance* distributions — `ppm`, `mz_diff` and `width_seconds` — are
 #'   measured only on isolated zones, those with no neighbour in the same mass bin
-#'   within `isolation_gap` (default `FALSE`, every zone). Ignored under
-#'   `legacy = TRUE`.
+#'   within `isolation_gap` (default `TRUE`; `FALSE` measures every zone). Ignored
+#'   under `legacy = TRUE`.
 #' @param tolerance_min_scans Single positive integer. The *tolerance*
 #'   distributions are measured only on zones at least this many scans wide
-#'   (default `1L`, every zone). The same minimum applies to the zones matched
+#'   (default `5L`; `1L` measures every zone). The same minimum applies to the zones matched
 #'   across files for the instrument shifts (`mass_shift`, `rt_shift`), which
 #'   are tolerances too and are always measured on isolated zones. Ignored under
 #'   `legacy = TRUE`.
@@ -100,6 +100,13 @@ checked <- function(check, name) {
 #'   `ppm` of 2.7 and peak widths of 5-104 s. Isolation alone was not enough - the
 #'   isolated set still had a 95th-percentile `ppm` of 30 - because an isolated
 #'   2-scan blip is still a blip.
+#'
+#'   That is why both are on by default since 0.3.0. On a reversed-phase Orbitrap
+#'   lipidomics run the default zones were also blips (median 3 scans), giving
+#'   `ppm` 8-10 where known plasma lipids scatter at most about 3 ppm, and a
+#'   negative-mode `peakwidth` of 5-13 s against real base widths of 24-64 s. The
+#'   isolated zones of at least 5 scans gave 5 ppm in both polarities, which keeps
+#'   at least 99.2% of every known lipid's area.
 #'
 #'   Only tolerances are restricted. The *threshold* distributions (`noise`,
 #'   `sn`, `height`, `width_scans`) keep every zone, because a loose threshold is
@@ -205,12 +212,12 @@ pm_config <- new_class(
     ),
     tolerance_isolated = new_property(
       class_any,
-      default = FALSE,
+      default = TRUE,
       validator = checked(check_flag, "tolerance_isolated")
     ),
     tolerance_min_scans = new_property(
       class_any,
-      default = 1L,
+      default = 5L,
       validator = checked(check_count, "tolerance_min_scans")
     ),
     legacy = new_property(

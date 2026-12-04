@@ -103,10 +103,11 @@ block above the function and re-run `document()`.
 `README.md` is knitted from `README.Rmd` — never hand-edit it either. Regenerating it
 needs pandoc, which is not installed standalone on this machine; point R at the copy
 bundled with quarto first, or `build_readme()` fails with "pandoc version 1.12.3 or
-higher is required":
+higher is required". The machine is an Intel i9, so use the `x86_64` build (the
+`aarch64` one fails with "bad CPU type"):
 
 ```sh
-export RSTUDIO_PANDOC=/Applications/quarto/bin/tools/aarch64
+export RSTUDIO_PANDOC=/Applications/quarto/bin/tools/x86_64
 Rscript -e 'devtools::build_readme()'
 ```
 
@@ -118,7 +119,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**13,540 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**13,584 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -200,6 +201,39 @@ Each translator splits into a `*_values()` / `*_table()` internal that is pure n
 software-specific objects. Missing distributions produce a named error listing which
 quantities are absent.
 
+### Each parameter is measured where it is used (0.3.0)
+
+Raw files can only tell you about stages that work on raw data. Grouping in xcms runs
+after detection *and alignment*, so its tolerances are measured on the user's aligned
+peaks instead, through a second call to the same translator:
+
+| stage | measured from | parameters |
+|---|---|---|
+| detection | raw files, `paramounter()` | ppm, peakwidth, noise, snthresh, prefilter |
+| alignment anchors | raw files, `paramounter()` | `group` from `to_xcms(params)`: raw `mass_shift`, `rt_shift` |
+| alignment | fixed settings | `retention`: `PeakGroupsParam` (Obiwarp under legacy), `samples` as subset |
+| final grouping | aligned peaks, `to_xcms(params, data)` | `group`: `binSize`/`ppm`, `bw` |
+
+`to_xcms(params, data)` calls `measure_grouping()` (same file), which runs
+`grouping_spread()` (`R/grouping_spread.R`: one `do_groupChromPeaks_density()` pass at a
+wide seed window over up to 30 injections, keeping features found in >= 70% and never
+twice in one) and `grouping_values()` (m/z window = 2 x quantile of the range, ppm form
+when the range grows with m/z; `bw` = `bw_factor` x *median* aligned RT SD). The factor
+of two in the m/z window is xcms's half-stepped slicing (`breaks_ppm(by = binSize/2,
+ppm = ppm/2)`), not a fit. `bw` uses the median because the 95th percentile of the RT SD
+followed the seed bandwidth on the 5-injection urine data, while the median did not. The
+`bw` factor was calibrated once on the fasting study's four arms; that data and the
+calibration live in `reference/fasting/` (local only). This is new method rather than a
+port, so `test-grouping_spread.R` checks it against synthetic peaks with known spread.
+
+xcms's own order is `findChromPeaks` -> `adjustRtime` -> `groupChromPeaks`.
+`adjustRtime(PeakGroupsParam)` drops the anchor features, so grouping runs again
+afterwards. Obiwarp neither uses nor drops existing features, so grouping *before*
+Obiwarp (what the 0.2.0 README taught) leaves features built on unaligned times. Peak
+groups are the default alignment: on the urine demo Obiwarp raised the median RT SD of
+one ion from 1.13 s to 2.01 s, peak groups lowered it to 1.04 s, and Will's experience
+on other studies matches.
+
 ### Validation
 
 `R/validate.R` holds internal `check_*` helpers that `stop()` on failure
@@ -215,7 +249,7 @@ Functions validate their arguments up front and error rather than silently coerc
 
 There is **one master flag**, `pm_config@legacy` (default `FALSE`), and setting it `TRUE`
 reproduces the original end-to-end rather than switching a single behaviour. It drives
-four things, each reached through its own named parameter at the call site:
+these, most reached through their own named parameter at the call site:
 
 | Effect | Where | `legacy = TRUE` | `legacy = FALSE` |
 |---|---|---|---|
@@ -225,6 +259,9 @@ four things, each reached through its own named parameter at the call site:
 | xcms grouping `bw` | `to_xcms()` | hardcoded `5` | data-driven `max(rt_shift)` |
 | Tolerance estimates | `point_estimates(tolerance_quantile=)` | trim then `max()` | quantile of untrimmed |
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
+| Tolerance zones | `aggregate_files()` | every zone | isolated, >= `tolerance_min_scans` (default 5) |
+| Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
+| Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
 
 `legacy = FALSE` gives the corrected/improved behaviour throughout. When touching any of
 these paths, keep the legacy branch intact — it is what the verbatim-port comparisons
@@ -283,14 +320,17 @@ Two asymmetries in that table worth knowing:
 - **Resolved original inconsistencies**: the demo `XCMS.R` used `integrate = 2` and
   `snthresh = 1.065`, but part 2's computed output uses `integrate = 1` and floors S/N
   at 3. We follow part 2 — the tool's actual output — not the demo script.
-- **Export policy**: exactly seven things are `@export`ed — `paramounter()`, the
-  `pm_config` and `universal_parameters` classes, `read_ms_data()`, and `to_xcms()`,
-  `to_msdial()`, `to_mzmine()`. That is precisely what the README teaches. Everything
-  else, the ten measurement steps included, is `@noRd`.
+- **Export policy**: exactly eight things are `@export`ed — `paramounter()`, the
+  `pm_config` and `universal_parameters` classes, `read_ms_data()`, `check_estimates()`,
+  and `to_xcms()`, `to_msdial()`, `to_mzmine()`. That is precisely what the README
+  teaches. Everything else, the ten measurement steps and the post-alignment grouping
+  measurement included, is `@noRd`. New capability goes behind an existing export
+  where it fits (as the grouping measurement went behind `to_xcms(params, data)`):
+  the user's ask is plug and play, without more functions to learn.
 
   Two consequences to keep in mind when editing. First, an internal function has no Rd
   topic, so **`[fn()]` links to one break `document()`** even from another `@noRd` block
-  — write `` `fn()` `` instead, and reserve `[fn()]` for the seven. Second, internals
+  — write `` `fn()` `` instead, and reserve `[fn()]` for the eight. Second, internals
   carry no `@examples`, because an example that `R CMD check` never runs goes stale
   silently; their coverage lives in `tests/` instead.
 

@@ -19,8 +19,8 @@ pm_config(
   match_rt_tol = 30,
   trim = 0.97,
   tolerance_quantile = 0.95,
-  tolerance_isolated = FALSE,
-  tolerance_min_scans = 1L,
+  tolerance_isolated = TRUE,
+  tolerance_min_scans = 5L,
   legacy = FALSE
 )
 }
@@ -85,12 +85,12 @@ taking \code{0.95} of what remains lands at \code{0.9215}, not \code{0.95}.}
 \item{tolerance_isolated}{Single \code{TRUE} or \code{FALSE}. When \code{TRUE}, the
 \emph{tolerance} distributions — \code{ppm}, \code{mz_diff} and \code{width_seconds} — are
 measured only on isolated zones, those with no neighbour in the same mass bin
-within \code{isolation_gap} (default \code{FALSE}, every zone). Ignored under
-\code{legacy = TRUE}.}
+within \code{isolation_gap} (default \code{TRUE}; \code{FALSE} measures every zone). Ignored
+under \code{legacy = TRUE}.}
 
 \item{tolerance_min_scans}{Single positive integer. The \emph{tolerance}
 distributions are measured only on zones at least this many scans wide
-(default \code{1L}, every zone). The same minimum applies to the zones matched
+(default \code{5L}; \code{1L} measures every zone). The same minimum applies to the zones matched
 across files for the instrument shifts (\code{mass_shift}, \code{rt_shift}), which
 are tolerances too and are always measured on isolated zones. Ignored under
 \code{legacy = TRUE}.
@@ -106,6 +106,13 @@ isolated zones at least 5 scans wide, the same file gave a 95th-percentile
 \code{ppm} of 2.7 and peak widths of 5-104 s. Isolation alone was not enough - the
 isolated set still had a 95th-percentile \code{ppm} of 30 - because an isolated
 2-scan blip is still a blip.
+
+That is why both are on by default since 0.3.0. On a reversed-phase Orbitrap
+lipidomics run the default zones were also blips (median 3 scans), giving
+\code{ppm} 8-10 where known plasma lipids scatter at most about 3 ppm, and a
+negative-mode \code{peakwidth} of 5-13 s against real base widths of 24-64 s. The
+isolated zones of at least 5 scans gave 5 ppm in both polarities, which keeps
+at least 99.2\% of every known lipid's area.
 
 Only tolerances are restricted. The \emph{threshold} distributions (\code{noise},
 \code{sn}, \code{height}, \code{width_scans}) keep every zone, because a loose threshold is

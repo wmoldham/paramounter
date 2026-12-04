@@ -151,9 +151,23 @@ test_that("to_xcms builds the xcms parameter objects", {
   expect_named(xp, c("chrom_peaks", "group", "retention"))
   expect_s4_class(xp$chrom_peaks, "CentWaveParam")
   expect_s4_class(xp$group, "PeakDensityParam")
-  expect_s4_class(xp$retention, "ObiwarpParam")
+  # peak-group alignment, as the fasting study aligned; no subset without samples
+  expect_s4_class(xp$retention, "PeakGroupsParam")
+  expect_identical(xp$retention@minFraction, 0.9)
+  expect_identical(xp$retention@span, 0.4)
+  expect_length(xp$retention@subset, 0L)
   # legacy = FALSE, so ppm is the tolerance quantile rather than the maximum
   expect_equal(xp$chrom_peaks@ppm, ceiling(stats::quantile(d$ppm, 0.95, names = FALSE)))
+
+  # samples become the alignment subset
+  qc <- c(3L, 10L, 17L, 24L)
+  expect_identical(to_xcms(up, samples = qc)$retention@subset, qc)
+  expect_error(to_xcms(up, samples = 1:2), "at least 3 distinct")
+
+  # legacy keeps the original's Obiwarp
+  leg <- universal_parameters(distributions = d, files = c("a", "b"), config = pm_config(legacy = TRUE))
+  expect_s4_class(to_xcms(leg)$retention, "ObiwarpParam")
+  expect_identical(to_xcms(leg)$retention@binSize, 1)
 })
 
 test_that("to_xcms warns and falls back when shifts are unavailable", {

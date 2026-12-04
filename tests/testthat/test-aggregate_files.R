@@ -108,7 +108,7 @@ test_that("tolerance zone settings restrict only the tolerance distributions", {
     isolated = c(TRUE, TRUE, TRUE, FALSE, FALSE)
   )
   pf <- list(list(noise = c(100, 200, 300), zoi = zoi))
-  all <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100))
+  all <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, tolerance_isolated = FALSE, tolerance_min_scans = 1L))
   sel <- aggregate_files(
     pf, "f.mzML",
     pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE, tolerance_min_scans = 5L)
@@ -122,10 +122,10 @@ test_that("tolerance zone settings restrict only the tolerance distributions", {
   for (q in c("noise", "width_scans", "sn", "height")) {
     expect_equal(sel@distributions[[q]], all@distributions[[q]])
   }
-  only_wide <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, tolerance_min_scans = 5L))
+  only_wide <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, tolerance_isolated = FALSE, tolerance_min_scans = 5L))
   expect_equal(sort(only_wide@distributions$ppm), c(1, 2, 3))
   # isolation alone keeps the isolated 2-scan blip (row 3)
-  only_iso <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE))
+  only_iso <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE, tolerance_min_scans = 1L))
   expect_equal(sort(only_iso@distributions$ppm), c(1, 2, 40))
   # the restriction applies after the ppm cutoff, not instead of it
   cut <- aggregate_files(
@@ -150,13 +150,13 @@ test_that("the scan minimum also applies to the zones matched for the shifts", {
     list(noise = c(100, 200), zoi = zoi(c(200.0002, 300.003), c(102, 401), c(9L, 2L)))
   )
   fn <- c("a.mzML", "b.mzML")
-  all <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100))
-  wide <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_min_scans = 5L))
+  all <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_isolated = FALSE, tolerance_min_scans = 1L))
+  wide <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_isolated = FALSE, tolerance_min_scans = 5L))
   expect_equal(sort(all@distributions$mass_shift), c(0.0002, 0.003), tolerance = 1e-9)
   expect_equal(wide@distributions$mass_shift, 0.0002, tolerance = 1e-9)
   expect_equal(wide@distributions$rt_shift, 2)
   # isolation is already required of matched zones, so it alone changes nothing
-  iso <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE))
+  iso <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE, tolerance_min_scans = 1L))
   expect_equal(iso@distributions$mass_shift, all@distributions$mass_shift)
   # and the minimum is ignored under legacy, like the other tolerance settings
   leg <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, legacy = TRUE, tolerance_min_scans = 5L))

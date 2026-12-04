@@ -21,7 +21,6 @@ URL: https://github.com/wmoldham/paramounter
 BugReports: https://github.com/wmoldham/paramounter/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 8.0.0
 Suggests: 
     faahKO,
     msdata,
@@ -43,6 +42,7 @@ Collate:
     'estimate_noise.R'
     'find_zoi.R'
     'flag_isolated_zoi.R'
+    'grouping_spread.R'
     'match_zoi_across_files.R'
     'measure_file.R'
     'paramounter-package.R'
@@ -58,3 +58,4 @@ Collate:
     'universal_parameters.R'
     'zoi_features.R'
     'zzz.R'
+Config/roxygen2/version: 8.1.2

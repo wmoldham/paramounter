@@ -85,13 +85,13 @@ test_that("tolerance zone settings thread through to the translated parameters",
   by_file <- stats::setNames(traces, files)
   reader <- function(f) by_file[[f]]
 
-  all <- paramounter(files, pm_config(), reader = reader)
-  off <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 1L), reader = reader)
+  all <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 1L), reader = reader)
   on <- paramounter(files, pm_config(tolerance_isolated = TRUE, tolerance_min_scans = 5L), reader = reader)
+  default <- paramounter(files, pm_config(), reader = reader)
 
-  # explicit defaults are the defaults
-  for (q in names(all@distributions)) {
-    expect_equal(off@distributions[[q]], all@distributions[[q]])
+  # peak-like zones are the default since 0.3.0
+  for (q in names(on@distributions)) {
+    expect_equal(default@distributions[[q]], on@distributions[[q]])
   }
   # restricted tolerance distributions are a non-empty subset of the full ones;
   # threshold distributions are untouched
@@ -104,8 +104,8 @@ test_that("tolerance zone settings thread through to the translated parameters",
     expect_equal(on@distributions[[q]], all@distributions[[q]])
   }
   # the shifts follow the scan minimum alone: matched zones are isolated anyway
-  wide <- paramounter(files, pm_config(tolerance_min_scans = 5L), reader = reader)
-  iso <- paramounter(files, pm_config(tolerance_isolated = TRUE), reader = reader)
+  wide <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 5L), reader = reader)
+  iso <- paramounter(files, pm_config(tolerance_isolated = TRUE, tolerance_min_scans = 1L), reader = reader)
   for (q in c("mass_shift", "rt_shift")) {
     expect_equal(on@distributions[[q]], wide@distributions[[q]])
     expect_equal(iso@distributions[[q]], all@distributions[[q]])

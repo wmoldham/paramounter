@@ -4,10 +4,23 @@
 \alias{to_xcms}
 \title{Translate universal parameters to xcms settings}
 \usage{
-to_xcms(params, sample_groups = NULL)
+to_xcms(params, data = NULL, samples = NULL, sample_groups = NULL)
 }
 \arguments{
 \item{params}{A \link{universal_parameters} object from \code{\link[=paramounter]{paramounter()}}.}
+
+\item{data}{Optional aligned \code{XcmsExperiment}, after \code{findChromPeaks()} and
+\code{adjustRtime()}. When given, \code{group} is measured on its peaks (see the
+section below). Not available under \code{config@legacy}, since the original has
+no such step.}
+
+\item{samples}{Optional integer indices of the pooled QC (or other replicate)
+injections in the experiment, at least 3. Pass the same indices to both calls.
+In the first they become the \code{PeakGroupsParam} alignment subset; in the second
+(with \code{data}) grouping is measured on them. Without them, alignment uses every
+injection, and grouping is measured on up to 30 injections evenly spaced
+through \code{data}, which spans the run (assuming acquisition order) and bounds the
+time taken.}
 
 \item{sample_groups}{Optional vector assigning each file of the \strong{experiment
 you are about to process} to a sample group, one entry per file, passed to
@@ -17,39 +30,81 @@ not have to measure all of them; its length is not checked against them.
 
 The default puts every \emph{measured} file in one group, which is only right
 when you are processing exactly the files you measured. Set it explicitly
-otherwise.}
+otherwise. With \code{data}, the default is one group over every injection in
+\code{data}.}
 }
 \value{
 A named list with \code{chrom_peaks} (a \code{CentWaveParam}), \code{group} (a
-\code{PeakDensityParam}), and \code{retention} (an \code{ObiwarpParam}), ready for
-\code{findChromPeaks()}, \code{groupChromPeaks()}, and \code{adjustRtime()}.
+\code{PeakDensityParam}), and \code{retention} (a \code{PeakGroupsParam}, or an
+\code{ObiwarpParam} under \code{config@legacy}), ready for \code{findChromPeaks()},
+\code{groupChromPeaks()}, and \code{adjustRtime()}.
 }
 \description{
 Converts a \link{universal_parameters} object into the parameter objects for an
 xcms workflow: a \code{CentWaveParam} for chromatographic peak detection, a
-\code{PeakDensityParam} for correspondence (grouping), and an \code{ObiwarpParam} for
+\code{PeakDensityParam} for correspondence (grouping), and a \code{PeakGroupsParam} for
 retention-time alignment. The conversions follow the Paramounter method:
 \code{ppm} is the rounded-up maximum relative tolerance; \code{noise} and the prefilter
 intensity are the rounded-down minimum noise; the prefilter peak count is the
 rounded-down minimum peak width in scans; \code{snthresh} is the minimum
 signal-to-noise floored at 3; and the peak-width range is derived from the
 peak-width (seconds) distribution, with the wide-peak adjustment from the
-original. Grouping \code{binSize} is the maximum mass shift; grouping \code{bw} is the
-maximum retention-time shift, unless \code{config@legacy} is \code{TRUE}, which
-reproduces the original's fixed \code{bw = 5}.
+original.
 }
-\details{
-When the instrument shifts were never measured, \code{bw} and \code{binSize} fall back
-to \code{5} and \code{0.012} and a warning is issued. That happens with a single file,
-and also when several files share no zone that matched across all of them.
+\section{Two calls, one per stage}{
+
+Detection works on each raw file alone, so its settings come from the raw
+files \code{paramounter()} measured. Grouping does not: the final
+\code{groupChromPeaks()} acts on peaks that are already detected and aligned, and
+what it needs is the spread one ion's peaks still have after alignment. So call
+\code{to_xcms()} twice:
+\itemize{
+\item \code{to_xcms(params)}, before processing. \code{group} holds \code{binSize} and \code{bw} from the
+raw-file shifts (\code{mass_shift}, \code{rt_shift}): the run \emph{before} alignment. That is
+the right input for the initial grouping that \code{PeakGroupsParam} alignment
+anchors on, and no more. Under \code{config@legacy} it reproduces the original
+(\code{binSize} the maximum mass shift, \code{bw = 5}).
+\item \code{to_xcms(params, data)}, after \code{adjustRtime()}. \code{group} is then measured on
+the aligned peaks of \code{data}: one density grouping of the \code{samples} injections
+at a wide window, keeping the features that are plainly one ion (in at least
+70\% of injections, never twice in one). The m/z window is twice the
+\code{tolerance_quantile} of their m/z range, as a ppm window when the range grows
+with m/z (Orbitrap) and a fixed \code{binSize} when it does not; \code{bw} is six times
+their median aligned retention-time SD. On four fasting-study arms (HILIC and
+reversed-phase Orbitrap, both polarities) and the shipped urine Q-TOF data,
+these landed on the plateau of the windows found by sweeping, at the cost of
+one grouping pass. A message reports what was measured.
 }
+
+When the instrument shifts were never measured, the first call's \code{bw} and
+\code{binSize} fall back to \code{5} and \code{0.012} and a warning is issued. That happens
+with a single file, and also when several files share no zone that matched
+across all of them.
+}
+
+\section{Alignment}{
+
+\code{retention} is a \code{PeakGroupsParam}: alignment on peak groups found in nearly
+every injection (\code{minFraction = 0.9}), with a loess fit (\code{span = 0.4}). When
+\code{samples} is given it becomes the alignment subset, and every other injection
+takes the average adjustment of the subset injections either side of it
+(\code{subsetAdjust = "average"}), the pattern for pooled QCs. These are the settings
+the fasting study aligned with. Obiwarp, which warps the whole profile rather
+than anchoring on peaks, made the shipped urine data worse: the median
+retention-time SD of one ion across the five injections went from 1.13 s
+unaligned to 2.01 s, where peak-group alignment brought it to 1.04 s.
+Under \code{config@legacy} it is the original's Obiwarp with \code{binSize = 1}.
+}
+
 \examples{
 \dontrun{
 params <- paramounter(files)
-xp <- to_xcms(params)
+xp <- to_xcms(params, samples = qc)
 data <- findChromPeaks(data, xp$chrom_peaks)
-data <- groupChromPeaks(data, xp$group)
+data <- groupChromPeaks(data, xp$group) # anchors for alignment
 data <- adjustRtime(data, xp$retention)
+xp <- to_xcms(params, data, samples = qc) # grouping measured on the aligned peaks
+data <- groupChromPeaks(data, xp$group)
 }
 
 }
