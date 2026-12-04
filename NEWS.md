@@ -1,4 +1,4 @@
-# paramounter (development version)
+# paramounter 0.3.0
 
 Each parameter is now measured where it is used. Detection settings still come from
 the raw files. The final grouping acts on peaks that are already detected and aligned,
