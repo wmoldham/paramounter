@@ -53,7 +53,10 @@ checked <- function(check, name) {
 #'   a zone must contain to be measured (defaults `2` and `199`).
 #' @param isolation_gap Single non-negative number. The retention-time
 #'   separation, in seconds, a zone needs from its neighbours to count as
-#'   isolated (default `300`, five minutes).
+#'   isolated (default `300`, five minutes). Outside `legacy` it also caps the
+#'   peak widths `peakwidth` is drawn from: a zone wider than the gap outruns the
+#'   window its isolation was checked in, and on real data such zones were
+#'   baseline plateaus of 5-30 minutes rather than peaks.
 #' @param match_mz_tol,match_rt_tol Single positive numbers. The half-windows for
 #'   matching zones across files: m/z in Da, retention time in seconds (defaults
 #'   `0.015` and `30`).
@@ -64,7 +67,8 @@ checked <- function(check, name) {
 #'   distribution, as in the original.
 #' @param tolerance_quantile Single number in `(0, 1]`. The position taken from
 #'   each *tolerance* distribution — `ppm`, `mz_diff`, and the upper peak-width
-#'   bound (default `0.95`). Ignored under `legacy = TRUE`.
+#'   bound (default `0.95`). The lower peak-width bound is taken at
+#'   `1 - tolerance_quantile`. Ignored under `legacy = TRUE`.
 #'
 #'   The split matters because the two kinds of parameter fail differently. A
 #'   loose threshold only lets more candidates through, and downstream filtering

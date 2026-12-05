@@ -9,11 +9,11 @@ test_that("to_mzmine reproduces the original MZmine values", {
   orig <- function(d, multi) {
     # these tests build universal_parameters with the default config, so legacy is
     # FALSE: tolerance quantities take the 0.95 quantile, thresholds take extremes,
-    # and the peak-width lower bound stays data-driven in both branches
+    # and the peak-width bounds are the 0.05 and 0.95 quantiles of the base width
     tq <- function(x) stats::quantile(x, 0.95, names = FALSE)
     mn <- floor(min(d$noise)); ps <- floor(min(d$width_scans)); ph <- floor(min(d$height)); mp <- ceiling(tq(d$ppm))
-    lo <- ceiling(min(d$width_seconds)) + 4
-    hi <- ceiling(tq(d$width_seconds)) + 5
+    lo <- floor(stats::quantile(d$width_seconds, 0.05, names = FALSE))
+    hi <- ceiling(tq(d$width_seconds))
     if (multi) round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60, max(d$mass_shift), max(d$rt_shift) / 60), 3)
     else round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60), 3)
   }

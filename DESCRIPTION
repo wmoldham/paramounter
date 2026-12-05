@@ -56,6 +56,7 @@ Collate:
     'to_mzmine.R'
     'to_xcms.R'
     'universal_parameters.R'
+    'zoi_base_width.R'
     'zoi_features.R'
     'zzz.R'
 Config/roxygen2/version: 8.1.2

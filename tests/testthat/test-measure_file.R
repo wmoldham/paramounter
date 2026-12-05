@@ -99,10 +99,11 @@ test_that("measure_file reproduces the original inner loop across synthetic file
   }
 })
 
-test_that("legacy = FALSE changes only the scan count and the isolation flag", {
+test_that("legacy = FALSE changes only the scan count, the isolation flag and the width", {
   # The corrected branch has no verbatim original to compare against, so pin it
-  # relative to the legacy run instead: legacy touches exactly two columns, and
-  # every other measurement must come through untouched.
+  # relative to the legacy run instead: legacy touches exactly three columns, and
+  # every other measurement must come through untouched. The width itself is
+  # tested in test-zoi_base_width.R.
   set.seed(202)
   for (rep in 1:10) {
     n <- sample(40:70, 1)
@@ -131,10 +132,11 @@ test_that("legacy = FALSE changes only the scan count and the isolation flag", {
     expect_equal(nrow(new$zoi), nrow(old$zoi))
     if (nrow(old$zoi) > 0) {
       expect_identical(new$zoi$width_scans, old$zoi$width_scans - 1L)
-      unchanged <- setdiff(names(old$zoi), c("width_scans", "isolated"))
+      unchanged <- setdiff(names(old$zoi), c("width_scans", "isolated", "width_seconds"))
       for (col in unchanged) expect_equal(new$zoi[[col]], old$zoi[[col]])
       # both-sides isolation can only ever be stricter than forward-only
       expect_true(all(new$zoi$isolated <= old$zoi$isolated))
+      expect_true(all(is.na(new$zoi$width_seconds) | new$zoi$width_seconds >= 0))
     }
   }
 })

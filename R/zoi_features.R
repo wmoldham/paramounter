@@ -6,7 +6,9 @@
 #' produced by `collect_zoi_masses()`) into the per-ZOI measurements that feed
 #' the universal parameters: relative mass tolerance (ppm), absolute mass
 #' tolerance (Da), peak width in seconds and in scans, signal-to-noise ratio,
-#' and peak height. One validity filter is applied first, matching the original
+#' and peak height. The width in seconds is the original's, the span of the mass
+#' walk; outside `legacy`, `measure_file()` replaces it with the base width from
+#' `zoi_base_width()`. One validity filter is applied first, matching the original
 #' Paramounter workflow: the mass vector must contain between `min_masses` and
 #' `max_masses` values. The original's second filter, the ppm cutoff, is applied
 #' later in `aggregate_files()`, because the cutoff is derived from the pooled

@@ -1,3 +1,35 @@
+# paramounter (development version)
+
+## Changed
+
+* **`peakwidth` is measured on the peak, not on the part of it above noise.** A
+  zone's width was the span of the walk out from its apex, which stops where the
+  bin falls below its noise cutoff, so it grew with the peak's height and left
+  out the base. It is now the base width at 5% of the apex, on the most intense
+  centroid in the bin at each scan, with each edge interpolated between scans. A
+  Gaussian peak measures 4.9 sigma at every height. On 74 known plasma lipids
+  (reversed-phase Orbitrap) the new width was a median 1.03 times their measured
+  base width; the old one was 2.21 times. A zone whose base is not reached within
+  one scan of it, because the base lies in the noise or against a neighbour, is
+  not measured, and a zone wider than `isolation_gap` is taken for a baseline
+  plateau and left out.
+
+* **The `peakwidth` bounds are the 0.05 and 0.95 quantiles of the base widths**
+  (`1 - tolerance_quantile` and `tolerance_quantile`), rounded outwards, in place
+  of the narrowest width plus 4 s and the 95th percentile plus 5 s. The single
+  narrowest zone no longer sets the lower bound. On the plasma lipids this gave
+  4-33 s (positive mode) and 4-35 s (negative) where 0.3.1 gave 6-30 and 6-33,
+  and on the shipped urine data 10-74 s where it gave 13-53. In `CentWave` the
+  lower 4 s took the narrowest negative-mode lipids from 54-60% of their area
+  integrated to 83-95%. Raising the upper bound to 64 or 90 s, past the widest
+  lipid's base, changed no known lipid's integration and cost up to 2.7 times
+  the runtime, so the upper bound stays at the 95th percentile.
+
+  `width_scans`, which sets `prefilter`'s scan count and MS-DIAL's minimum peak
+  width, is unchanged. `legacy = TRUE` still uses the original's width and
+  bounds and reproduces Table S-7 as before. `plot()` marks the peak-width
+  distribution at both quantiles.
+
 # paramounter 0.3.1
 
 ## Fixes

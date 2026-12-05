@@ -54,7 +54,10 @@ a zone must contain to be measured (defaults \code{2} and \code{199}).}
 
 \item{isolation_gap}{Single non-negative number. The retention-time
 separation, in seconds, a zone needs from its neighbours to count as
-isolated (default \code{300}, five minutes).}
+isolated (default \code{300}, five minutes). Outside \code{legacy} it also caps the
+peak widths \code{peakwidth} is drawn from: a zone wider than the gap outruns the
+window its isolation was checked in, and on real data such zones were
+baseline plateaus of 5-30 minutes rather than peaks.}
 
 \item{match_mz_tol, match_rt_tol}{Single positive numbers. The half-windows for
 matching zones across files: m/z in Da, retention time in seconds (defaults
@@ -68,7 +71,8 @@ distribution, as in the original.}
 
 \item{tolerance_quantile}{Single number in \verb{(0, 1]}. The position taken from
 each \emph{tolerance} distribution — \code{ppm}, \code{mz_diff}, and the upper peak-width
-bound (default \code{0.95}). Ignored under \code{legacy = TRUE}.
+bound (default \code{0.95}). The lower peak-width bound is taken at
+\code{1 - tolerance_quantile}. Ignored under \code{legacy = TRUE}.
 
 The split matters because the two kinds of parameter fail differently. A
 loose threshold only lets more candidates through, and downstream filtering

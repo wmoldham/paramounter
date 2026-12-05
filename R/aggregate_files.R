@@ -141,7 +141,13 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   distributions$width_seconds <- if (config@legacy) {
     trim_distribution(kept$width_seconds, trim, "high")
   } else {
-    as.numeric(tol$width_seconds)
+    # the base width is NA where the peak's base was not reached. A zone wider
+    # than `isolation_gap` is a baseline plateau rather than a peak: its own
+    # extent outruns the window `flag_isolated_zoi()` checked it against. On the
+    # fasting lipid files these ran 5-30 minutes, a tenth of the negative-mode
+    # widths, with a gap between them and the widest real peak (about 90 s).
+    w <- tol$width_seconds
+    w[!is.na(w) & w <= config@isolation_gap]
   }
   distributions$width_scans <- as.numeric(trim_distribution(kept$width_scans, trim, "high"))
   distributions$sn <- trim_distribution(kept$sn, trim, "low")

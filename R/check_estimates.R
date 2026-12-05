@@ -67,7 +67,7 @@ check_estimates <- function(params) {
   spec <- ESTIMATE_MAP[quantity]
   kind <- vapply(spec, `[[`, character(1), "kind", USE.NAMES = FALSE)
   # peakwidth is the only two-element estimate; its upper bound, the last
-  # element, is the one drawn from width_seconds
+  # element, is the tolerance end, the one compared with the median here
   estimate <- vapply(
     spec,
     function(s) {

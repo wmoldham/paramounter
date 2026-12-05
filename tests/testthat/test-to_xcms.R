@@ -12,10 +12,10 @@ test_that("xcms_values reproduces the original point estimates", {
     up <- function(x) if (legacy) max(x) else stats::quantile(x, 0.95, names = FALSE)
     maxppm <- ceiling(up(d$ppm)); minnoise <- floor(min(d$noise))
     W <- mean(d$width_seconds, trim = 0.05, na.rm = TRUE); H <- mean(d$height, trim = 0.05, na.rm = TRUE); ratio <- H / W
-    # the wide-peak branch exists only under legacy; otherwise the quantile is
-    # already robust to a few unusually wide peaks and there is no branch
-    lo <- ceiling(min(d$width_seconds)) + 4
+    # the wide-peak branch exists only under legacy; otherwise the bounds are
+    # the 0.05 and 0.95 quantiles of the base widths, rounded outwards
     if (legacy) {
+      lo <- ceiling(min(d$width_seconds)) + 4
       hi <- max(d$width_seconds)
       if (hi > 35 & ratio > 515) {
         minpeakwidth <- 0; maxpeakwidth <- (ceiling(hi) + 7) / 2
@@ -23,7 +23,8 @@ test_that("xcms_values reproduces the original point estimates", {
         minpeakwidth <- lo; maxpeakwidth <- ceiling(hi) + 5
       }
     } else {
-      minpeakwidth <- lo; maxpeakwidth <- ceiling(up(d$width_seconds)) + 5
+      minpeakwidth <- floor(stats::quantile(d$width_seconds, 0.05, names = FALSE))
+      maxpeakwidth <- ceiling(up(d$width_seconds))
     }
     minpeakscan <- floor(min(d$width_scans)); minSN <- min(d$sn); if (minSN < 3) minSN <- 3
     bw <- 5; if (!legacy && length(d$rt_shift) > 0) bw <- max(d$rt_shift)
@@ -73,13 +74,34 @@ test_that("the wide-peak branch and its magic constants apply only under legacy"
   expect_identical(legacy[1], 0)
   expect_identical(legacy[2], (ceiling(max(d$width_seconds)) + 7) / 2)
 
-  # corrected: no branch, so a data-driven lower bound and the quantile above
-  expect_identical(corrected[1], ceiling(min(d$width_seconds)) + 4)
+  # corrected: no branch, the lower and upper quantiles of the base width
+  expect_identical(corrected[1], floor(stats::quantile(d$width_seconds, 0.05, names = FALSE)))
   expect_gt(corrected[1], 0)
   expect_identical(
     corrected[2],
-    ceiling(stats::quantile(d$width_seconds, 0.95, names = FALSE)) + 5
+    ceiling(stats::quantile(d$width_seconds, 0.95, names = FALSE))
   )
+})
+
+test_that("one 2-scan zone among 200 peaks does not set the lower peak width", {
+  # under 35 s, so the original's wide-peak branch stays out of it
+  peaks <- seq(15, 34, length.out = 200)
+  make <- function(w, legacy) {
+    universal_parameters(
+      distributions = full_dists(
+        ppm = runif(50, 1, 8), noise = runif(50, 100, 5000), width_seconds = w,
+        width_scans = sample(3:40, 50, TRUE), sn = runif(50, 3, 50), height = runif(50, 1e4, 1e6)
+      ),
+      files = "a",
+      config = pm_config(legacy = legacy)
+    )
+  }
+  pw <- function(w, legacy) point_estimates(make(w, legacy))$peakwidth
+  set.seed(8)
+  expect_identical(pw(c(peaks, 0.6), FALSE)[1], pw(peaks, FALSE)[1])
+  expect_identical(pw(c(peaks, 0.6), FALSE)[1], 15)
+  # the original's minimum is set by it
+  expect_identical(pw(c(peaks, 0.6), TRUE)[1], ceiling(0.6) + 4)
 })
 
 test_that("the corrected peak width does not depend on the 515 ratio constant", {

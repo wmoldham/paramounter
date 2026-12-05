@@ -53,7 +53,9 @@ the default flipped to the corrected behaviour.
 
 Runtime is ~4.2 s per file, ~21 s for all five, measured end to end through
 `paramounter()`. (It was ~8.9 s per file before the measurement loop was optimised; an
-earlier note here claiming ~19 s per file was stale.)
+earlier note here claiming ~19 s per file was stale.) The base width costs little: on
+2026-12-04, a slow day on this machine, the five files took 50 s by default against
+45 s under legacy, and one lipid pool file 86 s against 85 s.
 
 The one gap is grouping `mzwid`/`binSize`: 0.00708 vs the published 0.006.
 
@@ -119,7 +121,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**13,567 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**13,592 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -156,8 +158,9 @@ hands the results to `aggregate_files()`.
   best single file to read to understand the method. For each file it runs
   `bin_peaks()` → per bin `assemble_bin_traces()` → `smooth_intensity()` →
   `estimate_noise()` → `find_zoi()` → `flag_isolated_zoi()` → per zone
-  `collect_zoi_masses()` → `zoi_features()`. Returns per-bin noise values and a data
-  frame with one row per measured zone.
+  `collect_zoi_masses()` → `zoi_features()`, then, outside legacy,
+  `zoi_base_width()` for the zone's width in seconds. Returns per-bin noise values and
+  a data frame with one row per measured zone.
 - **`aggregate_files()`** (`R/aggregate_files.R`, not exported) pools across files:
   derives the ppm cutoff, filters zones, trims each distribution's outlier tail, and —
   with two or more files — runs `match_zoi_across_files()` → `estimate_instrument_shift()`
@@ -259,7 +262,9 @@ these, most reached through their own named parameter at the call site:
 | xcms grouping `bw` | `to_xcms()` | hardcoded `5` | data-driven `max(rt_shift)` |
 | Tolerance estimates | `point_estimates()` | trim then `max()` | quantile of untrimmed |
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
-| Tolerance zones | `aggregate_files()` | every zone | isolated, >= `tolerance_min_scans` (default 5) |
+| Peak width in seconds | `measure_file()` | span of the mass walk, above noise | `zoi_base_width()`: base width at 5% of the apex, `NA` where the base is not reached |
+| `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `tolerance_quantile`, rounded outwards |
+| Tolerance zones | `aggregate_files()` | every zone | isolated, >= `tolerance_min_scans` (default 5); widths also measured and <= `isolation_gap` |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
 | Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
 
@@ -271,8 +276,10 @@ shared path.
 Two asymmetries in that table worth knowing:
 
 - The first three effects have their own **exported sub-parameter**, so each can be
-  toggled independently of `pm_config`. The fourth does not — `xcms_values()` reads
-  `params@config@legacy` directly, so `bw` can only be switched through the config.
+  toggled independently of `pm_config`. The rest do not — `xcms_values()` reads
+  `params@config@legacy` directly, so `bw` can only be switched through the config,
+  and `measure_file()` picks the width the same way: `zoi_base_width()` takes no
+  legacy argument, it is simply not called under legacy.
 - Because the sub-parameters carry their own defaults, they must be kept **in step with**
   `pm_config@legacy`'s default. A mismatch would mean `zoi_features()` called directly
   behaves differently from the same function reached through `paramounter()`.
@@ -299,6 +306,14 @@ Two asymmetries in that table worth knowing:
   produced ~6% *fewer* features, with QC RSD identical and per-feature m/z spans nearly
   doubled. These are drawn at `tolerance_quantile`.
 
+  `peakwidth` has one bound of each kind. Its upper bound acts as a tolerance: on
+  fasting plasma lipids, raising it from the 95th percentile of the base widths
+  (33-35 s) to 64 or 90 s left every known lipid's integration unchanged and added
+  10-80% more peaks. Its lower bound acts as a threshold: 4 s instead of 6 s took the
+  narrowest lipids from 54-60% of their area integrated to 83-95%, at the price of
+  splits that merging repairs. So it is drawn from the other end, at
+  `1 - tolerance_quantile`.
+
   A **threshold** — `noise`, `snthresh`, `min_peak_height`, `width_scans` — governs how
   many candidates *pass*. A permissive one only adds candidates, and QC and blank
   filtering remove what does not reproduce. Tightening them was measured to be actively
@@ -323,7 +338,7 @@ Two asymmetries in that table worth knowing:
 - **Export policy**: exactly eight things are `@export`ed — `paramounter()`, the
   `pm_config` and `universal_parameters` classes, `read_ms_data()`, `check_estimates()`,
   and `to_xcms()`, `to_msdial()`, `to_mzmine()`. That is precisely what the README
-  teaches. Everything else, the ten measurement steps and the post-alignment grouping
+  teaches. Everything else, the eleven measurement steps and the post-alignment grouping
   measurement included, is `@noRd`. New capability goes behind an existing export
   where it fits (as the grouping measurement went behind `to_xcms(params, data)`):
   the user's ask is plug and play, without more functions to learn.

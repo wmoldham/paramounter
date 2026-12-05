@@ -3,31 +3,51 @@
 #' Shared point estimates from the parameter distributions
 #'
 #' Computes the summary values the software translators share, guarding empty
-#' distributions with `NA`. The peak-width bounds apply the original's wide-peak
-#' adjustment, using the 5%-trimmed-mean height-to-width ratio.
+#' distributions with `NA`.
 #'
-#' The peak-width bounds differ between the two modes, and the reason is worth
-#' stating because it removes a constant that never travelled.
+#' The peak-width bounds differ between the two modes, because the two measure a
+#' different width. Under `legacy` the width is the span of the mass walk, the
+#' part of the peak above noise; outside it, the base width at 5% of the apex
+#' (`zoi_base_width()`).
 #'
-#' The original takes the widest peak measured anywhere in the file, then guards
-#' against that being an outlier with a branch: when the widest peak exceeds 35
-#' seconds *and* a height-to-width ratio exceeds 515, it halves the upper bound
-#' and drops the lower bound to zero. Both halves of that are trouble. The zero
-#' is degenerate — `CentWave` turns `peakwidth` into wavelet scales as roughly
-#' `peakwidth / mean(diff(scantime)) / 2`, so it asks for peaks of no width,
-#' which cannot be told from a spike. And `515` compares an intensity-per-second
-#' quantity against a constant calibrated on Bruker Q-TOF counts, so on an
-#' instrument with much larger intensities it is always true, leaving the branch
-#' resting on `hi > 35` alone. On the shipped demo data the ratio is 505 against
-#' a threshold of 515 — close enough that an unrelated change to how the
-#' distribution is stored flipped the branch.
+#' The original takes the narrowest span plus 4 seconds and the widest plus 5,
+#' then guards against the widest being an outlier with a branch: when it
+#' exceeds 35 seconds *and* a height-to-width ratio exceeds 515, it halves the
+#' upper bound and drops the lower bound to zero. Both halves of that are
+#' trouble. The zero is degenerate — `CentWave` turns `peakwidth` into wavelet
+#' scales as roughly `peakwidth / mean(diff(scantime)) / 2`, so it asks for peaks
+#' of no width, which cannot be told from a spike. And `515` compares an
+#' intensity-per-second quantity against a constant calibrated on Bruker Q-TOF
+#' counts, so on an instrument with much larger intensities it is always true,
+#' leaving the branch resting on `hi > 35` alone. On the shipped demo data the
+#' ratio is 505 against a threshold of 515 — close enough that an unrelated
+#' change to how the distribution is stored flipped the branch. `legacy = TRUE`
+#' keeps all of it, constants and all, because Table S-7 was computed with it.
 #'
-#' Under `legacy = FALSE` the upper bound is `tolerance_quantile` of the measured
-#' widths, and there is no branch at all. A quantile is already robust to a few
-#' unusually wide peaks, which is the only thing the branch was defending
-#' against, so halving on top of it would correct twice. That also takes the
-#' untransferable `515` out of the default path entirely. `legacy = TRUE` keeps
-#' the original branch, constants and all, because Table S-7 was computed with it.
+#' Under `legacy = FALSE` the bounds are the `1 - tolerance_quantile` and
+#' `tolerance_quantile` quantiles of the base widths (0.05 and 0.95 by
+#' default), rounded outwards, with no padding and no branch. A quantile is
+#' already robust to a few unusually wide peaks, which is all the branch
+#' defended against, and to the single narrowest zone, which set the original's
+#' lower bound. Both ends were checked with `CentWave` on fasting-study plasma
+#' lipids (reversed-phase Orbitrap, both polarities), which gave 4-33 and 4-35
+#' seconds:
+#'
+#' * The upper bound does not need to reach the widest peak. Raising it from the
+#'   95th percentile (33-35 s) to 64 or 90 s, past the widest known lipids
+#'   (fatty acids 77-81 s wide at the base), left the share of every known
+#'   lipid's area in its largest peak unchanged, while adding 10-80% more peaks
+#'   and up to 2.7 times the runtime. `CentWave` places a peak's edges by
+#'   descending its wavelet coefficients, so a scale near the peak's own spread
+#'   suffices.
+#' * The lower bound is the one that matters, and it errs low. At 4 s rather
+#'   than the 6 s of 0.3.1, the narrowest negative-mode lipids (4-5 s at the
+#'   base) were integrated to 83-95% of their area instead of 54-60%. The cost was that
+#'   wide negative-mode peaks split into 2-4 pieces, which kept 93-97% of their
+#'   area between them; merging neighbouring peaks recovers a split, while an
+#'   under-integrated narrow peak cannot be recovered at all. So the lower bound
+#'   behaves like a threshold, and is taken from far enough down the
+#'   distribution to keep the narrowest real peaks.
 #'
 #' The tolerance quantities — `ppm`, `mz_diff`, and the upper peak-width bound —
 #' are summarised at `tolerance_quantile` rather than at their maximum. Their
@@ -46,8 +66,8 @@ point_estimates <- function(params) {
   present <- function(x) length(x) > 0L
   upper <- function(x) tolerance_upper(x, params@config)
   if (present(d$width_seconds) && present(d$height)) {
-    lo <- ceiling(min(d$width_seconds)) + 4
     peakwidth <- if (legacy) {
+      lo <- ceiling(min(d$width_seconds)) + 4
       ratio <- mean(d$height, trim = 0.05) / mean(d$width_seconds, trim = 0.05)
       hi <- max(d$width_seconds)
       if (hi > 35 && ratio > 515) {
@@ -56,7 +76,10 @@ point_estimates <- function(params) {
         c(lo, ceiling(hi) + 5)
       }
     } else {
-      c(lo, ceiling(upper(d$width_seconds)) + 5)
+      c(
+        floor(width_lower(d$width_seconds, params@config)),
+        ceiling(upper(d$width_seconds))
+      )
     }
   } else {
     peakwidth <- c(NA_real_, NA_real_)
@@ -90,6 +113,26 @@ tolerance_upper <- function(x, config) {
     max(x)
   } else {
     stats::quantile(x, config@tolerance_quantile, names = FALSE)
+  }
+}
+
+#' The lower end of the peak-width distribution
+#'
+#' Its minimum under `legacy`, which the original pads by 4 seconds, otherwise
+#' its `1 - tolerance_quantile` quantile, the mirror of `tolerance_upper()`.
+#' Shared by `point_estimates()` and the `plot()` method, so the line the plot
+#' draws is the value the lower bound is drawn from.
+#'
+#' @param x Non-empty numeric vector.
+#' @param config A [pm_config].
+#'
+#' @return A single number.
+#' @noRd
+width_lower <- function(x, config) {
+  if (config@legacy) {
+    min(x)
+  } else {
+    stats::quantile(x, 1 - config@tolerance_quantile, names = FALSE)
   }
 }
 

@@ -43,8 +43,8 @@ mzmine_table <- function(params) {
 #' group intensity threshold are the rounded-down minimum noise. The minimum
 #' group size is the rounded-down minimum width in scans, and the minimum highest
 #' intensity the rounded-down minimum height. The m/z tolerance is the rounded-up
-#' maximum relative tolerance in ppm, and the peak-duration range is the derived
-#' peak-width bounds in minutes.
+#' maximum relative tolerance in ppm, and the peak-duration range is the
+#' peak-width bounds [to_xcms()] uses, in minutes.
 #'
 #' When the instrument shifts are available, which needs two or more files, the
 #' alignment m/z tolerance is the maximum mass shift in Da and the alignment

@@ -180,3 +180,21 @@ test_that("tolerance zone settings are ignored under legacy and fail loudly when
   )
   expect_length(leg@distributions$ppm, 2L)
 })
+
+test_that("peak width keeps only the zones whose base was reached and no plateaus", {
+  # five peak-like zones: two measured, one with its base in the noise (NA), one
+  # baseline plateau wider than isolation_gap, and one as wide as it
+  zoi <- data.frame(
+    ppm = 1:5, mz_diff = (1:5) / 1000, width_seconds = c(10, 25, NA, 1200, 300),
+    width_scans = rep(20L, 5), sn = rep(50, 5), height = rep(1e5, 5),
+    reference_mz = 100 + 1:5, apex_rt = 1000 * 1:5, isolated = rep(TRUE, 5)
+  )
+  pf <- list(list(noise = c(100, 200), zoi = zoi))
+  up <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100))
+  expect_equal(up@distributions$width_seconds, c(10, 25, 300))
+  # the gap that defines isolation is also the widest peak
+  narrow <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, isolation_gap = 60))
+  expect_equal(narrow@distributions$width_seconds, c(10, 25))
+  # every other tolerance keeps all five
+  expect_length(up@distributions$ppm, 5L)
+})

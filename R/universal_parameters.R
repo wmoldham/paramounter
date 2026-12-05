@@ -138,11 +138,13 @@ method(print, universal_parameters) <- function(x, ...) {
 #'   under `legacy = TRUE`;
 #' * the maximum, for the instrument shifts (`mass_shift`, `rt_shift`).
 #'
-#' Peak width in seconds sets both `peakwidth` bounds, so it is marked at its
-#' minimum too. Quantities with no measurements, such as the instrument shifts
-#' when only one file was analysed, are omitted. The parameters themselves are
-#' derived from the marked values, rounded and padded; the exact per-software
-#' values come from [to_xcms()], [to_msdial()], and [to_mzmine()].
+#' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
+#' its lower end: at `1 - tolerance_quantile` (`q5` by default), or its minimum
+#' under `legacy = TRUE`. Quantities with no measurements, such as the instrument
+#' shifts when only one file was analysed, are omitted. The parameters
+#' themselves are derived from the marked values, rounded (and padded, under
+#' `legacy`); the exact per-software values come from [to_xcms()],
+#' [to_msdial()], and [to_mzmine()].
 #'
 #' @param x A [universal_parameters] object.
 #' @param y Ignored, and present only because the `plot` generic it specialises
@@ -219,22 +221,22 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 #' The value each point estimate is drawn from, as listed in the `plot()` method:
 #' the minimum of a threshold, the maximum of an instrument shift, and the upper
 #' end of a tolerance as `point_estimates()` takes it, through the same
-#' `tolerance_upper()`. Separate from the plot so the marks can be tested.
+#' `tolerance_upper()`, with the lower peak-width bound through `width_lower()`.
+#' Separate from the plot so the marks can be tested.
 #'
 #' @param x A [universal_parameters] object.
 #'
 #' @return A named list with one element per non-empty quantity, in
 #'   `PM_QUANTITIES` order: a numeric vector of marks named by their labels
-#'   (`"min"`, `"max"`, or `"q95"` for the default `tolerance_quantile`).
+#'   (`"min"`, `"max"`, or `"q95"` and `"q5"` for the default
+#'   `tolerance_quantile`).
 #' @noRd
 plot_marks <- function(x) {
   d <- x@distributions
   present <- PM_QUANTITIES[lengths(d[PM_QUANTITIES]) > 0L]
-  upper_label <- if (x@config@legacy) {
-    "max"
-  } else {
-    sprintf("q%g", 100 * x@config@tolerance_quantile)
-  }
+  label <- function(p) if (x@config@legacy) names(p) else sprintf("q%g", 100 * p)
+  upper_label <- label(c(max = x@config@tolerance_quantile))
+  lower_label <- label(c(min = 1 - x@config@tolerance_quantile))
   marks <- lapply(present, function(q) {
     v <- d[[q]]
     upper <- function() stats::setNames(tolerance_upper(v, x@config), upper_label)
@@ -242,7 +244,7 @@ plot_marks <- function(x) {
       q,
       ppm = ,
       mz_diff = upper(),
-      width_seconds = c(min = min(v), upper()),
+      width_seconds = c(stats::setNames(width_lower(v, x@config), lower_label), upper()),
       mass_shift = ,
       rt_shift = c(max = max(v)),
       c(min = min(v))

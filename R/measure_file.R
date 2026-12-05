@@ -55,6 +55,12 @@ assemble_zoi <- function(rows) {
 #' from `flag_isolated_zoi()` marking whether it can seed cross-file shift
 #' estimation.
 #'
+#' The two modes measure `width_seconds` differently. Under `legacy` it is the
+#' original's, the span of the mass walk, which stops where the bin falls below
+#' its noise cutoff. Otherwise it is the peak's base width at 5% of its apex,
+#' from `zoi_base_width()`, and `NA` for a zone whose base was not reached.
+#' `width_scans` is the span of the walk in both.
+#'
 #' The mass-trace outlier settings, `min_points` and `fence` of
 #' `collect_zoi_masses()`, are left at their defaults and are not exposed on
 #' [pm_config].
@@ -150,6 +156,18 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
       if (is.null(features)) {
         next
       }
+      width_seconds <- if (config@legacy) {
+        features$width_seconds
+      } else {
+        zoi_base_width(
+          traces$int_list,
+          zois$start[z],
+          zois$end[z],
+          apex,
+          rtime,
+          half_window = config@smooth_half_window
+        )
+      }
       n_rows <- n_rows + 1L
       if (n_rows > length(rows)) {
         length(rows) <- 2L * length(rows)
@@ -157,7 +175,7 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
       rows[[n_rows]] <- list(
         ppm = features$ppm,
         mz_diff = features$mz_diff,
-        width_seconds = features$width_seconds,
+        width_seconds = width_seconds,
         width_scans = features$width_scans,
         sn = features$sn,
         height = features$height,

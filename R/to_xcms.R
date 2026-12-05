@@ -66,9 +66,11 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' `ppm` is the rounded-up maximum relative tolerance; `noise` and the prefilter
 #' intensity are the rounded-down minimum noise; the prefilter peak count is the
 #' rounded-down minimum peak width in scans; `snthresh` is the minimum
-#' signal-to-noise floored at 3; and the peak-width range is derived from the
-#' peak-width (seconds) distribution, with the wide-peak adjustment from the
-#' original.
+#' signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.95
+#' quantiles of the peaks' base widths, at 5% of the apex (by default; see
+#' [pm_config]'s `tolerance_quantile`). Under `legacy = TRUE` the range comes
+#' from the original's width, the span above noise, with its padding and its
+#' wide-peak adjustment.
 #'
 #' @section Two calls, one per stage:
 #' Detection works on each raw file alone, so its settings come from the raw

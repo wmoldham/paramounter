@@ -145,7 +145,7 @@ spread is the mass accuracy of the instrument for that ion.
 |----|----|
 | mass tolerance in ppm | `2 × sd(m/z values) / reference m/z × 1e6` |
 | mass tolerance in Da | `2 × sd(m/z values)` |
-| peak width in seconds | retention time of the last scan minus the first |
+| peak width in seconds | the base width, at 5% of the peak’s top (below) |
 | peak width in scans | number of scans spanned |
 | signal-to-noise ratio | apex intensity minus noise mean, divided by noise sd |
 | peak height | intensity at the top of the peak |
@@ -153,6 +153,21 @@ spread is the mass accuracy of the instrument for that ion.
 A peak is discarded if its mass trace contains fewer than 2 or more than
 199 values, which removes single-point spikes and runs that have merged
 with a neighbour.
+
+The width in seconds is measured by `zoi_base_width()`, on the most
+intense centroid in the bin at each scan of the peak. It walks out from
+the top to the first scan below 5% of it on each side, and interpolates
+the edge between that scan and the one inside it. A Gaussian peak
+measures 4.9 standard deviations at every height. The walk stays within
+the zone found in step 6, plus one scan either side. A peak that has not
+fallen to 5% by then, because its base lies in the noise or runs into a
+neighbour, gets no width. The scan count is still the span of step 7.
+
+The original took the width in seconds from step 7, which stops at the
+noise cutoff. That is the part of the peak above noise, so it grows with
+the peak’s height and leaves out the base. On 74 known plasma lipids it
+was a median 2.2 times their base width; the base width measured here
+was 1.03 times. `legacy = TRUE` keeps the original’s width.
 
 ### Step 9. Mark peaks suitable for measuring drift
 
@@ -185,6 +200,11 @@ from that end of each threshold distribution (`noise`, `width_scans`,
 quantile rather than at an extreme, and trimming first would compose
 with it. Under `legacy = TRUE` every distribution is trimmed, as in the
 original.
+
+`width_seconds` keeps only the peaks whose base width was measured, and
+drops any wider than `isolation_gap` (300 seconds). Those are baseline
+plateaus lasting many minutes, not peaks, and on a negative-mode
+lipidomics run they were a tenth of the measured widths.
 
 ### Step 12. Measure instrument drift
 
@@ -229,7 +249,7 @@ alignment; the final grouping is measured on the aligned peaks instead
 | measurement | xcms parameter | taken from |
 |----|----|----|
 | `ppm` | `ppm` | `tolerance_quantile` |
-| `width_seconds` | upper bound of `peakwidth` | `tolerance_quantile` |
+| `width_seconds` | `peakwidth` | `1 - tolerance_quantile` and `tolerance_quantile` |
 | `mass_shift` | `binSize` for grouping before alignment | the largest value |
 | `rt_shift` | `bw` for grouping before alignment | the largest value |
 
@@ -246,15 +266,25 @@ the weakest genuine peak.
 | smallest `sn`          | `snthresh`, with a floor of 3                 |
 | smallest `height`      | minimum peak height for MS-DIAL and MZmine    |
 
-The peak-width bounds are the smallest width rounded up plus 4, and the
-`tolerance_quantile` of the widths rounded up plus 5. Under
-`legacy = TRUE` the upper bound is the largest width, and the original’s
-special case for broad peaks applies: when the largest width exceeds 35
-seconds and peaks are tall relative to their width, the range becomes 0
-to the largest width rounded up plus 7, halved. It is not applied by
-default, because a lower bound of zero asks `CentWave` for peaks of no
-width and the height-to-width constant it tests was calibrated on Bruker
-Q-TOF counts.
+The peak-width bounds are the 5th and 95th percentiles of the base
+widths, rounded outwards. Both ends were checked in `CentWave` on plasma
+lipids, where they came out at 4-33 seconds (positive mode) and 4-35
+(negative). The upper bound does not need to reach the widest peak:
+raised to 64 or 90 seconds, past the widest lipid’s base, it changed no
+known lipid’s integration and cost up to 2.7 times the runtime. The
+lower bound does matter. At 4 seconds instead of 6, the narrowest
+negative-mode lipids were integrated to 83-95% of their area instead of
+54-60%, while wide peaks split into pieces that kept their area between
+them, which merging neighbouring peaks repairs.
+
+Under `legacy = TRUE` the bounds are the original’s: the smallest width
+rounded up plus 4 and the largest rounded up plus 5. Its special case
+for broad peaks applies too: when the largest width exceeds 35 seconds
+and peaks are tall relative to their width, the range becomes 0 to the
+largest width rounded up plus 7, halved. It is not applied by default,
+because a lower bound of zero asks `CentWave` for peaks of no width and
+the height-to-width constant it tests was calibrated on Bruker Q-TOF
+counts.
 
 ### Grouping is measured after alignment
 
@@ -408,7 +438,7 @@ check_estimates(params)
 #> 6         noise threshold 2.980000e+02 4.640000e+02 1.557047
 #> 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000
 #> 2       mz_diff tolerance 1.000000e-02 1.638480e-03 6.103218
-#> 3 width_seconds tolerance 6.700000e+01 1.795550e+01 3.731447
+#> 3 width_seconds tolerance 7.400000e+01 2.028524e+01 3.647973
 #> 1           ppm tolerance 1.400000e+01 4.758270e+00 2.942246
 #> 5      rt_shift tolerance 4.944000e+00 2.852000e+00 1.733520
 #> 4    mass_shift tolerance 3.484821e-03 2.742932e-03 1.270473
@@ -492,10 +522,12 @@ original implementation or reproduces it exactly.
 
 | behaviour | `legacy = FALSE` (default) | `legacy = TRUE` |
 |----|----|----|
+| peak width in seconds | the base width, at 5% of the top | the span above noise |
 | peak width in scans | counts the scans spanned | counts one scan too many |
 | a peak counts as isolated when | both neighbours are distant | only the following peak is distant |
 | matching peaks across files | takes the closest candidate | takes the first candidate in the window |
-| mass and peak-width tolerances | a quantile of the distribution | the largest value measured |
+| mass tolerances | a quantile of the distribution | the largest value measured |
+| `peakwidth` | the 5th and 95th percentiles | smallest + 4 to largest + 5 seconds |
 | zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
 | grouping bandwidth for xcms, before alignment | taken from the measured drift | fixed at 5 |

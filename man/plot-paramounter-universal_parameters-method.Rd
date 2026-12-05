@@ -27,11 +27,13 @@ under \code{legacy = TRUE};
 \item the maximum, for the instrument shifts (\code{mass_shift}, \code{rt_shift}).
 }
 
-Peak width in seconds sets both \code{peakwidth} bounds, so it is marked at its
-minimum too. Quantities with no measurements, such as the instrument shifts
-when only one file was analysed, are omitted. The parameters themselves are
-derived from the marked values, rounded and padded; the exact per-software
-values come from \code{\link[=to_xcms]{to_xcms()}}, \code{\link[=to_msdial]{to_msdial()}}, and \code{\link[=to_mzmine]{to_mzmine()}}.
+Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at
+its lower end: at \code{1 - tolerance_quantile} (\code{q5} by default), or its minimum
+under \code{legacy = TRUE}. Quantities with no measurements, such as the instrument
+shifts when only one file was analysed, are omitted. The parameters
+themselves are derived from the marked values, rounded (and padded, under
+\code{legacy}); the exact per-software values come from \code{\link[=to_xcms]{to_xcms()}},
+\code{\link[=to_msdial]{to_msdial()}}, and \code{\link[=to_mzmine]{to_mzmine()}}.
 }
 \examples{
 \dontrun{
