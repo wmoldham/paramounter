@@ -407,3 +407,11 @@ remains:
   output; a vignette would duplicate it and double the maintenance surface. If long-form
   docs are wanted, write an article on something the README does *not* cover — the
   `legacy` flag's effects, or the `mzwid` diagnosis as a methods note.
+- **Dropping the argument checks from the internal step functions.** An
+  over-engineering audit (2026-12-04) counted ~300 lines of checks in functions only
+  the pipeline calls, each fed by the step before. They stay: they are the house rule
+  ("functions validate their arguments up front"), and they let each step be tested
+  on its own.
+- **Dropping `file =` from `to_msdial()` and `to_mzmine()`.** The same audit noted that
+  `write.csv()` does it in one line. It stays: it is public API, and the CSV is the
+  intended output.
