@@ -1,4 +1,4 @@
-# paramounter (development version)
+# paramounter 0.4.0
 
 ## Changed
 
