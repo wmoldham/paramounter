@@ -24,7 +24,10 @@ at the value its software parameter is drawn from:
 \item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
 \code{ppm} and \code{mz_diff}, and its \code{width_quantile} (\code{q90}) for the upper bound of
 \code{width_seconds}, or their maximum under \code{legacy = TRUE};
-\item the maximum, for the instrument shifts (\code{mass_shift}, \code{rt_shift}).
+\item the maximum, for the instrument shifts (\code{mass_shift}, \code{rt_shift}), which
+sets \code{\link[=to_xcms]{to_xcms()}}'s anchor grouping, and outside \code{legacy} also their
+\code{tolerance_quantile}, which sets the alignment tolerances of \code{\link[=to_msdial]{to_msdial()}}
+and \code{\link[=to_mzmine]{to_mzmine()}}.
 }
 
 Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at

@@ -4,13 +4,17 @@
 \alias{read_ms_data}
 \title{Read one LC-MS data file}
 \usage{
-read_ms_data(file, ms_level = 1L)
+read_ms_data(file, ms_level = 1L, polarity = NULL)
 }
 \arguments{
 \item{file}{Single path to an existing mass-spectrometry data file.}
 
 \item{ms_level}{Single positive integer giving the MS level to extract
 (default \code{1}).}
+
+\item{polarity}{The polarity to extract, in the coding Spectra and xcms use:
+\code{1} for positive, \code{0} for negative. \code{NULL}, the default, reads every scan,
+and is an error when the file holds both polarities at \code{ms_level}.}
 }
 \value{
 A named list with \code{mz} and \code{intensity} (each a list holding one
@@ -28,12 +32,31 @@ uses the Spectra package with its mzR backend, so any format mzR supports
 \details{
 The analysis expects centroided spectra. Profile data can be read, but
 centroid it first or the measurements will not mean anything.
+
+A file acquired with polarity switching holds two runs interleaved scan by
+scan, and must be measured one polarity at a time: read whole, every ion is
+missing from every other scan, so no mass trace survives more than one scan
+and nothing is measured. \code{polarity} selects one. Left at \code{NULL} on such a
+file, reading stops with an error rather than return the interleaved scans.
+To measure a polarity-switching run, pass a reader to \code{\link[=paramounter]{paramounter()}} that
+selects one, and run it once per polarity.
 }
 \examples{
 \dontrun{
 f <- system.file("microtofq/MM14.mzML", package = "msdata")
 traces <- read_ms_data(f)
 length(traces$rtime)
+
+# one polarity of a polarity-switching file, then both through paramounter()
+traces <- read_ms_data("switching.mzML", polarity = 1)
+positive <- paramounter(
+  files,
+  reader = function(file) read_ms_data(file, polarity = 1)
+)
+negative <- paramounter(
+  files,
+  reader = function(file) read_ms_data(file, polarity = 0)
+)
 }
 
 }

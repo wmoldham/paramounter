@@ -123,7 +123,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**13,601 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**14,794 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -263,6 +263,8 @@ these, most reached through their own named parameter at the call site:
 | `width_scans` off-by-one | `zoi_features(legacy_scan_count=)` | `+2` | `+1` |
 | Clean-ZOI isolation rule | `flag_isolated_zoi(legacy_isolation=)` | forward-only | both-sides |
 | Cross-file matching | `match_zoi_across_files(legacy_first_match=)` | first match | nearest match |
+| Mass that ends the walk (Tukey outlier) | `collect_zoi_masses(legacy_walk=)` | kept in `masses` | dropped |
+| Walk's intensity test | `collect_zoi_masses(legacy_walk=)` | mean of the bin's centroids | the centroid taken (nearest `reference_mz`) |
 | xcms grouping `bw` | `to_xcms()` | hardcoded `5` | data-driven `max(rt_shift)` |
 | Tolerance estimates | `point_estimates()` | trim then `max()` | quantile of untrimmed |
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
@@ -273,6 +275,7 @@ these, most reached through their own named parameter at the call site:
 | centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
 | Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
+| MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift` | `max()` of the shifts | `tolerance_quantile` of the shifts, no factor of two |
 
 `legacy = FALSE` gives the corrected/improved behaviour throughout. When touching any of
 these paths, keep the legacy branch intact — it is what the verbatim-port comparisons
@@ -281,11 +284,12 @@ shared path.
 
 Two asymmetries in that table worth knowing:
 
-- The first three effects have their own **exported sub-parameter**, so each can be
-  toggled independently of `pm_config`. The rest do not — `xcms_values()` reads
-  `params@config@legacy` directly, so `bw` can only be switched through the config,
-  and `measure_file()` picks the width the same way: `zoi_base_width()` takes no
-  legacy argument, it is simply not called under legacy.
+- The first five rows have their own **exported sub-parameter** (the two walk rows
+  share `legacy_walk`), so each can be toggled independently of `pm_config`. The
+  rest do not — `xcms_values()` reads `params@config@legacy` directly, so `bw` can
+  only be switched through the config, and `measure_file()` picks the width the
+  same way: `zoi_base_width()` takes no legacy argument, it is simply not called
+  under legacy.
 - Because the sub-parameters carry their own defaults, they must be kept **in step with**
   `pm_config@legacy`'s default. A mismatch would mean `zoi_features()` called directly
   behaves differently from the same function reached through `paramounter()`.

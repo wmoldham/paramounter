@@ -103,13 +103,16 @@ test_that("legacy = FALSE changes only the scan count, the isolation flag and th
   # The corrected branch has no verbatim original to compare against, so pin it
   # relative to the legacy run instead: legacy touches exactly three columns, and
   # every other measurement must come through untouched. The width itself is
-  # tested in test-zoi_base_width.R.
+  # tested in test-zoi_base_width.R. Each ion has a bin to itself (centres at
+  # least 0.09 Da apart), so the walk is the same in both modes; its two
+  # corrections are tested in test-collect_zoi_masses.R and below.
   set.seed(202)
   for (rep in 1:10) {
     n <- sample(40:70, 1)
     mz <- vector("list", n)
     intn <- vector("list", n)
-    centres <- runif(sample(4:9, 1), 100, 105)
+    k <- sample(4:9, 1)
+    centres <- 100 + sort(sample(0:49, k)) * 0.1 + runif(k, 0, 0.01)
     for (s in seq_len(n)) {
       pm <- numeric(0)
       pv <- numeric(0)
@@ -139,6 +142,32 @@ test_that("legacy = FALSE changes only the scan count, the isolation flag and th
       expect_true(all(is.na(new$zoi$width_seconds) | new$zoi$width_seconds >= 0))
     }
   }
+})
+
+test_that("legacy reaches the walk through a bin holding several ions", {
+  # an ion at 200.010, a weaker one eluting after it and a low background ion,
+  # all in one bin: the original's bin mean moves the first ion's edges
+  set.seed(3)
+  n <- 60
+  mz <- vector("list", n)
+  intn <- vector("list", n)
+  for (s in seq_len(n)) {
+    g1 <- 1e5 * exp(-0.5 * ((s - 25) / 3)^2)
+    g2 <- 2e4 * exp(-0.5 * ((s - 31) / 3)^2)
+    mz[[s]] <- c(200.010 + rnorm(1, 0, 4e-4), 200.030, 200.040)
+    intn[[s]] <- c(g1, g2, runif(1, 100, 300))
+  }
+  # a second bin, so the m/z axis spans more than one
+  mz[[1]] <- c(mz[[1]], 201)
+  intn[[1]] <- c(intn[[1]], 100)
+  rtime <- seq(0, by = 6, length.out = n)
+  old <- measure_file(mz, intn, rtime, pm_config(legacy = TRUE))
+  new <- measure_file(mz, intn, rtime, pm_config(legacy = FALSE))
+  expect_equal(nrow(new$zoi), 1L)
+  expect_equal(nrow(old$zoi), 1L)
+  # 19 scans on the ion's own intensity; the bin mean held the walk open to 21
+  expect_equal(new$zoi$width_scans, 19L)
+  expect_equal(old$zoi$width_scans - 1L, 21L)
 })
 
 test_that("measure_file returns the documented structure", {

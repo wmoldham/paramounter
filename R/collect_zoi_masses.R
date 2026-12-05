@@ -5,13 +5,34 @@
 #' Starting at the apex of a zone of interest, walks left and then right across
 #' adjacent scans, collecting at each scan the m/z value nearest the reference
 #' m/z. The walk in a given direction stops at the end of the trace, at a scan
-#' with no signal in the mass bin, or at a scan whose mean intensity falls below
-#' the noise cutoff.
+#' with no signal in the mass bin, or at a scan whose intensity falls below the
+#' noise cutoff.
 #'
 #' It also stops when the m/z it collects is a Tukey-fence outlier against the
 #' values gathered so far, which marks an adjacent coeluting peak. That test
 #' applies only once more than `min_points` values have been collected and the
 #' smoothed intensity has begun rising again.
+#'
+#' Two details of the original's walk are corrected outside `legacy_walk`, and
+#' both concern what the walk lets into the mass tolerance.
+#'
+#' * **The outlier is not kept.** The original appends the scan's m/z, tests it,
+#'   and breaks, so the mass that ended the walk stays among the collected
+#'   values even though the edge stops short of its scan. It belongs to the
+#'   neighbouring peak by the walk's own test, and it is the most extreme value
+#'   in the set, so it widens the standard deviation that `ppm` and `mz_diff`
+#'   are measured from. Here it is dropped before the walk stops.
+#' * **The intensity test reads the centroid taken.** The original stops on the
+#'   *mean* intensity of every centroid in the bin at that scan. A bin is
+#'   `bin_width` wide (0.05 Da), so on a crowded Orbitrap run it often holds a
+#'   second ion, and that ion's intensity moves the edge: a strong neighbour
+#'   holds the walk open past the end of the peak, and a weak one closes it
+#'   early. Here the test reads the intensity of the centroid the walk collects,
+#'   the one nearest `reference_mz`, so the edge belongs to the ion measured.
+#'   With one centroid in the bin, the usual case, the two are the same.
+#'
+#' The rise test still reads `eic`, the bin's smoothed chromatogram, because the
+#' noise cutoff and the zones themselves come from that trace.
 #'
 #' The collected m/z values are used downstream to measure mass tolerance, and
 #' the scan boundaries to measure peak width.
@@ -23,8 +44,9 @@
 #' @param eic Numeric vector of per-scan intensities for the bin (the smoothed
 #'   extracted-ion chromatogram). Must be finite and the same length as
 #'   `mz_list`. Used to detect the rise into an adjacent peak.
-#' @param cutoff Single non-negative noise cutoff. A scan is included while its
-#'   mean bin intensity is at or above this value.
+#' @param cutoff Single non-negative noise cutoff. A scan is included while the
+#'   intensity of the centroid taken (under `legacy_walk`, the mean intensity of
+#'   the bin) is at or above this value.
 #' @param apex Single integer scan index of the ZOI apex (the starting point),
 #'   typically an `apex` element from `find_zoi()`.
 #' @param reference_mz Single finite reference m/z, typically the m/z of the most
@@ -33,9 +55,15 @@
 #'   only once more than this many values have been collected (default `5`).
 #' @param fence Single non-negative multiplier for the inter-quartile range in
 #'   the Tukey outlier test (default `1.5`).
+#' @param legacy_walk Single `TRUE` or `FALSE`. When `TRUE`, walk exactly as the
+#'   original does: the mass that fails the outlier test is kept, and the
+#'   intensity test reads the bin's mean. The default, `FALSE`, drops that mass
+#'   and reads the intensity of the centroid taken. Kept in step with
+#'   [pm_config]'s `legacy`, which sets it in the pipeline.
 #'
 #' @return A named list with elements `masses` (the collected m/z values,
-#'   beginning with `reference_mz`), `left_edge` and `right_edge` (the leftmost
+#'   beginning with `reference_mz`; under `legacy_walk` it ends with the outlier
+#'   when one stopped the walk), `left_edge` and `right_edge` (the leftmost
 #'   and rightmost included scan indices; both equal `apex` when no neighbouring
 #'   scans are included).
 #'
@@ -48,7 +76,8 @@ collect_zoi_masses <- function(
     apex,
     reference_mz,
     min_points = 5L,
-    fence = 1.5
+    fence = 1.5,
+    legacy_walk = FALSE
 ) {
   check_list(mz_list, "mz_list")
   check_list(int_list, "int_list")
@@ -66,21 +95,23 @@ collect_zoi_masses <- function(
   check_finite_number(reference_mz, "reference_mz")
   check_nonneg_integer(min_points, "min_points")
   check_nonneg_number(fence, "fence")
+  check_flag(legacy_walk, "legacy_walk")
   apex <- as.integer(apex)
 
   walk <- function(masses, dir) {
     ind <- apex + dir
     repeat {
       if (ind < 1L || ind > n) break
-      if (length(mz_list[[ind]]) == 0L) break
-      if (mean(int_list[[ind]]) < cutoff) break
       candidates <- mz_list[[ind]]
-      nearest <- if (length(candidates) == 1L) {
-        candidates
+      if (length(candidates) == 0L) break
+      taken <- if (length(candidates) == 1L) {
+        1L
       } else {
-        candidates[which.min(abs(candidates - reference_mz))]
+        which.min(abs(candidates - reference_mz))
       }
-      masses <- c(masses, nearest)
+      level <- if (legacy_walk) mean(int_list[[ind]]) else int_list[[ind]][taken]
+      if (level < cutoff) break
+      masses <- c(masses, candidates[taken])
       if (eic[ind] > eic[ind - dir] && length(masses) > min_points) {
         quart <- stats::quantile(
           masses,
@@ -92,6 +123,9 @@ collect_zoi_masses <- function(
         latest <- masses[length(masses)]
         if (latest < quart[1] - fence * spread ||
             latest > quart[2] + fence * spread) {
+          if (!legacy_walk) {
+            masses <- masses[-length(masses)]
+          }
           break
         }
       }

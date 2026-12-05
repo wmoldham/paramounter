@@ -39,8 +39,14 @@ msdial_table <- function(params) {
 #' width is the rounded-down minimum width in scans.
 #'
 #' When the instrument shifts are available, which needs two or more files, the
-#' alignment MS1 tolerance is the maximum mass shift in Da and the alignment
-#' retention-time tolerance is the maximum retention-time shift in minutes.
+#' alignment MS1 tolerance is the `tolerance_quantile` of the mass shift in Da
+#' and the alignment retention-time tolerance that of the retention-time shift,
+#' in minutes (both `0.95` by default; see [pm_config]). A shift is one
+#' feature's range across the files, and that range is all the aligner needs:
+#' it matches each peak within the tolerance either side of one of the
+#' feature's own peaks, so the factor of two that [to_xcms()]'s grouping needs
+#' does not apply. Under `legacy = TRUE` both are the maximum shift, as in the
+#' original.
 #'
 #' @param params A [universal_parameters] object from [paramounter()].
 #' @param file Optional path; when given, the table is also written there as CSV.

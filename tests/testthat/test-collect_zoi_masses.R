@@ -68,7 +68,9 @@ test_that("an apex at the first scan does not read out of bounds", {
   expect_equal(r$right_edge, 2L)
 })
 
-test_that("a mass-shifted adjacent peak is cut off by the outlier test", {
+# A peak at 220.01, then a mass-shifted second peak rising after it. Shared by
+# the two outlier tests below.
+two_peak_bin <- function() {
   n <- 12
   mz <- empty_lists(n)
   int <- empty_lists(n)
@@ -85,12 +87,91 @@ test_that("a mass-shifted adjacent peak is cut off by the outlier test", {
     int[[i + 8]] <- int_second[i]
   }
   eic <- vapply(int, function(v) if (length(v)) mean(v) else 0, numeric(1))
-  r <- collect_zoi_masses(mz, int, eic, cutoff = 500, apex = 5, reference_mz = 220.0102)
+  list(mz = mz, int = int, eic = eic)
+}
+
+test_that("under legacy the mass that fails the outlier test is kept", {
+  b <- two_peak_bin()
+  r <- collect_zoi_masses(
+    b$mz,
+    b$int,
+    b$eic,
+    cutoff = 500,
+    apex = 5,
+    reference_mz = 220.0102,
+    legacy_walk = TRUE
+  )
   expect_length(r$masses, 8L)
   expect_equal(r$masses[8], 220.0500) # outlier appended, then the walk breaks
   expect_equal(r$left_edge, 2L)
   expect_equal(r$right_edge, 8L)
   expect_false(any(r$masses > 220.0501)) # later scans never reached
+})
+
+test_that("a walk ending on an outlier returns its masses without it", {
+  b <- two_peak_bin()
+  r <- collect_zoi_masses(b$mz, b$int, b$eic, cutoff = 500, apex = 5, reference_mz = 220.0102)
+  legacy <- collect_zoi_masses(
+    b$mz,
+    b$int,
+    b$eic,
+    cutoff = 500,
+    apex = 5,
+    reference_mz = 220.0102,
+    legacy_walk = TRUE
+  )
+  expect_identical(r$masses, legacy$masses[-8])
+  expect_false(any(r$masses > 220.04))
+  # the edges never included the outlier's scan, in either mode
+  expect_equal(r$left_edge, legacy$left_edge)
+  expect_equal(r$right_edge, legacy$right_edge)
+})
+
+# One ion at 220.0100 whose tail falls below the cutoff of 500 at scans 2 and 8,
+# with an optional second ion 0.02 Da away in the same bin at every scan.
+crowded_bin <- function(neighbour = NULL) {
+  intv <- c(0, 300, 600, 3000, 5000, 3000, 600, 300, 0)
+  mz <- empty_lists(9)
+  int <- empty_lists(9)
+  for (s in 2:8) {
+    mz[[s]] <- 220.0100 + (s - 5) * 1e-5
+    int[[s]] <- intv[s]
+    if (!is.null(neighbour)) {
+      mz[[s]] <- c(mz[[s]], 220.0300)
+      int[[s]] <- c(int[[s]], neighbour)
+    }
+  }
+  eic <- vapply(int, function(v) if (length(v)) mean(v) else 0, numeric(1))
+  list(mz = mz, int = int, eic = eic)
+}
+
+test_that("adding a second ion to the bin does not move the edge", {
+  walk <- function(b, legacy_walk) {
+    collect_zoi_masses(
+      b$mz,
+      b$int,
+      b$eic,
+      cutoff = 500,
+      apex = 5,
+      reference_mz = 220.0100,
+      legacy_walk = legacy_walk
+    )
+  }
+  alone <- walk(crowded_bin(), FALSE)
+  expect_equal(c(alone$left_edge, alone$right_edge), c(3L, 7L))
+  # a strong neighbour (bin mean 1650 at the tail scans) and a weak one (bin
+  # mean 325 at the shoulders)
+  for (neighbour in c(3000, 50)) {
+    b <- crowded_bin(neighbour)
+    r <- walk(b, FALSE)
+    expect_identical(r, alone)
+    old <- walk(b, TRUE)
+    expect_false(identical(c(old$left_edge, old$right_edge), c(3L, 7L)))
+  }
+  # the original's mean: the strong neighbour holds the walk open to the trace's
+  # end, the weak one closes it a scan early
+  expect_equal(walk(crowded_bin(3000), TRUE)[c("left_edge", "right_edge")], list(left_edge = 2L, right_edge = 8L))
+  expect_equal(walk(crowded_bin(50), TRUE)[c("left_edge", "right_edge")], list(left_edge = 4L, right_edge = 6L))
 })
 
 test_that("the rewrite matches the original walk across random bins", {
@@ -133,6 +214,48 @@ test_that("the rewrite matches the original walk across random bins", {
     }
     list(masses = m, left_edge = L + 1, right_edge = R - 1)
   }
+  # The original walk with exactly the two corrections of `legacy_walk = FALSE`:
+  # the intensity test reads the centroid taken, not the bin's mean, and the
+  # mass that fails the outlier test is dropped before the walk stops.
+  fixed_walk <- function(mzL, intL, eic, cut, apex, ref) {
+    m <- ref
+    L <- apex - 1
+    R <- apex + 1
+    n <- length(mzL)
+    tk <- function(v) {
+      q1 <- as.numeric(summary(v)[2])
+      q3 <- as.numeric(summary(v)[5])
+      last <- v[length(v)]
+      last < q1 - 1.5 * (q3 - q1) || last > q3 + 1.5 * (q3 - q1)
+    }
+    near <- function(i) {
+      ab <- abs(mzL[[i]] - ref)
+      which(ab == min(ab))[1]
+    }
+    if (L > 0) {
+      while (length(mzL[[L]]) > 0 && intL[[L]][near(L)] >= cut) {
+        m <- c(m, mzL[[L]][near(L)])
+        if (eic[L] > eic[L + 1] & length(m) > 5 && tk(m)) {
+          m <- m[-length(m)]
+          break
+        }
+        L <- L - 1
+        if (L <= 0) break
+      }
+    }
+    if (R <= n) {
+      while (length(mzL[[R]]) > 0 && intL[[R]][near(R)] >= cut) {
+        m <- c(m, mzL[[R]][near(R)])
+        if (eic[R] > eic[R - 1] & length(m) > 5 && tk(m)) {
+          m <- m[-length(m)]
+          break
+        }
+        R <- R + 1
+        if (R > n) break
+      }
+    }
+    list(masses = m, left_edge = L + 1, right_edge = R - 1)
+  }
   make_bin <- function(n, peaks, center) {
     mzL <- replicate(n, numeric(0), simplify = FALSE)
     intL <- replicate(n, numeric(0), simplify = FALSE)
@@ -155,6 +278,7 @@ test_that("the rewrite matches the original walk across random bins", {
     list(mzL = mzL, intL = intL, eic = eic)
   }
   set.seed(21)
+  differ <- 0L
   for (rep in 1:400) {
     n <- sample(20:120, 1)
     center <- sample(c(120, 220, 450, 800), 1)
@@ -176,11 +300,19 @@ test_that("the rewrite matches the original walk across random bins", {
     ref <- b$mzL[[apex]][which.max(b$intL[[apex]])]
     cut <- max(b$eic) * runif(1, 0.02, 0.4)
     a <- orig_walk(b$mzL, b$intL, b$eic, cut, apex, ref)
-    z <- collect_zoi_masses(b$mzL, b$intL, b$eic, cut, apex, ref)
+    z <- collect_zoi_masses(b$mzL, b$intL, b$eic, cut, apex, ref, legacy_walk = TRUE)
     expect_equal(z$masses, a$masses)
     expect_equal(z$left_edge, a$left_edge)
     expect_equal(z$right_edge, a$right_edge)
+    f <- fixed_walk(b$mzL, b$intL, b$eic, cut, apex, ref)
+    y <- collect_zoi_masses(b$mzL, b$intL, b$eic, cut, apex, ref)
+    expect_equal(y$masses, f$masses)
+    expect_equal(y$left_edge, f$left_edge)
+    expect_equal(y$right_edge, f$right_edge)
+    differ <- differ + !identical(y, z)
   }
+  # the fixture reaches both corrections often enough to tell the modes apart
+  expect_gt(differ, 40L)
 })
 
 test_that("structural inputs are validated", {
@@ -214,4 +346,5 @@ test_that("scalar inputs are validated", {
   expect_error(collect_zoi_masses(mz, int, eic, 1, 2, 220, min_points = 2.5), "integer")
   expect_error(collect_zoi_masses(mz, int, eic, 1, 2, 220, fence = -1), "non-negative")
   expect_error(collect_zoi_masses(mz, int, eic, 1, 2, 220, fence = Inf), "non-negative")
+  expect_error(collect_zoi_masses(mz, int, eic, 1, 2, 220, legacy_walk = NA), "legacy_walk")
 })

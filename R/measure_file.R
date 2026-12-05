@@ -145,7 +145,8 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
         smoothed,
         noise$cutoff,
         apex,
-        reference_mz
+        reference_mz,
+        legacy_walk = config@legacy
       )
       features <- zoi_features(
         walk$masses,

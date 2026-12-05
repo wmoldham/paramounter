@@ -24,7 +24,9 @@
 #' @param reader Function used to read one file into per-scan traces, called as
 #'   `reader(file)` and returning a list with `mz`, `intensity`, and `rtime`.
 #'   Defaults to [read_ms_data()]; override it to read a format the default
-#'   reader does not handle, or to supply pre-processed data.
+#'   reader does not handle, or to supply pre-processed data. For one polarity
+#'   of a polarity-switching run, pass
+#'   `function(file) read_ms_data(file, polarity = 1)` (or `0` for negative).
 #'
 #' @return A [universal_parameters] object holding the measured parameter
 #'   distributions, their summary, and the files and configuration used.

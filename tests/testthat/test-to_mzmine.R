@@ -14,7 +14,7 @@ test_that("to_mzmine reproduces the original MZmine values", {
     mn <- floor(min(d$noise)); ps <- floor(min(d$width_scans)); ph <- floor(min(d$height)); mp <- ceiling(tq(d$ppm))
     lo <- floor(stats::quantile(d$width_seconds, 0.05, names = FALSE))
     hi <- ceiling(stats::quantile(d$width_seconds, 0.9, names = FALSE))
-    if (multi) round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60, max(d$mass_shift), max(d$rt_shift) / 60), 3)
+    if (multi) round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60, tq(d$mass_shift), tq(d$rt_shift) / 60), 3)
     else round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60), 3)
   }
   gen <- function(branch, multi) {

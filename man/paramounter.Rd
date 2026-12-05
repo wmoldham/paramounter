@@ -19,7 +19,9 @@ original end to end instead.}
 \item{reader}{Function used to read one file into per-scan traces, called as
 \code{reader(file)} and returning a list with \code{mz}, \code{intensity}, and \code{rtime}.
 Defaults to \code{\link[=read_ms_data]{read_ms_data()}}; override it to read a format the default
-reader does not handle, or to supply pre-processed data.}
+reader does not handle, or to supply pre-processed data. For one polarity
+of a polarity-switching run, pass
+\code{function(file) read_ms_data(file, polarity = 1)} (or \code{0} for negative).}
 }
 \value{
 A \link{universal_parameters} object holding the measured parameter

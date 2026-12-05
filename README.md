@@ -83,7 +83,10 @@ flowchart TD
 
 `read_ms_data()` reads one data file and returns the m/z values and
 intensities of every MS1 scan, together with the retention time of each
-scan.
+scan. A polarity-switching file holds two runs interleaved scan by scan,
+and is measured one polarity at a time:
+`paramounter(files, reader = function(f) read_ms_data(f, polarity = 1))`,
+then again with `polarity = 0`. Read whole, it stops with an error.
 
 ### Step 2. Divide the mass range into bins
 
@@ -405,7 +408,11 @@ single file the `mass_shift` and `rt_shift` distributions are empty,
 back to defaults.
 
 `to_msdial()` and `to_mzmine()` return a table of parameter names and
-values, which are entered into those programs manually.
+values, which are entered into those programs manually. Their alignment
+tolerances are the `tolerance_quantile` of the drift between files, not
+its largest value, and are not doubled as `binSize` is: both programs
+match a peak within the tolerance either side of one of the feature’s
+own peaks, so a window as wide as the feature’s spread is enough.
 
 ### Settings
 
@@ -442,13 +449,13 @@ rather than by what the instrument can do.
 ``` r
 check_estimates(params)
 #>        quantity      kind     estimate       median    ratio
-#> 8        height threshold 4.300000e+02 2.062000e+03 4.795349
-#> 9            sn threshold 3.000000e+00 1.335851e+01 4.452836
+#> 8        height threshold 4.380000e+02 2.042000e+03 4.662100
+#> 9            sn threshold 3.000000e+00 1.206267e+01 4.020889
 #> 6         noise threshold 2.980000e+02 4.640000e+02 1.557047
 #> 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000
-#> 3 width_seconds tolerance 1.420000e+02 1.987175e+01 7.145824
-#> 2       mz_diff tolerance 1.000000e-02 1.638480e-03 6.103218
-#> 1           ppm tolerance 1.400000e+01 4.758270e+00 2.942246
+#> 2       mz_diff tolerance 1.000000e-02 1.567774e-03 6.378471
+#> 3 width_seconds tolerance 7.800000e+01 2.004944e+01 3.890384
+#> 1           ppm tolerance 1.400000e+01 4.770026e+00 2.934995
 #> 5      rt_shift tolerance 4.944000e+00 2.852000e+00 1.733520
 #> 4    mass_shift tolerance 3.484821e-03 2.742932e-03 1.270473
 ```

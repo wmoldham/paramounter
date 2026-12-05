@@ -59,7 +59,10 @@ test_that("the marks are the values the estimates are drawn from", {
   )
   expect_equal(point_estimates(up_h)$peakwidth, c(floor(m$width_seconds[[1]]), ceiling(m$width_seconds[[2]])))
   expect_equal(m$noise, c(min = min(d$noise)))
-  expect_equal(m$mass_shift, c(max = max(d$mass_shift)))
+  # the shift's maximum sets xcms's anchor grouping, its q95 the MS-DIAL and
+  # MZmine alignment tolerances
+  expect_equal(m$mass_shift, c(q95 = q95(d$mass_shift), max = max(d$mass_shift)))
+  expect_equal(point_estimates(up)$align_mass_shift, m$mass_shift[[1]])
   # the ppm estimate is the marked value rounded up, not the maximum
   expect_equal(point_estimates(up)$max_ppm, ceiling(m$ppm[[1]]))
 
@@ -69,5 +72,6 @@ test_that("the marks are the values the estimates are drawn from", {
     config = pm_config(legacy = TRUE)
   )
   expect_equal(plot_marks(leg)$ppm, c(max = max(d$ppm)))
+  expect_equal(plot_marks(leg)$mass_shift, c(max = max(d$mass_shift)))
   expect_equal(plot_marks(leg)$width_seconds, c(min = min(d$width_seconds), max = max(d$width_seconds)))
 })

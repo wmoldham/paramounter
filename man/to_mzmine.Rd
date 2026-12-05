@@ -26,8 +26,14 @@ peak-width bounds \code{\link[=to_xcms]{to_xcms()}} uses, in minutes.
 }
 \details{
 When the instrument shifts are available, which needs two or more files, the
-alignment m/z tolerance is the maximum mass shift in Da and the alignment
-retention-time tolerance is the maximum retention-time shift in minutes.
+alignment m/z tolerance is the \code{tolerance_quantile} of the mass shift in Da
+and the alignment retention-time tolerance that of the retention-time shift,
+in minutes (both \code{0.95} by default; see \link{pm_config}). A shift is one
+feature's range across the files, and that range is all the aligner needs:
+it matches each peak within the tolerance either side of one of the
+feature's own peaks, so the factor of two that \code{\link[=to_xcms]{to_xcms()}}'s grouping needs
+does not apply. Under \code{legacy = TRUE} both are the maximum shift, as in the
+original.
 }
 \examples{
 \dontrun{

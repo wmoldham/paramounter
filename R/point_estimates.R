@@ -58,6 +58,27 @@
 #' taken from the measured values. Under `legacy` they arrive trimmed and the
 #' maximum is taken, which is what the original does.
 #'
+#' The instrument shifts give two estimates each. `max_mass_shift` and
+#' `max_rt_shift` are the maximum, which [to_xcms()] uses only for the grouping
+#' its `PeakGroupsParam` alignment anchors on. `align_mass_shift` and
+#' `align_rt_shift` are the alignment tolerances of MS-DIAL and MZmine, drawn
+#' like the other tolerances: the `tolerance_quantile` of the shift, its maximum
+#' under `legacy`. A maximum moves with the number of features matched: on the
+#' fasting lipid pools one feature of 73 set a 4.58 mDa `binSize` alone. The
+#' shift is each feature's range across the files, max minus min, and both
+#' tools need no more than that range. Each matches a peak within plus or minus
+#' its tolerance of one anchor value, itself one of the feature's peaks
+#' (MS-DIAL: normally the reference file's; MZmine's join aligner: the base
+#' list's), and every member of a feature lies within its range of any other.
+#' So unlike xcms's half-stepped slices, there is no factor of two. Neither
+#' corrects retention times before aligning by default, so the raw,
+#' pre-alignment shift is the right one.
+#'
+#' The shift distributions arrive trimmed of their top `1 - trim`, in both
+#' modes, because the anchor grouping's maximum reads them. With 17 or more
+#' matched features the trim removes at least one, and the quantile then sits a
+#' little below `tolerance_quantile` of the full spread.
+#'
 #' @param params A [universal_parameters] object. Its `config` supplies `legacy`
 #'   (the wide-peak branch and maximum-based tolerances of the original),
 #'   `tolerance_quantile` and `width_quantile` (both ignored under `legacy`).
@@ -96,7 +117,9 @@ point_estimates <- function(params) {
     min_sn = if (present(d$sn)) max(3, min(d$sn)) else NA_real_,
     peakwidth = peakwidth,
     max_mass_shift = if (present(d$mass_shift)) max(d$mass_shift) else NA_real_,
-    max_rt_shift = if (present(d$rt_shift)) max(d$rt_shift) else NA_real_
+    max_rt_shift = if (present(d$rt_shift)) max(d$rt_shift) else NA_real_,
+    align_mass_shift = if (present(d$mass_shift)) upper(d$mass_shift) else NA_real_,
+    align_rt_shift = if (present(d$rt_shift)) upper(d$rt_shift) else NA_real_
   )
 }
 
@@ -173,8 +196,9 @@ require_estimates <- function(est, required, software) {
 #' Assemble a translator's parameter/value table
 #'
 #' Shared by [to_msdial()] and [to_mzmine()], which differ only in their labels
-#' and the values they compute. The alignment tolerances are appended only when
-#' the instrument shifts were measured, which needs two or more files.
+#' and the values they compute. The alignment tolerances, `align_mass_shift` and
+#' `align_rt_shift`, are appended only when the instrument shifts were measured,
+#' which needs two or more files.
 #'
 #' @param parameter,value Parallel vectors: `parameter` character, `value`
 #'   numeric.
@@ -185,9 +209,9 @@ require_estimates <- function(est, required, software) {
 #' @return A data frame with columns `parameter` and `value`.
 #' @noRd
 parameter_table <- function(parameter, value, est, shift_labels) {
-  if (!is.na(est$max_mass_shift)) {
+  if (!is.na(est$align_mass_shift)) {
     parameter <- c(parameter, shift_labels)
-    value <- c(value, est$max_mass_shift, est$max_rt_shift / 60)
+    value <- c(value, est$align_mass_shift, est$align_rt_shift / 60)
   }
   data.frame(
     parameter = parameter,

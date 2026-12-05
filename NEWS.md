@@ -66,6 +66,47 @@
   lower bounds, because it sees a small peak's width above the noise, not its
   real width; on the lipids nothing measurable is lost.
 
+* **The mass that ends a zone's walk no longer counts toward its tolerance.**
+  The walk out from a zone's apex stops when the m/z it collects fails a Tukey
+  test, which marks a neighbouring peak, but the original kept that mass among
+  the zone's masses, where it is the most extreme value and widens `ppm` and
+  `mz_diff`. It is now dropped. `legacy = TRUE` keeps it.
+
+* **The walk's noise test reads the ion being measured, not its whole bin.** It
+  stopped where the *mean* of every centroid in the 0.05 Da bin fell below the
+  noise cutoff, so a second ion in the bin moved the edge: weak ones closed the
+  walk early, strong ones held it open. It now reads the intensity of the
+  centroid it collects. `legacy = TRUE` keeps the mean.
+
+  Together, on the shipped urine data and the fasting pooled QCs, 3-11% more
+  zones are measured, mostly 2-3 scans wide, whose walk the bin's mean had
+  stopped at the apex, and 6-22% of the rest change `ppm`, 58-70% of them
+  downwards. The tolerance zones barely move: their 95th-percentile `ppm` fell
+  1.5-10% (urine 13.6 to 13.1; polar negative 3.27 to 2.96, so `ppm` 4 to 3
+  there). `peakwidth` moved by at most a second, `snthresh` by at most 0.23
+  (lipid negative 3.70 to 3.47), and `noise` and `prefilter` not at all.
+
+* **MS-DIAL's and MZmine's alignment tolerances are the shifts'
+  `tolerance_quantile`, not their maximum.** A maximum moves with the number of
+  features matched: on the fasting lipid pools (positive mode) one feature of 75
+  set 4.58 mDa, where the 95th percentile is 1.29 mDa. Unlike xcms's `binSize`
+  they are not doubled. Both tools match a peak within the tolerance either side
+  of one of the feature's own peaks (MS-DIAL: normally the reference file's;
+  MZmine's join aligner: the base list's), so the feature's spread is enough,
+  where xcms's half-stepped slices need twice it. `to_xcms()`'s grouping before
+  alignment keeps the maximum, and `legacy = TRUE` keeps it for all three.
+  `plot()` marks both.
+
+## New
+
+* **`read_ms_data(polarity = )` reads one polarity of a polarity-switching
+  file**: `1` positive, `0` negative, as Spectra and xcms code it. Pass it
+  through `paramounter()`'s reader,
+  `reader = function(f) read_ms_data(f, polarity = 1)`, once per polarity. Such
+  files had to be split before measuring. Read whole, every ion is missing from
+  every other scan and nothing is measured, so a file holding both polarities is
+  now an error unless `polarity` is given.
+
 # paramounter 0.3.1
 
 ## Fixes

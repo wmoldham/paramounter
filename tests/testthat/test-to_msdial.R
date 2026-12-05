@@ -7,10 +7,12 @@ full_dists <- function(...) utils::modifyList(
 
 test_that("to_msdial reproduces the original MS-DIAL values", {
   orig <- function(d, multi) {
-    # default config, so mz_diff is a tolerance and takes the 0.95 quantile
-    mzd <- ceiling(stats::quantile(d$mz_diff, 0.95, names = FALSE) * 100) / 100
+    # default config, so mz_diff and the shifts are tolerances and take the 0.95
+    # quantile
+    tq <- function(x) stats::quantile(x, 0.95, names = FALSE)
+    mzd <- ceiling(tq(d$mz_diff) * 100) / 100
     ph <- floor(min(d$height)); ps <- floor(min(d$width_scans))
-    if (multi) round(c(mzd, ph, mzd, ps, max(d$mass_shift), max(d$rt_shift) / 60), 3) else round(c(mzd, ph, mzd, ps), 3)
+    if (multi) round(c(mzd, ph, mzd, ps, tq(d$mass_shift), tq(d$rt_shift) / 60), 3) else round(c(mzd, ph, mzd, ps), 3)
   }
   set.seed(11)
   for (rep in 1:200) {
@@ -23,6 +25,28 @@ test_that("to_msdial reproduces the original MS-DIAL values", {
     expect_equal(tbl$value, orig(d, multi))
     expect_equal(nrow(tbl), if (multi) 6L else 4L)
   }
+})
+
+test_that("the alignment tolerances are the shift quantile, the maximum under legacy", {
+  set.seed(13)
+  d <- full_dists(
+    mz_diff = runif(50, 0.001, 0.01),
+    height = runif(50, 1e4, 1e6),
+    width_scans = sample(3:40, 50, TRUE),
+    mass_shift = c(runif(30, 0.0005, 0.002), 0.009),
+    rt_shift = c(runif(30, 2, 6), 40)
+  )
+  align <- function(config) {
+    tbl <- to_msdial(universal_parameters(distributions = d, files = c("a", "b"), config = config))
+    tbl$value[5:6]
+  }
+  q <- function(x) stats::quantile(x, 0.95, names = FALSE)
+  expect_equal(align(pm_config()), round(c(q(d$mass_shift), q(d$rt_shift) / 60), 3))
+  expect_equal(align(pm_config(tolerance_quantile = 0.5)), round(c(stats::median(d$mass_shift), stats::median(d$rt_shift) / 60), 3))
+  # one far-off feature sets the legacy tolerance alone
+  expect_equal(align(pm_config(legacy = TRUE)), round(c(0.009, 40 / 60), 3))
+  # xcms's anchor grouping keeps the maximum in both modes
+  expect_equal(point_estimates(universal_parameters(distributions = d, files = c("a", "b")))$max_mass_shift, 0.009)
 })
 
 test_that("to_msdial validates and can write a file", {
