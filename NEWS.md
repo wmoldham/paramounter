@@ -1,4 +1,4 @@
-# paramounter (development version)
+# paramounter 0.3.1
 
 ## Fixes
 
