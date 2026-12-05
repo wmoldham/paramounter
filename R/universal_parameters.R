@@ -134,8 +134,8 @@ method(print, universal_parameters) <- function(x, ...) {
 #'
 #' * the minimum, for the thresholds (`noise`, `width_scans`, `sn`, `height`);
 #' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
-#'   (`ppm`, `mz_diff`, and the upper bound of `width_seconds`), or their maximum
-#'   under `legacy = TRUE`;
+#'   `ppm` and `mz_diff`, and its `width_quantile` (`q90`) for the upper bound of
+#'   `width_seconds`, or their maximum under `legacy = TRUE`;
 #' * the maximum, for the instrument shifts (`mass_shift`, `rt_shift`).
 #'
 #' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
@@ -228,8 +228,8 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 #'
 #' @return A named list with one element per non-empty quantity, in
 #'   `PM_QUANTITIES` order: a numeric vector of marks named by their labels
-#'   (`"min"`, `"max"`, or `"q95"` and `"q5"` for the default
-#'   `tolerance_quantile`).
+#'   (`"min"`, `"max"`, or `"q95"`, `"q5"` and `"q90"` for the default
+#'   `tolerance_quantile` and `width_quantile`).
 #' @noRd
 plot_marks <- function(x) {
   d <- x@distributions
@@ -237,6 +237,7 @@ plot_marks <- function(x) {
   label <- function(p) if (x@config@legacy) names(p) else sprintf("q%g", 100 * p)
   upper_label <- label(c(max = x@config@tolerance_quantile))
   lower_label <- label(c(min = 1 - x@config@tolerance_quantile))
+  width_label <- label(c(max = x@config@width_quantile))
   marks <- lapply(present, function(q) {
     v <- d[[q]]
     upper <- function() stats::setNames(tolerance_upper(v, x@config), upper_label)
@@ -244,7 +245,10 @@ plot_marks <- function(x) {
       q,
       ppm = ,
       mz_diff = upper(),
-      width_seconds = c(stats::setNames(width_lower(v, x@config), lower_label), upper()),
+      width_seconds = c(
+        stats::setNames(width_lower(v, x@config), lower_label),
+        stats::setNames(tolerance_upper(v, x@config, x@config@width_quantile), width_label)
+      ),
       mass_shift = ,
       rt_shift = c(max = max(v)),
       c(min = min(v))

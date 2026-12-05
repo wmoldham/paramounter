@@ -65,9 +65,9 @@ checked <- function(check, name) {
 #'   summarised by (default `0.97`). Under `legacy = TRUE` this applies to every
 #'   distribution, as in the original.
 #' @param tolerance_quantile Single number in `(0, 1]`. The position taken from
-#'   each *tolerance* distribution — `ppm`, `mz_diff`, and the upper peak-width
-#'   bound (default `0.95`). The lower peak-width bound is taken at
-#'   `1 - tolerance_quantile`. Ignored under `legacy = TRUE`.
+#'   each *tolerance* distribution, `ppm` and `mz_diff` (default `0.95`). The
+#'   lower peak-width bound is taken at `1 - tolerance_quantile`, the upper at
+#'   `width_quantile`. Ignored under `legacy = TRUE`.
 #'
 #'   The split matters because the two kinds of parameter fail differently. A
 #'   loose threshold only lets more candidates through, and downstream filtering
@@ -137,6 +137,22 @@ checked <- function(check, name) {
 #'   at 3 the lower bound came within 2 s of the narrowest known compounds' (5th
 #'   percentile of their base widths) on reversed-phase lipids and HILIC polar
 #'   metabolites, both polarities: 6, 4, 27 and 18 s against 5, 4, 29 and 20.
+#' @param width_quantile Single number in `(0, 1]`. The quantile of the base
+#'   widths the upper peak-width bound is drawn at (default `0.9`). Ignored under
+#'   `legacy = TRUE`.
+#'
+#'   It sits below `tolerance_quantile` because the top of the width
+#'   distribution is not the widest peaks. A fifth of the measured zones hold
+#'   two resolved peaks at one mass, spanned as one, and on the fasting lipids
+#'   they were half the zones wider than the widest known compounds; no
+#'   threshold on the valley between them separated them cleanly. And
+#'   `CentWave` needs less than the widest peak: of 329 known lipid and polar
+#'   compound-files, the area integrated changed for 7 between the 75th, 90th
+#'   and 95th percentiles. Three needed the 90th; two were integrated past
+#'   their own base only at the 95th. What the bound does set is runtime:
+#'   `CentWave` transforms every mass trace at more wavelet scales, and pads it
+#'   further, the higher it is. The 95th percentile ran 1.4-1.7 times as long
+#'   as the 90th and found more duplicate peaks.
 #' @param legacy Single `TRUE` or `FALSE`. When `FALSE` (the default) the
 #'   pipeline applies its corrections to the original method. When `TRUE` it
 #'   reproduces the original end to end, setting the scan-count, isolation,
@@ -248,6 +264,11 @@ pm_config <- new_class(
       class_any,
       default = 3,
       validator = checked(check_nonneg_number, "width_noise_margin")
+    ),
+    width_quantile = new_property(
+      class_any,
+      default = 0.9,
+      validator = checked(check_unit_fraction, "width_quantile")
     ),
     legacy = new_property(
       class_any,

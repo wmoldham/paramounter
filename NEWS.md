@@ -14,17 +14,24 @@
   not measured, and a zone wider than `isolation_gap` is taken for a baseline
   plateau and left out.
 
-* **The `peakwidth` bounds are the 0.05 and 0.95 quantiles of the base widths**
-  (`1 - tolerance_quantile` and `tolerance_quantile`), rounded outwards, in place
-  of the narrowest width plus 4 s and the 95th percentile plus 5 s. The single
-  narrowest zone no longer sets the lower bound. On the plasma lipids this gave
-  6-73 s (positive mode) and 4-94 s (negative) where 0.3.1 gave 6-30 and 6-33,
-  on HILIC polar metabolites 27-158 s and 18-106 s, and on the shipped urine data
-  9-142 s where 0.3.1 gave 13-53. In `CentWave` a lower 4 s rather than 6 s took
-  the narrowest negative-mode lipids from 54-60% of their area integrated to
-  83-95%. The upper bound changed no known lipid's integration anywhere from 33
-  to 90 s, past the widest lipid's base, but runtime grew with it, to 2.7 times
-  at 90 s; it is the 95th percentile rather than the widest peak.
+* **The `peakwidth` bounds are the 0.05 and 0.9 quantiles of the base widths**
+  (`1 - tolerance_quantile` and `width_quantile`, new in `pm_config()`), rounded
+  outwards, in place of the narrowest width plus 4 s and the 95th percentile
+  plus 5 s. The single narrowest zone no longer sets the lower bound. On the
+  plasma lipids this gave 6-57 s (positive mode) and 4-63 s (negative) where
+  0.3.1 gave 6-30 and 6-33, on HILIC polar metabolites 27-121 s and 18-93 s, and
+  on the shipped urine data 9-78 s where 0.3.1 gave 13-53. In `CentWave` a lower
+  4 s rather than 6 s took the narrowest negative-mode lipids from 54-60% of
+  their area integrated to 83-95%.
+
+  The upper bound sits below the tolerances' 0.95 for two reasons. The top of
+  the width distribution is not the widest peaks: a fifth of the measured zones
+  hold two resolved peaks at one mass, spanned as one. And `CentWave` needs less
+  than the widest peak: of 329 known lipid and polar compound-files, the area
+  integrated changed for 7 between the 75th, 90th and 95th percentiles, three
+  of which needed the 90th. The 95th ran 1.4-1.7 times as long as the 90th, as
+  `CentWave` transforms every mass trace at more wavelet scales the higher the
+  bound, and found more duplicate peaks.
 
   `width_scans`, which sets `prefilter`'s scan count and MS-DIAL's minimum peak
   width, is unchanged. `legacy = TRUE` still uses the original's width and

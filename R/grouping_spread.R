@@ -119,7 +119,7 @@ grouping_spread <- function(
 #'
 #' Collapses the spread from `grouping_spread()` into the three numbers a
 #' `PeakDensityParam` needs. The m/z window is a tolerance drawn at
-#' `tolerance_quantile`, like `ppm` and `peakwidth`; the bandwidth is not (below).
+#' `tolerance_quantile`, like `ppm`; the bandwidth is not (below).
 #'
 #' **The m/z window is twice the spread.** `do_groupChromPeaks_density()` slices
 #' m/z into windows `binSize + ppm x m/z` wide, stepped by half that. A feature is

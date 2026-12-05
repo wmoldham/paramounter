@@ -22,8 +22,8 @@ at the value its software parameter is drawn from:
 \itemize{
 \item the minimum, for the thresholds (\code{noise}, \code{width_scans}, \code{sn}, \code{height});
 \item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
-(\code{ppm}, \code{mz_diff}, and the upper bound of \code{width_seconds}), or their maximum
-under \code{legacy = TRUE};
+\code{ppm} and \code{mz_diff}, and its \code{width_quantile} (\code{q90}) for the upper bound of
+\code{width_seconds}, or their maximum under \code{legacy = TRUE};
 \item the maximum, for the instrument shifts (\code{mass_shift}, \code{rt_shift}).
 }
 

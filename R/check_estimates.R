@@ -38,7 +38,8 @@ ESTIMATE_MAP <- list(
 #'   later — it widens features and splits peaks that should have merged. On a
 #'   high-dynamic-range Orbitrap dataset a `ppm` of 46 against a median of 2
 #'   found twice the chromatographic peaks and produced *fewer* features than a
-#'   `ppm` of 10. Lower [pm_config]'s `tolerance_quantile` when you see this.
+#'   `ppm` of 10. Lower [pm_config]'s `tolerance_quantile` (`width_quantile`
+#'   for the peak width) when you see this.
 #' * A **threshold** governs how many candidates pass. A loose one only adds
 #'   candidates, and downstream filtering removes what does not reproduce. A
 #'   large ratio here is the method working as intended, and tightening it has

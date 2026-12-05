@@ -22,6 +22,7 @@ pm_config(
   tolerance_isolated = TRUE,
   tolerance_min_scans = 5L,
   width_noise_margin = 3,
+  width_quantile = 0.9,
   legacy = FALSE
 )
 }
@@ -70,9 +71,9 @@ summarised by (default \code{0.97}). Under \code{legacy = TRUE} this applies to 
 distribution, as in the original.}
 
 \item{tolerance_quantile}{Single number in \verb{(0, 1]}. The position taken from
-each \emph{tolerance} distribution — \code{ppm}, \code{mz_diff}, and the upper peak-width
-bound (default \code{0.95}). The lower peak-width bound is taken at
-\code{1 - tolerance_quantile}. Ignored under \code{legacy = TRUE}.
+each \emph{tolerance} distribution, \code{ppm} and \code{mz_diff} (default \code{0.95}). The
+lower peak-width bound is taken at \code{1 - tolerance_quantile}, the upper at
+\code{width_quantile}. Ignored under \code{legacy = TRUE}.
 
 The split matters because the two kinds of parameter fail differently. A
 loose threshold only lets more candidates through, and downstream filtering
@@ -145,6 +146,23 @@ void and the column wash and set a lower bound of 9-14 s. With the margin
 at 3 the lower bound came within 2 s of the narrowest known compounds' (5th
 percentile of their base widths) on reversed-phase lipids and HILIC polar
 metabolites, both polarities: 6, 4, 27 and 18 s against 5, 4, 29 and 20.}
+
+\item{width_quantile}{Single number in \verb{(0, 1]}. The quantile of the base
+widths the upper peak-width bound is drawn at (default \code{0.9}). Ignored under
+\code{legacy = TRUE}.
+
+It sits below \code{tolerance_quantile} because the top of the width
+distribution is not the widest peaks. A fifth of the measured zones hold
+two resolved peaks at one mass, spanned as one, and on the fasting lipids
+they were half the zones wider than the widest known compounds; no
+threshold on the valley between them separated them cleanly. And
+\code{CentWave} needs less than the widest peak: of 329 known lipid and polar
+compound-files, the area integrated changed for 7 between the 75th, 90th
+and 95th percentiles. Three needed the 90th; two were integrated past
+their own base only at the 95th. What the bound does set is runtime:
+\code{CentWave} transforms every mass trace at more wavelet scales, and pads it
+further, the higher it is. The 95th percentile ran 1.4-1.7 times as long
+as the 90th and found more duplicate peaks.}
 
 \item{legacy}{Single \code{TRUE} or \code{FALSE}. When \code{FALSE} (the default) the
 pipeline applies its corrections to the original method. When \code{TRUE} it

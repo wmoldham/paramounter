@@ -13,7 +13,7 @@ test_that("xcms_values reproduces the original point estimates", {
     maxppm <- ceiling(up(d$ppm)); minnoise <- floor(min(d$noise))
     W <- mean(d$width_seconds, trim = 0.05, na.rm = TRUE); H <- mean(d$height, trim = 0.05, na.rm = TRUE); ratio <- H / W
     # the wide-peak branch exists only under legacy; otherwise the bounds are
-    # the 0.05 and 0.95 quantiles of the base widths, rounded outwards
+    # the 0.05 and 0.9 quantiles of the base widths, rounded outwards
     if (legacy) {
       lo <- ceiling(min(d$width_seconds)) + 4
       hi <- max(d$width_seconds)
@@ -24,7 +24,7 @@ test_that("xcms_values reproduces the original point estimates", {
       }
     } else {
       minpeakwidth <- floor(stats::quantile(d$width_seconds, 0.05, names = FALSE))
-      maxpeakwidth <- ceiling(up(d$width_seconds))
+      maxpeakwidth <- ceiling(stats::quantile(d$width_seconds, 0.9, names = FALSE))
     }
     minpeakscan <- floor(min(d$width_scans)); minSN <- min(d$sn); if (minSN < 3) minSN <- 3
     bw <- 5; if (!legacy && length(d$rt_shift) > 0) bw <- max(d$rt_shift)
@@ -79,8 +79,22 @@ test_that("the wide-peak branch and its magic constants apply only under legacy"
   expect_gt(corrected[1], 0)
   expect_identical(
     corrected[2],
-    ceiling(stats::quantile(d$width_seconds, 0.95, names = FALSE))
+    ceiling(stats::quantile(d$width_seconds, 0.9, names = FALSE))
   )
+})
+
+test_that("the upper peak width follows width_quantile, the lower tolerance_quantile", {
+  set.seed(12)
+  d <- full_dists(
+    ppm = runif(80, 1, 8), noise = runif(80, 100, 5000), width_seconds = runif(80, 5, 60),
+    width_scans = sample(3:40, 80, TRUE), sn = runif(80, 3, 50), height = runif(80, 1e4, 1e6)
+  )
+  pw <- function(...) point_estimates(universal_parameters(distributions = d, files = "a", config = pm_config(...)))
+  q <- function(p) stats::quantile(d$width_seconds, p, names = FALSE)
+  expect_identical(pw(width_quantile = 0.95)$peakwidth, c(floor(q(0.05)), ceiling(q(0.95))))
+  expect_identical(pw(tolerance_quantile = 0.9)$peakwidth, c(floor(q(0.1)), ceiling(q(0.9))))
+  # ppm does not follow width_quantile
+  expect_identical(pw(width_quantile = 0.5)$max_ppm, pw()$max_ppm)
 })
 
 test_that("one 2-scan zone among 200 peaks does not set the lower peak width", {

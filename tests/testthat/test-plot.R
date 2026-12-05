@@ -50,7 +50,7 @@ test_that("the marks are the values the estimates are drawn from", {
   expect_equal(m$ppm, c(q95 = q95(d$ppm)))
   expect_equal(
     m$width_seconds,
-    c(q5 = stats::quantile(d$width_seconds, 0.05, names = FALSE), q95 = q95(d$width_seconds))
+    c(q5 = stats::quantile(d$width_seconds, 0.05, names = FALSE), q90 = stats::quantile(d$width_seconds, 0.9, names = FALSE))
   )
   # and the peak-width estimate is those two marks rounded outwards
   up_h <- universal_parameters(

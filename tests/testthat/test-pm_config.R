@@ -103,3 +103,11 @@ test_that("the width noise margin defaults to 3 and is validated", {
   expect_error(pm_config(width_noise_margin = c(1, 2)), "single")
   expect_true(any(grepl("width_noise_margin +3", capture.output(print(pm_config())))))
 })
+
+test_that("the upper peak-width quantile defaults to 0.9 and is validated", {
+  expect_equal(pm_config()@width_quantile, 0.9)
+  expect_equal(pm_config(width_quantile = 1)@width_quantile, 1)
+  expect_error(pm_config(width_quantile = 0), "width_quantile.*\\(0, 1\\]")
+  expect_error(pm_config(width_quantile = 1.5), "width_quantile")
+  expect_true(any(grepl("width_quantile +0.9", capture.output(print(pm_config())))))
+})

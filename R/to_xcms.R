@@ -66,9 +66,9 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' `ppm` is the rounded-up maximum relative tolerance; `noise` and the prefilter
 #' intensity are the rounded-down minimum noise; the prefilter peak count is the
 #' rounded-down minimum peak width in scans; `snthresh` is the minimum
-#' signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.95
+#' signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.9
 #' quantiles of the peaks' base widths, at 5% of the apex (by default; see
-#' [pm_config]'s `tolerance_quantile`). Under `legacy = TRUE` the range comes
+#' [pm_config]'s `tolerance_quantile` and `width_quantile`). Under `legacy = TRUE` the range comes
 #' from the original's width, the span above noise, with its padding and its
 #' wide-peak adjustment.
 #'

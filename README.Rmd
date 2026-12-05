@@ -246,7 +246,7 @@ below).
 | measurement | xcms parameter | taken from |
 |---|---|---|
 | `ppm` | `ppm` | `tolerance_quantile` |
-| `width_seconds` | `peakwidth` | `1 - tolerance_quantile` and `tolerance_quantile` |
+| `width_seconds` | `peakwidth` | `1 - tolerance_quantile` and `width_quantile` |
 | `mass_shift` | `binSize` for grouping before alignment | the largest value |
 | `rt_shift` | `bw` for grouping before alignment | the largest value |
 
@@ -262,12 +262,15 @@ genuine peak.
 | smallest `sn` | `snthresh`, with a floor of 3 |
 | smallest `height` | minimum peak height for MS-DIAL and MZmine |
 
-The peak-width bounds are the 5th and 95th percentiles of the base widths, rounded
-outwards. On plasma lipids they came out at 6-73 seconds (positive mode) and 4-94
+The peak-width bounds are the 5th and 90th percentiles of the base widths, rounded
+outwards. On plasma lipids they came out at 6-57 seconds (positive mode) and 4-63
 (negative), and both ends were checked in `CentWave`. The upper bound does not need
 to reach the widest peak: anywhere from 33 to 90 seconds, past the widest lipid's
 base, it changed no known lipid's integration, but runtime grew with it, to 2.7 times
-at 90 seconds. The lower bound does matter. At 4 seconds instead of 6, the narrowest negative-mode lipids were
+at 90 seconds. It is drawn at the 90th percentile rather than the tolerances' 95th,
+because the top of the distribution holds zones that span two peaks: on lipids and
+HILIC metabolites the 95th ran 1.4-1.7 times as long as the 90th and integrated no
+known compound better. The lower bound does matter. At 4 seconds instead of 6, the narrowest negative-mode lipids were
 integrated to 83-95% of their area instead of 54-60%, while wide peaks split into
 pieces that kept their area between them, which merging neighbouring peaks repairs.
 
@@ -397,6 +400,7 @@ pm_config(
   match_rt_tol = 30,
   trim = 0.97,               # kept from each threshold distribution
   tolerance_quantile = 0.95, # taken from each tolerance distribution
+  width_quantile = 0.9,      # ...but the upper peakwidth bound from this one
   tolerance_isolated = TRUE, # measure tolerances on isolated zones only
   tolerance_min_scans = 5,   # ...and only on zones at least this many scans wide
   width_noise_margin = 3,    # widths only where 5% of the top clears 3x the noise
@@ -514,7 +518,7 @@ implementation or reproduces it exactly.
 | a peak counts as isolated when | both neighbours are distant | only the following peak is distant |
 | matching peaks across files | takes the closest candidate | takes the first candidate in the window |
 | mass tolerances | a quantile of the distribution | the largest value measured |
-| `peakwidth` | the 5th and 95th percentiles | smallest + 4 to largest + 5 seconds |
+| `peakwidth` | the 5th and 90th percentiles | smallest + 4 to largest + 5 seconds |
 | zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
 | grouping bandwidth for xcms, before alignment | taken from the measured drift | fixed at 5 |

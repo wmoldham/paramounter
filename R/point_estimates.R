@@ -25,8 +25,8 @@
 #' keeps all of it, constants and all, because Table S-7 was computed with it.
 #'
 #' Under `legacy = FALSE` the bounds are the `1 - tolerance_quantile` and
-#' `tolerance_quantile` quantiles of the base widths (0.05 and 0.95 by
-#' default), rounded outwards, with no padding and no branch. A quantile is
+#' `width_quantile` quantiles of the base widths (0.05 and 0.9 by default),
+#' rounded outwards, with no padding and no branch. A quantile is
 #' already robust to a few unusually wide peaks, which is all the branch
 #' defended against, and to the single narrowest zone, which set the original's
 #' lower bound. Both ends were checked with `CentWave` on fasting-study plasma
@@ -40,7 +40,8 @@
 #'   coefficients, so a scale near the peak's own spread suffices. Taken from
 #'   every peak whose base is measurable (see [pm_config]'s
 #'   `width_noise_margin`), the 95th percentile on those lipids is 73 and 94 s,
-#'   at the costly end of that range.
+#'   at the costly end of that range, so the bound is drawn lower, at
+#'   `width_quantile`; [pm_config] gives the evidence.
 #' * The lower bound is the one that matters, and it errs low. At 4 s rather
 #'   than the 6 s of 0.3.1, the narrowest negative-mode lipids (4-5 s at the
 #'   base) were integrated to 83-95% of their area instead of 54-60%. The cost was that
@@ -51,14 +52,15 @@
 #'   distribution to keep the narrowest real peaks.
 #'
 #' The tolerance quantities — `ppm`, `mz_diff`, and the upper peak-width bound —
-#' are summarised at `tolerance_quantile` rather than at their maximum. Their
+#' are summarised at a quantile rather than at their maximum: `tolerance_quantile`,
+#' and `width_quantile` for the peak width. Their
 #' distributions arrive untrimmed for exactly this reason, so the quantile is
 #' taken from the measured values. Under `legacy` they arrive trimmed and the
 #' maximum is taken, which is what the original does.
 #'
 #' @param params A [universal_parameters] object. Its `config` supplies `legacy`
-#'   (the wide-peak branch and maximum-based tolerances of the original) and
-#'   `tolerance_quantile` (ignored under `legacy`).
+#'   (the wide-peak branch and maximum-based tolerances of the original),
+#'   `tolerance_quantile` and `width_quantile` (both ignored under `legacy`).
 #' @return A named list of estimates.
 #' @noRd
 point_estimates <- function(params) {
@@ -79,7 +81,7 @@ point_estimates <- function(params) {
     } else {
       c(
         floor(width_lower(d$width_seconds, params@config)),
-        ceiling(upper(d$width_seconds))
+        ceiling(tolerance_upper(d$width_seconds, params@config, params@config@width_quantile))
       )
     }
   } else {
@@ -100,20 +102,22 @@ point_estimates <- function(params) {
 
 #' The upper end of a tolerance distribution
 #'
-#' Its maximum under `legacy`, which is what the original takes, otherwise
-#' `tolerance_quantile` of it. Shared by `point_estimates()` and the `plot()`
+#' Its maximum under `legacy`, which is what the original takes, otherwise its
+#' `p` quantile. Shared by `point_estimates()` and the `plot()`
 #' method, so the line the plot draws is the value the estimate is drawn from.
 #'
 #' @param x Non-empty numeric vector.
 #' @param config A [pm_config].
+#' @param p The quantile, `tolerance_quantile` unless given; the peak width
+#'   passes `width_quantile`.
 #'
 #' @return A single number.
 #' @noRd
-tolerance_upper <- function(x, config) {
+tolerance_upper <- function(x, config, p = config@tolerance_quantile) {
   if (config@legacy) {
     max(x)
   } else {
-    stats::quantile(x, config@tolerance_quantile, names = FALSE)
+    stats::quantile(x, p, names = FALSE)
   }
 }
 
