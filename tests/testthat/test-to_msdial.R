@@ -12,7 +12,9 @@ test_that("to_msdial reproduces the original MS-DIAL values", {
     tq <- function(x) stats::quantile(x, 0.95, names = FALSE)
     mzd <- ceiling(tq(d$mz_diff) * 100) / 100
     ph <- floor(min(d$height)); ps <- floor(min(d$width_scans))
-    if (multi) round(c(mzd, ph, mzd, ps, tq(d$mass_shift), tq(d$rt_shift) / 60), 3) else round(c(mzd, ph, mzd, ps), 3)
+    # outside legacy the alignment tolerances are rounded up to four decimals
+    up4 <- function(x) ceiling(x * 1e4 - 1e-9) / 1e4
+    if (multi) c(round(c(mzd, ph, mzd, ps), 3), up4(c(tq(d$mass_shift), tq(d$rt_shift) / 60))) else round(c(mzd, ph, mzd, ps), 3)
   }
   set.seed(11)
   for (rep in 1:200) {
@@ -41,8 +43,10 @@ test_that("the alignment tolerances are the shift quantile, the maximum under le
     tbl$value[5:6]
   }
   q <- function(x) stats::quantile(x, 0.95, names = FALSE)
-  expect_equal(align(pm_config()), round(c(q(d$mass_shift), q(d$rt_shift) / 60), 3))
-  expect_equal(align(pm_config(tolerance_quantile = 0.5)), round(c(stats::median(d$mass_shift), stats::median(d$rt_shift) / 60), 3))
+  # rounded up, by less than one step of 1e-4
+  near <- function(got, want) all(got >= want & got - want < 1e-4)
+  expect_true(near(align(pm_config()), c(q(d$mass_shift), q(d$rt_shift) / 60)))
+  expect_true(near(align(pm_config(tolerance_quantile = 0.5)), c(stats::median(d$mass_shift), stats::median(d$rt_shift) / 60)))
   # one far-off feature sets the legacy tolerance alone
   expect_equal(align(pm_config(legacy = TRUE)), round(c(0.009, 40 / 60), 3))
   # xcms's anchor grouping keeps the maximum in both modes
@@ -59,4 +63,20 @@ test_that("to_msdial validates and can write a file", {
   to_msdial(up, file = f)
   expect_true(file.exists(f))
   expect_equal(nrow(utils::read.csv(f)), 4L)
+})
+
+test_that("small alignment tolerances keep their value outside legacy", {
+  d <- full_dists(
+    mz_diff = rep(0.005, 10),
+    height = rep(1e5, 10),
+    width_scans = rep(10, 10),
+    mass_shift = rep(0.00129, 10),
+    rt_shift = rep(6, 10)
+  )
+  align <- function(config) {
+    to_msdial(universal_parameters(distributions = d, files = c("a", "b"), config = config))$value[5:6]
+  }
+  # 1.29 mDa used to print as 0.001; 0.1 min, already on the grid, stays put
+  expect_equal(align(pm_config()), c(0.0013, 0.1))
+  expect_equal(align(pm_config(legacy = TRUE)), c(0.001, 0.1))
 })

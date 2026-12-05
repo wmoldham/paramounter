@@ -29,6 +29,7 @@ mzmine_table <- function(params) {
       est$max_ppm, est$peakwidth[1] / 60, est$peakwidth[2] / 60
     ),
     est = est,
+    legacy = params@config@legacy,
     shift_labels = c(
       "alignment: m/z tolerance (Da)",
       "alignment: RT tolerance (min)"
@@ -49,12 +50,12 @@ mzmine_table <- function(params) {
 #' When the instrument shifts are available, which needs two or more files, the
 #' alignment m/z tolerance is the `tolerance_quantile` of the mass shift in Da
 #' and the alignment retention-time tolerance that of the retention-time shift,
-#' in minutes (both `0.95` by default; see [pm_config]). A shift is one
-#' feature's range across the files, and that range is all the aligner needs:
-#' it matches each peak within the tolerance either side of one of the
-#' feature's own peaks, so the factor of two that [to_xcms()]'s grouping needs
-#' does not apply. Under `legacy = TRUE` both are the maximum shift, as in the
-#' original.
+#' in minutes (both `0.95` by default; see [pm_config]), each rounded up to four
+#' decimals. A shift is one feature's range across the files, and that range is
+#' all the aligner needs: it matches each peak within the tolerance either side
+#' of one of the feature's own peaks, so the factor of two that [to_xcms()]'s
+#' grouping needs does not apply. Under `legacy = TRUE` both are the maximum
+#' shift, rounded to three decimals, as in the original.
 #'
 #' @param params A [universal_parameters] object from [paramounter()].
 #' @param file Optional path; when given, the table is also written there as CSV.

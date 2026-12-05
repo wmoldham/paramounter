@@ -14,7 +14,9 @@ test_that("to_mzmine reproduces the original MZmine values", {
     mn <- floor(min(d$noise)); ps <- floor(min(d$width_scans)); ph <- floor(min(d$height)); mp <- ceiling(tq(d$ppm))
     lo <- floor(stats::quantile(d$width_seconds, 0.05, names = FALSE))
     hi <- ceiling(stats::quantile(d$width_seconds, 0.9, names = FALSE))
-    if (multi) round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60, tq(d$mass_shift), tq(d$rt_shift) / 60), 3)
+    # outside legacy the alignment tolerances are rounded up to four decimals
+    up4 <- function(x) ceiling(x * 1e4 - 1e-9) / 1e4
+    if (multi) c(round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60), 3), up4(c(tq(d$mass_shift), tq(d$rt_shift) / 60)))
     else round(c(mn, ps, mn, ph, mp, lo / 60, hi / 60), 3)
   }
   gen <- function(branch, multi) {

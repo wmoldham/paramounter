@@ -200,22 +200,43 @@ require_estimates <- function(est, required, software) {
 #' `align_rt_shift`, are appended only when the instrument shifts were measured,
 #' which needs two or more files.
 #'
+#' Values are rounded to three decimals, as the original rounds its tables. That
+#' suits every value but the alignment tolerances: a mass tolerance of 1.29 mDa
+#' rounds to 0.001 Da, losing a quarter of itself. So outside `legacy` the two
+#' are rounded up to four decimals instead (0.0013 Da), which keeps them at or
+#' above the measured value, the direction every other tolerance is rounded in.
+#' `legacy = TRUE` keeps the original's three decimals.
+#'
 #' @param parameter,value Parallel vectors: `parameter` character, `value`
 #'   numeric.
 #' @param est The list returned by `point_estimates()`.
 #' @param shift_labels Length-two character vector naming the mass- and
 #'   retention-time alignment tolerances.
+#' @param legacy Single logical, the config's `legacy`.
 #'
 #' @return A data frame with columns `parameter` and `value`.
 #' @noRd
-parameter_table <- function(parameter, value, est, shift_labels) {
+parameter_table <- function(
+    parameter,
+    value,
+    est,
+    shift_labels,
+    legacy
+) {
+  value <- round(value, 3)
   if (!is.na(est$align_mass_shift)) {
+    shifts <- c(est$align_mass_shift, est$align_rt_shift / 60)
     parameter <- c(parameter, shift_labels)
-    value <- c(value, est$align_mass_shift, est$align_rt_shift / 60)
+    value <- c(
+      value,
+      # the 1e-9 keeps a value already on the grid, such as 0.1 min, from being
+      # pushed up a step by floating-point error
+      if (legacy) round(shifts, 3) else ceiling(shifts * 1e4 - 1e-9) / 1e4
+    )
   }
   data.frame(
     parameter = parameter,
-    value = round(value, 3)
+    value = value
   )
 }
 

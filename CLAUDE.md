@@ -123,7 +123,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**14,794 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**14,796 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -275,7 +275,7 @@ these, most reached through their own named parameter at the call site:
 | centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
 | Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
-| MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift` | `max()` of the shifts | `tolerance_quantile` of the shifts, no factor of two |
+| MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift`, `parameter_table()` | `max()` of the shifts, 3 decimals | `tolerance_quantile` of the shifts, no factor of two, rounded up to 4 decimals |
 
 `legacy = FALSE` gives the corrected/improved behaviour throughout. When touching any of
 these paths, keep the legacy branch intact — it is what the verbatim-port comparisons

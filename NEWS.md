@@ -97,6 +97,11 @@
   alignment keeps the maximum, and `legacy = TRUE` keeps it for all three.
   `plot()` marks both.
 
+* **The alignment tolerances are rounded up to four decimals.** The tables
+  rounded every value to three, as the original does, so a 1.29 mDa tolerance
+  printed as 0.001 Da. They now print 0.0013, rounded up like every other
+  tolerance. `legacy = TRUE` keeps three decimals.
+
 ## New
 
 * **`read_ms_data(polarity = )` reads one polarity of a polarity-switching
