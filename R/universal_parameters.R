@@ -136,10 +136,11 @@ method(print, universal_parameters) <- function(x, ...) {
 #' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
 #'   `ppm` and `mz_diff`, and its `width_quantile` (`q90`) for the upper bound of
 #'   `width_seconds`, or their maximum under `legacy = TRUE`;
-#' * the maximum, for the instrument shifts (`mass_shift`, `rt_shift`), which
-#'   sets [to_xcms()]'s anchor grouping, and outside `legacy` also their
-#'   `tolerance_quantile`, which sets the alignment tolerances of [to_msdial()]
-#'   and [to_mzmine()].
+#' * the maximum after dropping the top `1 - trim`, for the instrument shifts
+#'   (`mass_shift`, `rt_shift`), which sets [to_xcms()]'s anchor grouping
+#'   (`q97` outside `legacy`, `max` under it, where the distribution arrives
+#'   trimmed), and outside `legacy` also their `tolerance_quantile`, which sets
+#'   the alignment tolerances of [to_msdial()] and [to_mzmine()].
 #'
 #' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
 #' its lower end: at `1 - tolerance_quantile` (`q5` by default), or its minimum
@@ -254,7 +255,10 @@ plot_marks <- function(x) {
         stats::setNames(tolerance_upper(v, x@config, x@config@width_quantile), width_label)
       ),
       mass_shift = ,
-      rt_shift = if (x@config@legacy) c(max = max(v)) else c(upper(), max = max(v)),
+      rt_shift = c(
+        if (!x@config@legacy) upper(),
+        stats::setNames(shift_anchor(v, x@config), label(c(max = x@config@trim)))
+      ),
       c(min = min(v))
     )
   })

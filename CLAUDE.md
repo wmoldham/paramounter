@@ -123,7 +123,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**14,796 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**16,005 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -265,6 +265,7 @@ these, most reached through their own named parameter at the call site:
 | Cross-file matching | `match_zoi_across_files(legacy_first_match=)` | first match | nearest match |
 | Mass that ends the walk (Tukey outlier) | `collect_zoi_masses(legacy_walk=)` | kept in `masses` | dropped |
 | Walk's intensity test | `collect_zoi_masses(legacy_walk=)` | mean of the bin's centroids | the centroid taken (nearest `reference_mz`) |
+| Walk at a scan without its ion | `collect_zoi_masses(legacy_walk=, max_offset=)`, `resolved_half_gap()` | takes the nearest centroid however far | stops beyond half the file's narrowest resolved gap (1st percentile of in-scan centroid gaps / 2) |
 | xcms grouping `bw` | `to_xcms()` | hardcoded `5` | data-driven `max(rt_shift)` |
 | Tolerance estimates | `point_estimates()` | trim then `max()` | quantile of untrimmed |
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
@@ -275,7 +276,8 @@ these, most reached through their own named parameter at the call site:
 | centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
 | Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
-| MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift`, `parameter_table()` | `max()` of the shifts, 3 decimals | `tolerance_quantile` of the shifts, no factor of two, rounded up to 4 decimals |
+| MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift`, `parameter_table()` | `max()` of the shifts, 3 decimals | `tolerance_quantile` of the whole shifts, no factor of two, rounded up to 4 decimals |
+| Shift distributions | `aggregate_files()`, `shift_anchor()` | trimmed top 3% | whole; the anchor grouping trims where it reads, so its `max` is unchanged |
 
 `legacy = FALSE` gives the corrected/improved behaviour throughout. When touching any of
 these paths, keep the legacy branch intact — it is what the verbatim-port comparisons
@@ -284,7 +286,7 @@ shared path.
 
 Two asymmetries in that table worth knowing:
 
-- The first five rows have their own **exported sub-parameter** (the two walk rows
+- The first six rows have their own **exported sub-parameter** (the three walk rows
   share `legacy_walk`), so each can be toggled independently of `pm_config`. The
   rest do not — `xcms_values()` reads `params@config@legacy` directly, so `bw` can
   only be switched through the config, and `measure_file()` picks the width the

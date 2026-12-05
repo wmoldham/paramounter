@@ -164,6 +164,38 @@ test_that("the scan minimum also applies to the zones matched for the shifts", {
   expect_length(leg@distributions$mass_shift, 2L)
 })
 
+test_that("the shifts are kept whole outside legacy, and the anchor reads them trimmed", {
+  # 40 peaks matched across two files, the k-th apart by k * 0.1 mDa
+  n <- 40L
+  zoi <- function(mz) {
+    data.frame(
+      ppm = rep(1, n), mz_diff = rep(0.001, n), width_seconds = rep(10, n),
+      width_scans = rep(8L, n), sn = rep(50, n), height = rep(1e5, n),
+      reference_mz = mz, apex_rt = seq(100, by = 100, length.out = n),
+      isolated = rep(TRUE, n)
+    )
+  }
+  base <- seq(200, by = 1, length.out = n)
+  pf <- list(
+    list(noise = c(100, 200), zoi = zoi(base)),
+    list(noise = c(100, 200), zoi = zoi(base + seq_len(n) * 1e-4))
+  )
+  fn <- c("a.mzML", "b.mzML")
+  def <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100))
+  leg <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, legacy = TRUE))
+  expect_length(def@distributions$mass_shift, n)
+  expect_length(leg@distributions$mass_shift, round(n * 0.97))
+  # the anchor grouping reads the same trimmed maximum either way
+  expect_equal(point_estimates(def)$max_mass_shift, 39e-4, tolerance = 1e-9)
+  expect_equal(point_estimates(leg)$max_mass_shift, 39e-4, tolerance = 1e-9)
+  # the alignment tolerance is the quantile of all 40
+  expect_equal(
+    point_estimates(def)$align_mass_shift,
+    stats::quantile(seq_len(n) * 1e-4, 0.95, names = FALSE),
+    tolerance = 1e-9
+  )
+})
+
 test_that("tolerance zone settings are ignored under legacy and fail loudly when empty", {
   zoi <- data.frame(
     ppm = c(1, 2), mz_diff = c(0.001, 0.002), width_seconds = c(1, 2),

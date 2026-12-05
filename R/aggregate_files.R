@@ -51,9 +51,12 @@ compute_ppm_cutoff <- function(ppm, trim, quantile) {
 #' It pools the per-bin noise and stacks the per-zone tables across files. It
 #' then determines the relative-tolerance cutoff, either from `config@ppm_cutoff`
 #' or from the pooled ppm at `config@ppm_quantile`, and drops the zones that fail
-#' it. Every distribution except `ppm` is then trimmed, dropping the tail
-#' opposite the statistic that quantity is summarised by. `ppm` is left untrimmed
-#' because the cutoff has already bounded it.
+#' it. Under `legacy` every distribution except `ppm` is then trimmed, dropping
+#' the tail opposite the statistic that quantity is summarised by; `ppm` is left
+#' untrimmed because the cutoff has already bounded it. Outside `legacy` the
+#' tolerances, the instrument shifts among them, are kept whole so that their
+#' quantile is taken from the measured values, and only the thresholds are
+#' trimmed.
 #'
 #' Given two or more files it also derives each file's clean zones, meaning those
 #' that survived the cutoff and were flagged isolated (and, outside legacy, are
@@ -175,8 +178,15 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
       legacy_first_match = config@legacy
     )
     shifts <- estimate_instrument_shift(matched)
-    distributions$mass_shift <- trim_distribution(shifts$mass_shift, trim, "high")
-    distributions$rt_shift <- trim_distribution(shifts$rt_shift, trim, "high")
+    # untrimmed outside legacy, like the other tolerances, so that the
+    # alignment tolerances' quantile is taken from the whole spread. The
+    # anchor grouping still reads the trimmed maximum: `shift_anchor()` trims
+    # where it reads.
+    shift_dist <- function(x) {
+      if (config@legacy) trim_distribution(x, trim, "high") else sort(x)
+    }
+    distributions$mass_shift <- shift_dist(shifts$mass_shift)
+    distributions$rt_shift <- shift_dist(shifts$rt_shift)
   }
 
   universal_parameters(distributions = distributions, files = files, config = config)

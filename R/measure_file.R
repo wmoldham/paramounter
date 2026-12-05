@@ -103,6 +103,9 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
   check_s7(config, pm_config, "config")
 
   binned <- bin_peaks(mz, intensity, bin_width = config@bin_width)
+  # outside legacy the walk stops at a centroid too far out to be its ion; see
+  # `collect_zoi_masses()`
+  max_offset <- if (config@legacy) Inf else resolved_half_gap(mz)
   n_scans <- binned$n_scans
   # both accumulators are filled by index rather than grown with c()/append.
   # There is one noise value per bin and one row per zone, tens of thousands of
@@ -146,7 +149,8 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
         noise$cutoff,
         apex,
         reference_mz,
-        legacy_walk = config@legacy
+        legacy_walk = config@legacy,
+        max_offset = max_offset
       )
       features <- zoi_features(
         walk$masses,

@@ -82,13 +82,17 @@ test_that("the trace is smoothed as the bin's chromatogram is", {
 })
 
 # one Gaussian ion of sd `sigma` scans and apex `h`, on a floor of noise
-# centroids in its bin, as the per-scan lists measure_file() takes
+# centroids in its bin, as the per-scan lists measure_file() takes. The noise
+# centroids lie at least 0.008 Da (27 ppm) below the ion, a separation picked by
+# hand to keep them in its bin and apart from it. Anywhere in the bin, some
+# would sit within a ppm of the ion, and the walk, which stops beyond half the
+# file's narrowest in-scan gap, would end at the apex.
 gaussian_ion <- function(h, sigma = 4, dt = 0.5, n = 120) {
   mz <- vector("list", n)
   int <- vector("list", n)
   for (s in seq_len(n)) {
     g <- h * exp(-0.5 * ((s - n / 2) / sigma)^2)
-    pm <- c(runif(1, 300.101, 300.139), if (g > 1) 300.12 + rnorm(1, 0, 300.12 * 3e-6))
+    pm <- c(runif(1, 300.101, 300.112), if (g > 1) 300.12 + rnorm(1, 0, 300.12 * 3e-6))
     pv <- c(runif(1, 50, 150), if (g > 1) g)
     o <- order(pm)
     mz[[s]] <- pm[o]

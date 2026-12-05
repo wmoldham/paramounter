@@ -74,10 +74,12 @@
 #' corrects retention times before aligning by default, so the raw,
 #' pre-alignment shift is the right one.
 #'
-#' The shift distributions arrive trimmed of their top `1 - trim`, in both
-#' modes, because the anchor grouping's maximum reads them. With 17 or more
-#' matched features the trim removes at least one, and the quantile then sits a
-#' little below `tolerance_quantile` of the full spread.
+#' The shift distributions arrive untrimmed outside `legacy`, so the alignment
+#' tolerances are the `tolerance_quantile` of the full spread. Until 0.4.0 they
+#' arrived trimmed of their top `1 - trim`, which with 17 or more matched
+#' features put the 0.95 quantile nearer the 0.92. The anchor grouping still
+#' reads the maximum after that trim (`shift_anchor()`), so this moves the
+#' alignment tolerances alone.
 #'
 #' @param params A [universal_parameters] object. Its `config` supplies `legacy`
 #'   (the wide-peak branch and maximum-based tolerances of the original),
@@ -116,11 +118,32 @@ point_estimates <- function(params) {
     min_peak_height = if (present(d$height)) floor(min(d$height)) else NA_real_,
     min_sn = if (present(d$sn)) max(3, min(d$sn)) else NA_real_,
     peakwidth = peakwidth,
-    max_mass_shift = if (present(d$mass_shift)) max(d$mass_shift) else NA_real_,
-    max_rt_shift = if (present(d$rt_shift)) max(d$rt_shift) else NA_real_,
+    max_mass_shift = if (present(d$mass_shift)) shift_anchor(d$mass_shift, params@config) else NA_real_,
+    max_rt_shift = if (present(d$rt_shift)) shift_anchor(d$rt_shift, params@config) else NA_real_,
     align_mass_shift = if (present(d$mass_shift)) upper(d$mass_shift) else NA_real_,
     align_rt_shift = if (present(d$rt_shift)) upper(d$rt_shift) else NA_real_
   )
+}
+
+#' The shift the anchor grouping reads
+#'
+#' The maximum of an instrument-shift distribution after dropping its top
+#' `1 - trim`, as the original reads it. Under `legacy` the distribution
+#' arrives trimmed already, so this is its maximum; outside it the distribution
+#' arrives whole and is trimmed here. Either way the value is the one 0.4.0 and
+#' earlier gave, so the xcms grouping before alignment does not move.
+#'
+#' @param x Numeric vector, a non-empty shift distribution.
+#' @param config A [pm_config].
+#'
+#' @return A single number.
+#' @noRd
+shift_anchor <- function(x, config) {
+  if (config@legacy) {
+    max(x)
+  } else {
+    max(trim_distribution(x, config@trim, "high"))
+  }
 }
 
 #' The upper end of a tolerance distribution

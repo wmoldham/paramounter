@@ -27,9 +27,12 @@ test_that("xcms_values reproduces the original point estimates", {
       maxpeakwidth <- ceiling(stats::quantile(d$width_seconds, 0.9, names = FALSE))
     }
     minpeakscan <- floor(min(d$width_scans)); minSN <- min(d$sn); if (minSN < 3) minSN <- 3
-    bw <- 5; if (!legacy && length(d$rt_shift) > 0) bw <- max(d$rt_shift)
+    # the shifts arrive trimmed under legacy; outside it they arrive whole and
+    # the anchor grouping trims them where it reads them, as part 2 does
+    anchor <- function(x) if (legacy) max(x) else max(x[order(x)][1:round(length(x) * 0.97)])
+    bw <- 5; if (!legacy && length(d$rt_shift) > 0) bw <- anchor(d$rt_shift)
     list(ppm = maxppm, min_pw = minpeakwidth, max_pw = maxpeakwidth, snthresh = minSN,
-         pf_k = minpeakscan, pf_I = minnoise, noise = minnoise, bw = bw, binSize = max(d$mass_shift))
+         pf_k = minpeakscan, pf_I = minnoise, noise = minnoise, bw = bw, binSize = anchor(d$mass_shift))
   }
   gen <- function(branch) {
     n <- sample(50:150, 1)

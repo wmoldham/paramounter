@@ -1,3 +1,28 @@
+# paramounter (development version)
+
+## Changed
+
+* **A zone's walk stops at a scan without its ion.** Where the ion had no
+  centroid at a scan but another ion in its 0.05 Da bin did, the walk took the
+  other ion's centroid and walked on along it. It now stops there, as it does at
+  an empty bin, at a centroid farther from the ion than half the narrowest
+  separation at which the file resolves two ions (the 1st percentile of the gaps
+  between neighbouring centroids in a scan: 23 ppm on the urine Q-TOF, 7-14 ppm
+  on the fasting Orbitraps). No fixed ppm would do: a Q-TOF ion's own scatter
+  reaches past where an Orbitrap's neighbours begin. On the five datasets
+  checked, 2-35% fewer zones were measured, nearly all of them 2-4 scans wide,
+  and the tolerance zones lost at most 3%. The `ppm` estimate fell 2-18%: urine
+  14 to 11, the fasting lipids 5 to 4, polar unchanged at 3. On the fasting
+  lipids (positive mode) the feature that had set the pre-alignment `binSize`
+  to 4.58 mDa is gone, giving 2.14 mDa. `legacy = TRUE` walks as before.
+
+* **The shift distributions are kept whole outside `legacy`.** They were trimmed
+  of their top 3%, so the alignment tolerances of `to_msdial()` and
+  `to_mzmine()` sat near the 0.92 quantile rather than the 0.95. The anchor
+  grouping before alignment still reads the trimmed maximum, so `to_xcms()` is
+  unchanged by this. Only a run matching 17 or more features across files sees
+  a difference.
+
 # paramounter 0.4.0
 
 ## Changed

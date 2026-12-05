@@ -174,6 +174,37 @@ test_that("adding a second ion to the bin does not move the edge", {
   expect_equal(walk(crowded_bin(50), TRUE)[c("left_edge", "right_edge")], list(left_edge = 4L, right_edge = 6L))
 })
 
+test_that("a scan without the ion ends the walk outside legacy", {
+  # the ion (220.0100) is missing at scan 7, where a neighbour 30 ppm off is not
+  ion <- 220.0100
+  other <- ion * (1 + 30e-6)
+  mz <- list(numeric(0), ion, ion, ion, ion, ion, other, ion, numeric(0))
+  int <- list(numeric(0), 600, 2000, 6000, 9000, 6000, 4000, 1000, numeric(0))
+  eic <- vapply(int, function(v) if (length(v)) mean(v) else 0, numeric(1))
+  walk <- function(...) collect_zoi_masses(mz, int, eic, 500, 5L, ion, ...)
+  cut <- walk(max_offset = 10e-6)
+  expect_equal(cut$right_edge, 6L)
+  expect_false(other %in% cut$masses)
+  # within the offset, with no offset, or under legacy, the neighbour is taken
+  for (r in list(walk(max_offset = 50e-6), walk(), walk(max_offset = 10e-6, legacy_walk = TRUE))) {
+    expect_equal(r$right_edge, 8L)
+    expect_true(other %in% r$masses)
+  }
+  expect_error(walk(max_offset = 0), "max_offset")
+  expect_error(walk(max_offset = -1e-6), "max_offset")
+})
+
+test_that("resolved_half_gap is half the 1st percentile of the gaps in a scan", {
+  set.seed(7)
+  mz <- lapply(1:200, function(i) sort(runif(30, 100, 1000)))
+  gaps <- unlist(lapply(mz, function(m) diff(m) / m[-1]))
+  expect_equal(resolved_half_gap(mz), stats::quantile(gaps, 0.01, names = FALSE) / 2)
+  # order within a scan does not matter; duplicated m/z are not a gap
+  expect_equal(resolved_half_gap(lapply(mz, rev)), resolved_half_gap(mz))
+  expect_equal(resolved_half_gap(c(mz, list(c(500, 500)))), resolved_half_gap(mz))
+  expect_equal(resolved_half_gap(list(100, numeric(0), c(200, 200))), Inf)
+})
+
 test_that("the rewrite matches the original walk across random bins", {
   orig_walk <- function(mzL, intL, eic, cut, apex, ref) {
     m <- ref
@@ -214,10 +245,11 @@ test_that("the rewrite matches the original walk across random bins", {
     }
     list(masses = m, left_edge = L + 1, right_edge = R - 1)
   }
-  # The original walk with exactly the two corrections of `legacy_walk = FALSE`:
-  # the intensity test reads the centroid taken, not the bin's mean, and the
-  # mass that fails the outlier test is dropped before the walk stops.
-  fixed_walk <- function(mzL, intL, eic, cut, apex, ref) {
+  # The original walk with exactly the corrections of `legacy_walk = FALSE`: the
+  # intensity test reads the centroid taken, not the bin's mean, the mass that
+  # fails the outlier test is dropped before the walk stops, and a centroid
+  # farther than `off` (a fraction of `ref`) from the reference ends the walk.
+  fixed_walk <- function(mzL, intL, eic, cut, apex, ref, off = Inf) {
     m <- ref
     L <- apex - 1
     R <- apex + 1
@@ -233,7 +265,7 @@ test_that("the rewrite matches the original walk across random bins", {
       which(ab == min(ab))[1]
     }
     if (L > 0) {
-      while (length(mzL[[L]]) > 0 && intL[[L]][near(L)] >= cut) {
+      while (length(mzL[[L]]) > 0 && abs(mzL[[L]][near(L)] - ref) <= off * ref && intL[[L]][near(L)] >= cut) {
         m <- c(m, mzL[[L]][near(L)])
         if (eic[L] > eic[L + 1] & length(m) > 5 && tk(m)) {
           m <- m[-length(m)]
@@ -244,7 +276,7 @@ test_that("the rewrite matches the original walk across random bins", {
       }
     }
     if (R <= n) {
-      while (length(mzL[[R]]) > 0 && intL[[R]][near(R)] >= cut) {
+      while (length(mzL[[R]]) > 0 && abs(mzL[[R]][near(R)] - ref) <= off * ref && intL[[R]][near(R)] >= cut) {
         m <- c(m, mzL[[R]][near(R)])
         if (eic[R] > eic[R - 1] & length(m) > 5 && tk(m)) {
           m <- m[-length(m)]
@@ -279,6 +311,7 @@ test_that("the rewrite matches the original walk across random bins", {
   }
   set.seed(21)
   differ <- 0L
+  offset_differ <- 0L
   for (rep in 1:400) {
     n <- sample(20:120, 1)
     center <- sample(c(120, 220, 450, 800), 1)
@@ -310,9 +343,28 @@ test_that("the rewrite matches the original walk across random bins", {
     expect_equal(y$left_edge, f$left_edge)
     expect_equal(y$right_edge, f$right_edge)
     differ <- differ + !identical(y, z)
+    # the case the offset is for: the ion's own centroid missing at a scan that
+    # holds another, here one in six such scans away from the apex. The extra
+    # centroids scatter 8 ppm (SD) and the second ion lies 6-170 ppm off, so a
+    # 10 ppm offset ends some of these walks and not others.
+    d <- b
+    for (s in setdiff(seq_along(d$mzL), apex)) {
+      if (length(d$mzL[[s]]) > 1 && runif(1) < 1 / 6) {
+        k <- which.min(abs(d$mzL[[s]] - ref))
+        d$mzL[[s]] <- d$mzL[[s]][-k]
+        d$intL[[s]] <- d$intL[[s]][-k]
+      }
+    }
+    g <- fixed_walk(d$mzL, d$intL, d$eic, cut, apex, ref, off = 10e-6)
+    x <- collect_zoi_masses(d$mzL, d$intL, d$eic, cut, apex, ref, max_offset = 10e-6)
+    expect_equal(x$masses, g$masses)
+    expect_equal(x$left_edge, g$left_edge)
+    expect_equal(x$right_edge, g$right_edge)
+    offset_differ <- offset_differ + !identical(x, collect_zoi_masses(d$mzL, d$intL, d$eic, cut, apex, ref))
   }
-  # the fixture reaches both corrections often enough to tell the modes apart
+  # the fixture reaches every correction often enough to tell the modes apart
   expect_gt(differ, 40L)
+  expect_gt(offset_differ, 40L)
 })
 
 test_that("structural inputs are validated", {

@@ -49,8 +49,12 @@ test_that("the alignment tolerances are the shift quantile, the maximum under le
   expect_true(near(align(pm_config(tolerance_quantile = 0.5)), c(stats::median(d$mass_shift), stats::median(d$rt_shift) / 60)))
   # one far-off feature sets the legacy tolerance alone
   expect_equal(align(pm_config(legacy = TRUE)), round(c(0.009, 40 / 60), 3))
-  # xcms's anchor grouping keeps the maximum in both modes
-  expect_equal(point_estimates(universal_parameters(distributions = d, files = c("a", "b")))$max_mass_shift, 0.009)
+  # xcms's anchor grouping reads the maximum after the original's 3% trim, which
+  # here drops the far-off feature: 31 values, 30 kept
+  expect_equal(
+    point_estimates(universal_parameters(distributions = d, files = c("a", "b")))$max_mass_shift,
+    max(d$mass_shift[1:30])
+  )
 })
 
 test_that("to_msdial validates and can write a file", {
