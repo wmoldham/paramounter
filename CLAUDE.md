@@ -199,7 +199,8 @@ The cutoff is applied once, in `aggregate_files()`.
 
 `to_xcms()`, `to_msdial()`, `to_mzmine()` all read from `point_estimates()`
 (`R/point_estimates.R`), the single place where distributions collapse to point values
-(max ppm, min noise, the peak-width bounds with the wide-peak adjustment, …). Change a
+(max ppm, min noise, the peak-width bounds and, under legacy, their wide-peak
+adjustment, …). Change a
 conversion rule there and all three translators follow.
 
 Each translator splits into a `*_values()` / `*_table()` internal that is pure numerics
@@ -266,7 +267,7 @@ these, most reached through their own named parameter at the call site:
 | Tolerance estimates | `point_estimates()` | trim then `max()` | quantile of untrimmed |
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
 | Peak width in seconds | `measure_file()` | span of the mass walk, above noise | `zoi_base_width()`: base width at 5% of the apex, `NA` where the base is not reached |
-| `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `tolerance_quantile`, rounded outwards |
+| `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `width_quantile` (0.9), rounded outwards |
 | Tolerance zones | `aggregate_files()` | every zone | `ppm`, `mz_diff`: isolated, >= `tolerance_min_scans` (default 5). Widths: >= `tolerance_min_scans`, isolated or not, measured and <= `isolation_gap` |
 | Width measurability | `measure_file()` | no such rule | base width `NA` where 5% of height < `width_noise_margin` (default 3) × the bin's noise cutoff |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
@@ -297,7 +298,8 @@ Two asymmetries in that table worth knowing:
   **Reproduction status**.
 - **Point estimates live in the translation layer**, not in `universal_parameters`,
   which stays software-agnostic. The ceiling/floor rounding, the peak-width
-  `+4`/`+5`/`+7` conditional with its 5%-trimmed-mean height:width ratio, the
+  quantiles (and under legacy the `+4`/`+5`/`+7` conditional with its 5%-trimmed-mean
+  height:width ratio), the
   `max(3, ·)` S/N floor, and unit conversions are all in `point_estimates()`, shared by
   the three translators.
 - **Tolerances and thresholds are not the same kind of parameter.** This is the rule
@@ -313,7 +315,13 @@ Two asymmetries in that table worth knowing:
   `peakwidth` has one bound of each kind. Its upper bound acts as a tolerance: on
   fasting plasma lipids, raising it from 33-35 s (the 95th percentile of the
   isolated zones' base widths) to 64 or 90 s left every known lipid's integration unchanged and added
-  10-80% more peaks. Its lower bound acts as a threshold: 4 s instead of 6 s took the
+  10-80% more peaks. It is drawn at `width_quantile` (0.9), not `tolerance_quantile`:
+  a fifth of measured zones span two resolved peaks at one mass, so the top of the
+  width distribution is not the widest peaks, and in `CentWave` the 95th percentile
+  ran 1.4-1.7× as long as the 90th with no known compound integrated better (fasting
+  lipids and HILIC, 2026-12-05). A rule dropping the two-peak zones by the valley
+  between them was tried and rejected: the bound tracked the valley threshold, with
+  no natural cut. Its lower bound acts as a threshold: 4 s instead of 6 s took the
   narrowest lipids from 54-60% of their area integrated to 83-95%, at the price of
   splits that merging repairs. So it is drawn from the other end, at
   `1 - tolerance_quantile`.
