@@ -161,7 +161,10 @@ the edge between that scan and the one inside it. A Gaussian peak
 measures 4.9 standard deviations at every height. The walk stays within
 the zone found in step 6, plus one scan either side. A peak that has not
 fallen to 5% by then, because its base lies in the noise or runs into a
-neighbour, gets no width. The scan count is still the span of step 7.
+neighbour, gets no width. Nor does a peak whose 5% level is less than
+three times its bin’s noise cutoff (`width_noise_margin`): its trace
+sinks into the noise before its real base, so it would measure too
+narrow. The scan count is still the span of step 7.
 
 The original took the width in seconds from step 7, which stops at the
 noise cutoff. That is the part of the peak above noise, so it grows with
@@ -174,8 +177,8 @@ was 1.03 times. `legacy = TRUE` keeps the original’s width.
 `flag_isolated_zoi()` marks peaks that have no neighbouring peak within
 300 seconds in the same mass bin. Only these are used in step 12,
 because a crowded peak cannot be matched reliably between files. They
-can optionally be the only peaks the tolerances are measured on, which
-is the default; see [Tolerances are measured on peak-like
+can optionally be the only peaks the mass tolerances are measured on,
+which is the default; see [Tolerances are measured on peak-like
 zones](#tolerances-are-measured-on-peak-like-zones).
 
 ### Step 10. Discard unreliable peaks
@@ -201,10 +204,10 @@ quantile rather than at an extreme, and trimming first would compose
 with it. Under `legacy = TRUE` every distribution is trimmed, as in the
 original.
 
-`width_seconds` keeps only the peaks whose base width was measured, and
-drops any wider than `isolation_gap` (300 seconds). Those are baseline
-plateaus lasting many minutes, not peaks, and on a negative-mode
-lipidomics run they were a tenth of the measured widths.
+`width_seconds` keeps every peak of at least 5 scans whose base width
+was measured, isolated or not, and drops any wider than `isolation_gap`
+(300 seconds). Those are baseline plateaus lasting many minutes, not
+peaks, about 1% of the measured widths on lipidomics and HILIC runs.
 
 ### Step 12. Measure instrument drift
 
@@ -267,15 +270,15 @@ the weakest genuine peak.
 | smallest `height`      | minimum peak height for MS-DIAL and MZmine    |
 
 The peak-width bounds are the 5th and 95th percentiles of the base
-widths, rounded outwards. Both ends were checked in `CentWave` on plasma
-lipids, where they came out at 4-33 seconds (positive mode) and 4-35
-(negative). The upper bound does not need to reach the widest peak:
-raised to 64 or 90 seconds, past the widest lipid’s base, it changed no
-known lipid’s integration and cost up to 2.7 times the runtime. The
-lower bound does matter. At 4 seconds instead of 6, the narrowest
-negative-mode lipids were integrated to 83-95% of their area instead of
-54-60%, while wide peaks split into pieces that kept their area between
-them, which merging neighbouring peaks repairs.
+widths, rounded outwards. On plasma lipids they came out at 6-73 seconds
+(positive mode) and 4-94 (negative), and both ends were checked in
+`CentWave`. The upper bound does not need to reach the widest peak:
+anywhere from 33 to 90 seconds, past the widest lipid’s base, it changed
+no known lipid’s integration, but runtime grew with it, to 2.7 times at
+90 seconds. The lower bound does matter. At 4 seconds instead of 6, the
+narrowest negative-mode lipids were integrated to 83-95% of their area
+instead of 54-60%, while wide peaks split into pieces that kept their
+area between them, which merging neighbouring peaks repairs.
 
 Under `legacy = TRUE` the bounds are the original’s: the smallest width
 rounded up plus 4 and the largest rounded up plus 5. Its special case
@@ -417,6 +420,7 @@ pm_config(
   tolerance_quantile = 0.95, # taken from each tolerance distribution
   tolerance_isolated = TRUE, # measure tolerances on isolated zones only
   tolerance_min_scans = 5,   # ...and only on zones at least this many scans wide
+  width_noise_margin = 3,    # widths only where 5% of the top clears 3x the noise
   legacy = FALSE
 )
 ```
@@ -437,8 +441,8 @@ check_estimates(params)
 #> 9            sn threshold 3.000000e+00 1.335851e+01 4.452836
 #> 6         noise threshold 2.980000e+02 4.640000e+02 1.557047
 #> 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000
+#> 3 width_seconds tolerance 1.420000e+02 1.987175e+01 7.145824
 #> 2       mz_diff tolerance 1.000000e-02 1.638480e-03 6.103218
-#> 3 width_seconds tolerance 7.400000e+01 2.028524e+01 3.647973
 #> 1           ppm tolerance 1.400000e+01 4.758270e+00 2.942246
 #> 5      rt_shift tolerance 4.944000e+00 2.852000e+00 1.733520
 #> 4    mass_shift tolerance 3.484821e-03 2.742932e-03 1.270473
@@ -502,6 +506,20 @@ negative-mode peak (24-64 seconds at the base). The peak-like zones gave
 5 ppm in both polarities. Measured on 22 abundant plasma lipids, a 5 ppm
 window kept at least 99.2% of every peak’s area.
 
+Peak widths are the exception, because isolation picks the wrong peaks
+on a crowded run. On the HILIC column nearly every real peak has a
+neighbour within five minutes, so the isolated zones were the void and
+the column wash, and the lower `peakwidth` bound came out at 9-14
+seconds against 20-29 for the narrowest known metabolites. Peak widths
+are taken instead from every zone of at least 5 scans whose base can be
+measured: 5% of its height at least `width_noise_margin` (3) times its
+bin’s noise cutoff. Below that a small peak sinks into the noise before
+its real base. A compound’s M+1 isotope, its own peak shape at a few
+percent of the height, measured a quarter to a half of the main peak’s
+base width there, and all of it from three times above. With this rule
+the lower bound came within 2 seconds of the narrowest known compounds’
+on both columns in both polarities.
+
 The thresholds still use every zone, following the rule above. To
 measure on every zone, as 0.2.0 did:
 
@@ -528,7 +546,7 @@ original implementation or reproduces it exactly.
 | matching peaks across files | takes the closest candidate | takes the first candidate in the window |
 | mass tolerances | a quantile of the distribution | the largest value measured |
 | `peakwidth` | the 5th and 95th percentiles | smallest + 4 to largest + 5 seconds |
-| zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed | every zone |
+| zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
 | grouping bandwidth for xcms, before alignment | taken from the measured drift | fixed at 5 |
 | retention time alignment for xcms | peak groups (`PeakGroupsParam`) | Obiwarp, `binSize = 1` |

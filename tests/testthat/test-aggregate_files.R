@@ -117,7 +117,8 @@ test_that("tolerance zone settings restrict only the tolerance distributions", {
   # blip, which is the case isolation alone does not catch
   expect_equal(sort(sel@distributions$ppm), c(1, 2))
   expect_equal(sort(sel@distributions$mz_diff), c(0.001, 0.002))
-  expect_equal(sort(sel@distributions$width_seconds), c(10, 20))
+  # peak widths take the scan minimum but not isolation, so row 5 counts
+  expect_equal(sort(sel@distributions$width_seconds), c(10, 20, 30))
   expect_equal(sort(all@distributions$ppm), sort(zoi$ppm))
   for (q in c("noise", "width_scans", "sn", "height")) {
     expect_equal(sel@distributions[[q]], all@distributions[[q]])
@@ -182,19 +183,20 @@ test_that("tolerance zone settings are ignored under legacy and fail loudly when
 })
 
 test_that("peak width keeps only the zones whose base was reached and no plateaus", {
-  # five peak-like zones: two measured, one with its base in the noise (NA), one
-  # baseline plateau wider than isolation_gap, and one as wide as it
+  # five peak-like zones: two measured, one not (NA), one baseline plateau wider
+  # than isolation_gap, and one as wide as it. Isolation plays no part.
   zoi <- data.frame(
     ppm = 1:5, mz_diff = (1:5) / 1000, width_seconds = c(10, 25, NA, 1200, 300),
     width_scans = rep(20L, 5), sn = rep(50, 5), height = rep(1e5, 5),
-    reference_mz = 100 + 1:5, apex_rt = 1000 * 1:5, isolated = rep(TRUE, 5)
+    reference_mz = 100 + 1:5, apex_rt = 1000 * 1:5,
+    isolated = c(TRUE, FALSE, TRUE, TRUE, FALSE)
   )
   pf <- list(list(noise = c(100, 200), zoi = zoi))
   up <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100))
   expect_equal(up@distributions$width_seconds, c(10, 25, 300))
-  # the gap that defines isolation is also the widest peak
+  # isolation_gap is also the widest width taken as a peak
   narrow <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, isolation_gap = 60))
   expect_equal(narrow@distributions$width_seconds, c(10, 25))
-  # every other tolerance keeps all five
-  expect_length(up@distributions$ppm, 5L)
+  # ppm keeps only the isolated zones
+  expect_length(up@distributions$ppm, 3L)
 })

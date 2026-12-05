@@ -21,6 +21,7 @@ pm_config(
   tolerance_quantile = 0.95,
   tolerance_isolated = TRUE,
   tolerance_min_scans = 5L,
+  width_noise_margin = 3,
   legacy = FALSE
 )
 }
@@ -55,9 +56,8 @@ a zone must contain to be measured (defaults \code{2} and \code{199}).}
 \item{isolation_gap}{Single non-negative number. The retention-time
 separation, in seconds, a zone needs from its neighbours to count as
 isolated (default \code{300}, five minutes). Outside \code{legacy} it also caps the
-peak widths \code{peakwidth} is drawn from: a zone wider than the gap outruns the
-window its isolation was checked in, and on real data such zones were
-baseline plateaus of 5-30 minutes rather than peaks.}
+peak widths \code{peakwidth} is drawn from: on real data, zones wider than this
+were mostly baseline plateaus of 5-30 minutes rather than peaks.}
 
 \item{match_mz_tol, match_rt_tol}{Single positive numbers. The half-windows for
 matching zones across files: m/z in Da, retention time in seconds (defaults
@@ -87,10 +87,10 @@ on \code{trim}. The two would otherwise compose: trimming to \code{0.97} and the
 taking \code{0.95} of what remains lands at \code{0.9215}, not \code{0.95}.}
 
 \item{tolerance_isolated}{Single \code{TRUE} or \code{FALSE}. When \code{TRUE}, the
-\emph{tolerance} distributions — \code{ppm}, \code{mz_diff} and \code{width_seconds} — are
-measured only on isolated zones, those with no neighbour in the same mass bin
-within \code{isolation_gap} (default \code{TRUE}; \code{FALSE} measures every zone). Ignored
-under \code{legacy = TRUE}.}
+\emph{tolerance} distributions \code{ppm} and \code{mz_diff} are measured only on isolated
+zones, those with no neighbour in the same mass bin within \code{isolation_gap}
+(default \code{TRUE}; \code{FALSE} measures every zone). Peak widths do not use it;
+see \code{width_noise_margin}. Ignored under \code{legacy = TRUE}.}
 
 \item{tolerance_min_scans}{Single positive integer. The \emph{tolerance}
 distributions are measured only on zones at least this many scans wide
@@ -122,7 +122,29 @@ Only tolerances are restricted. The \emph{threshold} distributions (\code{noise}
 \code{sn}, \code{height}, \code{width_scans}) keep every zone, because a loose threshold is
 recoverable downstream and a loose tolerance is not; see
 \code{tolerance_quantile}. Use \code{\link[=check_estimates]{check_estimates()}} to see whether a tolerance is
-being set by the bulk of its distribution or by its tail.}
+being set by the bulk of its distribution or by its tail.
+
+Peak widths have since left isolation behind (see \code{width_noise_margin}) but
+keep this minimum.}
+
+\item{width_noise_margin}{Single non-negative number. A zone's base width, at
+5\% of its apex, is measured only where that 5\% level is at least this many
+times its bin's noise cutoff (default \code{3}; \code{0} measures every zone whose
+base is reached). Every zone of at least \code{tolerance_min_scans} scans whose
+width was measured, isolated or not, then enters the distribution
+\code{peakwidth} is drawn from. Ignored under \code{legacy = TRUE}.
+
+Too near the noise, a small peak's trace drops into the floor before its
+real base and its width comes out too narrow. On polar Orbitrap data a
+compound's M+1 isotope, its own peak shape at a few percent of the height,
+measured 0.22-0.51 of the main peak's base width with its 5\% level at or
+under the floor, and 0.92-1.00 from three times above it. Isolation, which
+chose these zones before, fails on a crowded run: on HILIC nearly every real
+peak has a neighbour within \code{isolation_gap}, so the isolated zones were the
+void and the column wash and set a lower bound of 9-14 s. With the margin
+at 3 the lower bound came within 2 s of the narrowest known compounds' (5th
+percentile of their base widths) on reversed-phase lipids and HILIC polar
+metabolites, both polarities: 6, 4, 27 and 18 s against 5, 4, 29 and 20.}
 
 \item{legacy}{Single \code{TRUE} or \code{FALSE}. When \code{FALSE} (the default) the
 pipeline applies its corrections to the original method. When \code{TRUE} it

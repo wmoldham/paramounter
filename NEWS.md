@@ -18,17 +18,36 @@
   (`1 - tolerance_quantile` and `tolerance_quantile`), rounded outwards, in place
   of the narrowest width plus 4 s and the 95th percentile plus 5 s. The single
   narrowest zone no longer sets the lower bound. On the plasma lipids this gave
-  4-33 s (positive mode) and 4-35 s (negative) where 0.3.1 gave 6-30 and 6-33,
-  and on the shipped urine data 10-74 s where it gave 13-53. In `CentWave` the
-  lower 4 s took the narrowest negative-mode lipids from 54-60% of their area
-  integrated to 83-95%. Raising the upper bound to 64 or 90 s, past the widest
-  lipid's base, changed no known lipid's integration and cost up to 2.7 times
-  the runtime, so the upper bound stays at the 95th percentile.
+  6-73 s (positive mode) and 4-94 s (negative) where 0.3.1 gave 6-30 and 6-33,
+  on HILIC polar metabolites 27-158 s and 18-106 s, and on the shipped urine data
+  9-142 s where 0.3.1 gave 13-53. In `CentWave` a lower 4 s rather than 6 s took
+  the narrowest negative-mode lipids from 54-60% of their area integrated to
+  83-95%. The upper bound changed no known lipid's integration anywhere from 33
+  to 90 s, past the widest lipid's base, but runtime grew with it, to 2.7 times
+  at 90 s; it is the 95th percentile rather than the widest peak.
 
   `width_scans`, which sets `prefilter`'s scan count and MS-DIAL's minimum peak
   width, is unchanged. `legacy = TRUE` still uses the original's width and
   bounds and reproduces Table S-7 as before. `plot()` marks the peak-width
   distribution at both quantiles.
+
+* **Peak widths come from every peak whose base can be measured, not from the
+  isolated ones.** A base width is measured only where 5% of the peak's height
+  is at least `width_noise_margin` (new in `pm_config()`, default 3) times its
+  bin's noise cutoff. Below that a small peak's trace sinks into the noise
+  before its real base and measures too narrow: on polar Orbitrap data a
+  compound's M+1 isotope measured 0.22-0.51 of its main peak's base width there,
+  and 0.92-1.00 from three times above. Isolation no longer picks the widths. On
+  HILIC nearly every real peak has a neighbour within `isolation_gap`, so the
+  isolated zones were the void and the column wash, and the lower bound came out
+  at 9-14 s where the narrowest known metabolites were 20-29 s wide at the base.
+  With the margin, the lower bound came within 2 s of the 5th percentile of the
+  known compounds' base widths in all four fasting arms (reversed-phase lipids
+  and HILIC polar metabolites, both polarities): 6, 4, 27 and 18 s against 5,
+  4, 29 and 20. `tolerance_isolated` now applies to `ppm` and `mz_diff` only.
+  On HILIC `CentWave` still misses 12-18% of reproducible small peaks at these
+  lower bounds, because it sees a small peak's width above the noise, not its
+  real width; on the lipids nothing measurable is lost.
 
 # paramounter 0.3.1
 

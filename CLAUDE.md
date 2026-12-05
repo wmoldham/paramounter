@@ -55,7 +55,9 @@ Runtime is ~4.2 s per file, ~21 s for all five, measured end to end through
 `paramounter()`. (It was ~8.9 s per file before the measurement loop was optimised; an
 earlier note here claiming ~19 s per file was stale.) The base width costs little: on
 2026-12-04, a slow day on this machine, the five files took 50 s by default against
-45 s under legacy, and one lipid pool file 86 s against 85 s.
+45 s under legacy, and one lipid pool file 86 s against 85 s. With the noise margin, which skips
+the width walk for zones too near the noise, the five files took 44 s by default
+against 46 s under legacy the same day.
 
 The one gap is grouping `mzwid`/`binSize`: 0.00708 vs the published 0.006.
 
@@ -121,7 +123,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**13,592 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**13,601 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -159,7 +161,8 @@ hands the results to `aggregate_files()`.
   `bin_peaks()` → per bin `assemble_bin_traces()` → `smooth_intensity()` →
   `estimate_noise()` → `find_zoi()` → `flag_isolated_zoi()` → per zone
   `collect_zoi_masses()` → `zoi_features()`, then, outside legacy,
-  `zoi_base_width()` for the zone's width in seconds. Returns per-bin noise values and
+  `zoi_base_width()` for the zone's width in seconds, where 5% of the height clears
+  `width_noise_margin` times the noise cutoff. Returns per-bin noise values and
   a data frame with one row per measured zone.
 - **`aggregate_files()`** (`R/aggregate_files.R`, not exported) pools across files:
   derives the ppm cutoff, filters zones, trims each distribution's outlier tail, and —
@@ -264,7 +267,8 @@ these, most reached through their own named parameter at the call site:
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
 | Peak width in seconds | `measure_file()` | span of the mass walk, above noise | `zoi_base_width()`: base width at 5% of the apex, `NA` where the base is not reached |
 | `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `tolerance_quantile`, rounded outwards |
-| Tolerance zones | `aggregate_files()` | every zone | isolated, >= `tolerance_min_scans` (default 5); widths also measured and <= `isolation_gap` |
+| Tolerance zones | `aggregate_files()` | every zone | `ppm`, `mz_diff`: isolated, >= `tolerance_min_scans` (default 5). Widths: >= `tolerance_min_scans`, isolated or not, measured and <= `isolation_gap` |
+| Width measurability | `measure_file()` | no such rule | base width `NA` where 5% of height < `width_noise_margin` (default 3) × the bin's noise cutoff |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
 | Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
 
@@ -307,8 +311,8 @@ Two asymmetries in that table worth knowing:
   doubled. These are drawn at `tolerance_quantile`.
 
   `peakwidth` has one bound of each kind. Its upper bound acts as a tolerance: on
-  fasting plasma lipids, raising it from the 95th percentile of the base widths
-  (33-35 s) to 64 or 90 s left every known lipid's integration unchanged and added
+  fasting plasma lipids, raising it from 33-35 s (the 95th percentile of the
+  isolated zones' base widths) to 64 or 90 s left every known lipid's integration unchanged and added
   10-80% more peaks. Its lower bound acts as a threshold: 4 s instead of 6 s took the
   narrowest lipids from 54-60% of their area integrated to 83-95%, at the price of
   splits that merging repairs. So it is drawn from the other end, at

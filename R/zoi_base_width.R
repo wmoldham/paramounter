@@ -47,6 +47,11 @@
 #' still feeds `width_scans`, which sets the scan count of `centWave`'s prefilter
 #' and MS-DIAL's minimum peak width.
 #'
+#' Reaching the base is not enough on its own: a small peak's trace can fall to
+#' `fraction` of its apex early by sinking into the noise. So `measure_file()`
+#' calls this only where `fraction` of the zone's height clears the bin's noise
+#' cutoff by [pm_config]'s `width_noise_margin`.
+#'
 #' Called once per measured zone, so like `find_zoi()` it does not re-check what
 #' `measure_file()` has already built: the traces from `assemble_bin_traces()`,
 #' and `start <= apex <= end` from `find_zoi()`.

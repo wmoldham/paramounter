@@ -54,9 +54,8 @@ checked <- function(check, name) {
 #' @param isolation_gap Single non-negative number. The retention-time
 #'   separation, in seconds, a zone needs from its neighbours to count as
 #'   isolated (default `300`, five minutes). Outside `legacy` it also caps the
-#'   peak widths `peakwidth` is drawn from: a zone wider than the gap outruns the
-#'   window its isolation was checked in, and on real data such zones were
-#'   baseline plateaus of 5-30 minutes rather than peaks.
+#'   peak widths `peakwidth` is drawn from: on real data, zones wider than this
+#'   were mostly baseline plateaus of 5-30 minutes rather than peaks.
 #' @param match_mz_tol,match_rt_tol Single positive numbers. The half-windows for
 #'   matching zones across files: m/z in Da, retention time in seconds (defaults
 #'   `0.015` and `30`).
@@ -82,10 +81,10 @@ checked <- function(check, name) {
 #'   on `trim`. The two would otherwise compose: trimming to `0.97` and then
 #'   taking `0.95` of what remains lands at `0.9215`, not `0.95`.
 #' @param tolerance_isolated Single `TRUE` or `FALSE`. When `TRUE`, the
-#'   *tolerance* distributions — `ppm`, `mz_diff` and `width_seconds` — are
-#'   measured only on isolated zones, those with no neighbour in the same mass bin
-#'   within `isolation_gap` (default `TRUE`; `FALSE` measures every zone). Ignored
-#'   under `legacy = TRUE`.
+#'   *tolerance* distributions `ppm` and `mz_diff` are measured only on isolated
+#'   zones, those with no neighbour in the same mass bin within `isolation_gap`
+#'   (default `TRUE`; `FALSE` measures every zone). Peak widths do not use it;
+#'   see `width_noise_margin`. Ignored under `legacy = TRUE`.
 #' @param tolerance_min_scans Single positive integer. The *tolerance*
 #'   distributions are measured only on zones at least this many scans wide
 #'   (default `5L`; `1L` measures every zone). The same minimum applies to the zones matched
@@ -117,6 +116,27 @@ checked <- function(check, name) {
 #'   recoverable downstream and a loose tolerance is not; see
 #'   `tolerance_quantile`. Use [check_estimates()] to see whether a tolerance is
 #'   being set by the bulk of its distribution or by its tail.
+#'
+#'   Peak widths have since left isolation behind (see `width_noise_margin`) but
+#'   keep this minimum.
+#' @param width_noise_margin Single non-negative number. A zone's base width, at
+#'   5% of its apex, is measured only where that 5% level is at least this many
+#'   times its bin's noise cutoff (default `3`; `0` measures every zone whose
+#'   base is reached). Every zone of at least `tolerance_min_scans` scans whose
+#'   width was measured, isolated or not, then enters the distribution
+#'   `peakwidth` is drawn from. Ignored under `legacy = TRUE`.
+#'
+#'   Too near the noise, a small peak's trace drops into the floor before its
+#'   real base and its width comes out too narrow. On polar Orbitrap data a
+#'   compound's M+1 isotope, its own peak shape at a few percent of the height,
+#'   measured 0.22-0.51 of the main peak's base width with its 5% level at or
+#'   under the floor, and 0.92-1.00 from three times above it. Isolation, which
+#'   chose these zones before, fails on a crowded run: on HILIC nearly every real
+#'   peak has a neighbour within `isolation_gap`, so the isolated zones were the
+#'   void and the column wash and set a lower bound of 9-14 s. With the margin
+#'   at 3 the lower bound came within 2 s of the narrowest known compounds' (5th
+#'   percentile of their base widths) on reversed-phase lipids and HILIC polar
+#'   metabolites, both polarities: 6, 4, 27 and 18 s against 5, 4, 29 and 20.
 #' @param legacy Single `TRUE` or `FALSE`. When `FALSE` (the default) the
 #'   pipeline applies its corrections to the original method. When `TRUE` it
 #'   reproduces the original end to end, setting the scan-count, isolation,
@@ -223,6 +243,11 @@ pm_config <- new_class(
       class_any,
       default = 5L,
       validator = checked(check_count, "tolerance_min_scans")
+    ),
+    width_noise_margin = new_property(
+      class_any,
+      default = 3,
+      validator = checked(check_nonneg_number, "width_noise_margin")
     ),
     legacy = new_property(
       class_any,

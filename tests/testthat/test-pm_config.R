@@ -95,3 +95,11 @@ test_that("printing shows the tolerance settings", {
   expect_true(any(grepl("tolerance_isolated +TRUE", out)))
   expect_true(any(grepl("tolerance_min_scans +5", out)))
 })
+
+test_that("the width noise margin defaults to 3 and is validated", {
+  expect_equal(pm_config()@width_noise_margin, 3)
+  expect_equal(pm_config(width_noise_margin = 0)@width_noise_margin, 0)
+  expect_error(pm_config(width_noise_margin = -1), "width_noise_margin.*non-negative")
+  expect_error(pm_config(width_noise_margin = c(1, 2)), "single")
+  expect_true(any(grepl("width_noise_margin +3", capture.output(print(pm_config())))))
+})

@@ -95,7 +95,7 @@ test_that("tolerance zone settings thread through to the translated parameters",
   }
   # restricted tolerance distributions are a non-empty subset of the full ones;
   # threshold distributions are untouched
-  for (q in c("ppm", "mz_diff", "width_seconds")) {
+  for (q in c("ppm", "mz_diff")) {
     expect_gt(length(on@distributions[[q]]), 0L)
     expect_lt(length(on@distributions[[q]]), length(all@distributions[[q]]))
     expect_true(all(on@distributions[[q]] %in% all@distributions[[q]]))
@@ -103,8 +103,11 @@ test_that("tolerance zone settings thread through to the translated parameters",
   for (q in c("noise", "width_scans", "sn", "height")) {
     expect_equal(on@distributions[[q]], all@distributions[[q]])
   }
-  # the shifts follow the scan minimum alone: matched zones are isolated anyway
+  # peak widths and the shifts follow the scan minimum alone: widths ignore
+  # isolation, and matched zones are isolated anyway
   wide <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 5L), reader = reader)
+  expect_gt(length(on@distributions$width_seconds), 0L)
+  expect_equal(on@distributions$width_seconds, wide@distributions$width_seconds)
   iso <- paramounter(files, pm_config(tolerance_isolated = TRUE, tolerance_min_scans = 1L), reader = reader)
   for (q in c("mass_shift", "rt_shift")) {
     expect_equal(on@distributions[[q]], wide@distributions[[q]])

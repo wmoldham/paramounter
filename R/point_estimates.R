@@ -30,16 +30,17 @@
 #' already robust to a few unusually wide peaks, which is all the branch
 #' defended against, and to the single narrowest zone, which set the original's
 #' lower bound. Both ends were checked with `CentWave` on fasting-study plasma
-#' lipids (reversed-phase Orbitrap, both polarities), which gave 4-33 and 4-35
-#' seconds:
+#' lipids (reversed-phase Orbitrap, both polarities):
 #'
-#' * The upper bound does not need to reach the widest peak. Raising it from the
-#'   95th percentile (33-35 s) to 64 or 90 s, past the widest known lipids
-#'   (fatty acids 77-81 s wide at the base), left the share of every known
-#'   lipid's area in its largest peak unchanged, while adding 10-80% more peaks
-#'   and up to 2.7 times the runtime. `CentWave` places a peak's edges by
-#'   descending its wavelet coefficients, so a scale near the peak's own spread
-#'   suffices.
+#' * The upper bound does not need to reach the widest peak, and past it gains
+#'   nothing. From 33-35 s to 64 or 90 s, past the widest known lipids (fatty
+#'   acids 77-81 s wide at the base), the share of every known lipid's area in
+#'   its largest peak was unchanged, while peaks rose 10-80% and runtime up to
+#'   2.7 times. `CentWave` places a peak's edges by descending its wavelet
+#'   coefficients, so a scale near the peak's own spread suffices. Taken from
+#'   every peak whose base is measurable (see [pm_config]'s
+#'   `width_noise_margin`), the 95th percentile on those lipids is 73 and 94 s,
+#'   at the costly end of that range.
 #' * The lower bound is the one that matters, and it errs low. At 4 s rather
 #'   than the 6 s of 0.3.1, the narrowest negative-mode lipids (4-5 s at the
 #'   base) were integrated to 83-95% of their area instead of 54-60%. The cost was that

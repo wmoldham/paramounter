@@ -141,12 +141,16 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   distributions$width_seconds <- if (config@legacy) {
     trim_distribution(kept$width_seconds, trim, "high")
   } else {
-    # the base width is NA where the peak's base was not reached. A zone wider
-    # than `isolation_gap` is a baseline plateau rather than a peak: its own
-    # extent outruns the window `flag_isolated_zoi()` checked it against. On the
-    # fasting lipid files these ran 5-30 minutes, a tenth of the negative-mode
-    # widths, with a gap between them and the widest real peak (about 90 s).
-    w <- tol$width_seconds
+    # every zone wide enough, isolated or not. The base width is NA where it
+    # could not be measured (base not reached, or too near the noise; see
+    # measure_file()), and that, not isolation, is what picks the peaks: on a
+    # HILIC run nearly every real peak has a neighbour within `isolation_gap`,
+    # so the isolated zones were the void and the column wash. A zone wider
+    # than `isolation_gap` is taken as a baseline plateau rather than a peak; on
+    # the fasting lipid and polar files these ran 5-30 minutes and were about 1%
+    # of the measured widths. Only the upper bound, which centWave was found
+    # insensitive to, can feel the cap.
+    w <- kept$width_seconds[kept$width_scans >= config@tolerance_min_scans]
     w[!is.na(w) & w <= config@isolation_gap]
   }
   distributions$width_scans <- as.numeric(trim_distribution(kept$width_scans, trim, "high"))

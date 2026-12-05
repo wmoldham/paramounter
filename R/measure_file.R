@@ -61,6 +61,16 @@ assemble_zoi <- function(rows) {
 #' from `zoi_base_width()`, and `NA` for a zone whose base was not reached.
 #' `width_scans` is the span of the walk in both.
 #'
+#' A base width is also `NA` when 5% of the zone's height is less than
+#' `width_noise_margin` times its bin's noise cutoff, both read on the bin's
+#' chromatogram, which is what `find_zoi()` sees. Below that the 5% level lies
+#' too close to the floor to be found: a small peak's trace drops into the floor
+#' before its real base, and its width comes out too narrow. On polar Orbitrap
+#' data a compound's M+1 isotope, the same peak shape at a few percent of the
+#' height, measured 0.22-0.51 of the main peak's base width when its 5% level
+#' was at or under the floor beside it, and 0.92-1.00 from three times above
+#' it. The check comes first so the walk is skipped where it would be discarded.
+#'
 #' The mass-trace outlier settings, `min_points` and `fence` of
 #' `collect_zoi_masses()`, are left at their defaults and are not exposed on
 #' [pm_config].
@@ -158,6 +168,10 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
       }
       width_seconds <- if (config@legacy) {
         features$width_seconds
+      } else if (0.05 * smoothed[apex] < config@width_noise_margin * noise$cutoff) {
+        # the 5% level is too close to the noise for the base to be found: the
+        # trace would sink into the floor early and give too narrow a width
+        NA_real_
       } else {
         zoi_base_width(
           traces$int_list,
