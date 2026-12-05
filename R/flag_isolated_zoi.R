@@ -19,7 +19,7 @@
 #' @param apex_rt Numeric vector of apex retention times for the zones in one
 #'   mass bin, in non-decreasing order. Must be finite. `find_zoi()` returns scan
 #'   indices rather than times, so index your retention times by its `apex`
-#'   column; its zones are already ordered by scan.
+#'   element; its zones are already ordered by scan.
 #' @param min_gap Single non-negative number giving the minimum separation, in
 #'   the same units as `apex_rt`, for a zone to count as isolated. Defaults to
 #'   `300` (five minutes, for retention times in seconds).

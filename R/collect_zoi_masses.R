@@ -26,7 +26,7 @@
 #' @param cutoff Single non-negative noise cutoff. A scan is included while its
 #'   mean bin intensity is at or above this value.
 #' @param apex Single integer scan index of the ZOI apex (the starting point),
-#'   typically the `apex` column from `find_zoi()`.
+#'   typically an `apex` element from `find_zoi()`.
 #' @param reference_mz Single finite reference m/z, typically the m/z of the most
 #'   intense point at the apex. The nearest value to this is taken at each scan.
 #' @param min_points Single non-negative integer. The outlier test is applied

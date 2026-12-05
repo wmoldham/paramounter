@@ -6,10 +6,11 @@
 #' produced by `collect_zoi_masses()`) into the per-ZOI measurements that feed
 #' the universal parameters: relative mass tolerance (ppm), absolute mass
 #' tolerance (Da), peak width in seconds and in scans, signal-to-noise ratio,
-#' and peak height. Two validity filters are applied first, matching the
-#' original Paramounter workflow: the mass vector must contain between
-#' `min_masses` and `max_masses` values, and the relative mass tolerance must
-#' fall below `ppm_cutoff`.
+#' and peak height. One validity filter is applied first, matching the original
+#' Paramounter workflow: the mass vector must contain between `min_masses` and
+#' `max_masses` values. The original's second filter, the ppm cutoff, is applied
+#' later in `aggregate_files()`, because the cutoff is derived from the pooled
+#' ppm values of every zone measured here.
 #'
 #' The relative mass tolerance is `sd_range * sd(masses) / reference_mz * 1e6`
 #' and the absolute tolerance is `sd_range * sd(masses)`. Both describe the mass
@@ -37,8 +38,6 @@
 #'   signal-to-noise ratio falls back to `apex_intensity`.
 #' @param sd_range Single positive multiplier on the mass standard deviation
 #'   (default `2`).
-#' @param ppm_cutoff Single positive upper bound on the relative mass tolerance;
-#'   zones at or above it are discarded. Defaults to `Inf` (no filtering).
 #' @param min_masses,max_masses Single positive integers bounding the number of
 #'   collected masses for a zone to be measured (defaults `2` and `199`).
 #' @param legacy_scan_count Single `TRUE` or `FALSE`. When `FALSE` (the default)
@@ -49,7 +48,7 @@
 #'
 #' @return A named list with elements `reference_mz`, `apex_rt`, `ppm`,
 #'   `mz_diff` (absolute tolerance, Da), `width_seconds`, `width_scans`, `sn`,
-#'   and `height`; or `NULL` if the zone fails the mass-count or ppm filter.
+#'   and `height`; or `NULL` if the zone fails the mass-count filter.
 #'
 #' @noRd
 zoi_features <- function(
@@ -64,7 +63,6 @@ zoi_features <- function(
     noise_sd,
     cutoff,
     sd_range = 2,
-    ppm_cutoff = Inf,
     min_masses = 2L,
     max_masses = 199L,
     legacy_scan_count = FALSE
@@ -93,7 +91,6 @@ zoi_features <- function(
   check_nonneg_number(noise_sd, "noise_sd")
   check_nonneg_number(cutoff, "cutoff")
   check_positive_number(sd_range, "sd_range")
-  check_positive_number(ppm_cutoff, "ppm_cutoff", allow_infinite = TRUE)
   check_count(min_masses, "min_masses")
   check_count(max_masses, "max_masses")
   if (min_masses > max_masses) {
@@ -112,15 +109,11 @@ zoi_features <- function(
     return(NULL)
   }
   mass_sd <- stats::sd(masses)
-  ppm <- sd_range * mass_sd / reference_mz * 1e6
-  if (!(ppm < ppm_cutoff)) {
-    return(NULL)
-  }
 
   list(
     reference_mz = reference_mz,
     apex_rt = rtime[apex],
-    ppm = ppm,
+    ppm = sd_range * mass_sd / reference_mz * 1e6,
     mz_diff = sd_range * mass_sd,
     width_seconds = rtime[right_edge] - rtime[left_edge],
     width_scans = right_edge - left_edge + if (legacy_scan_count) 2L else 1L,

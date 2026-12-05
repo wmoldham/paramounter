@@ -101,13 +101,12 @@ universal_parameters <- new_class(
         }
         data.frame(
           quantity = PM_QUANTITIES,
-          n = vapply(d, length, integer(1)),
+          n = lengths(d),
           min = safe(min),
           max = safe(max),
           mean = safe(mean),
           median = safe(stats::median),
-          row.names = NULL,
-          stringsAsFactors = FALSE
+          row.names = NULL
         )
       }
     )
@@ -171,8 +170,7 @@ method(plot, universal_parameters) <- function(x, y, ...) {
     mass_shift = list(label = "mass shift (Da)", drive = "max"),
     rt_shift = list(label = "RT shift (s)", drive = "max")
   )
-  canonical_order <- names(meta)
-  present <- canonical_order[vapply(d[canonical_order], length, integer(1)) > 0L]
+  present <- PM_QUANTITIES[lengths(d[PM_QUANTITIES]) > 0L]
   if (length(present) == 0L) {
     stop("No non-empty distributions to plot.", call. = FALSE)
   }

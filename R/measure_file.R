@@ -36,7 +36,7 @@ assemble_zoi <- function(rows) {
     }
   })
   names(columns) <- names(ZOI_COLUMNS)
-  data.frame(columns, stringsAsFactors = FALSE)
+  data.frame(columns)
 }
 
 #' Measure universal-parameter contributions from one file
@@ -106,7 +106,7 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
     noise <- estimate_noise(smoothed, config@noise_block_size, config@noise_sd_factor)
     n_noise <- n_noise + 1L
     noise_values[n_noise] <- noise$cutoff
-    zois <- zoi_indices(smoothed, noise$cutoff)
+    zois <- find_zoi(smoothed, noise$cutoff)
     n_zoi <- length(zois$apex)
     if (n_zoi == 0L) {
       next
@@ -143,7 +143,6 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
         noise$noise_sd,
         noise$cutoff,
         sd_range = config@mass_sd_range,
-        ppm_cutoff = Inf,
         min_masses = config@min_masses,
         max_masses = config@max_masses,
         legacy_scan_count = config@legacy

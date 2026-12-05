@@ -119,7 +119,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**13,584 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**13,559 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -165,15 +165,15 @@ hands the results to `aggregate_files()`.
 
 Each step function is separately documented and unit-tested, but **none of them is
 exported**. They do not compose into the pipeline by hand: reproducing `measure_file()`
-needs its double loop, its two skip conditions, the `reference_mz` recipe, and the
-deliberate `ppm_cutoff = Inf`, and reproducing `aggregate_files()` needs
-`compute_ppm_cutoff()` and `trim_distribution()` as well. The package used to claim
+needs its double loop, its two skip conditions and the `reference_mz` recipe, and
+reproducing `aggregate_files()` needs `compute_ppm_cutoff()` and `trim_distribution()`
+as well. The package used to claim
 otherwise; it was never true.
 
-Deliberate division of labour: `measure_file()` does **not** apply the ppm cutoff — every
-zone clearing the mass-count bounds is returned so its ppm value can enter the pooled
-distribution the cutoff is derived from. The cutoff is applied once, in
-`aggregate_files()`.
+Deliberate division of labour: `measure_file()` does **not** apply the ppm cutoff, and
+`zoi_features()` has no argument for it — every zone clearing the mass-count bounds is
+returned so its ppm value can enter the pooled distribution the cutoff is derived from.
+The cutoff is applied once, in `aggregate_files()`.
 
 ### Two S7 classes
 
@@ -257,7 +257,7 @@ these, most reached through their own named parameter at the call site:
 | Clean-ZOI isolation rule | `flag_isolated_zoi(legacy_isolation=)` | forward-only | both-sides |
 | Cross-file matching | `match_zoi_across_files(legacy_first_match=)` | first match | nearest match |
 | xcms grouping `bw` | `to_xcms()` | hardcoded `5` | data-driven `max(rt_shift)` |
-| Tolerance estimates | `point_estimates(tolerance_quantile=)` | trim then `max()` | quantile of untrimmed |
+| Tolerance estimates | `point_estimates()` | trim then `max()` | quantile of untrimmed |
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
 | Tolerance zones | `aggregate_files()` | every zone | isolated, >= `tolerance_min_scans` (default 5) |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
@@ -334,9 +334,9 @@ Two asymmetries in that table worth knowing:
   carry no `@examples`, because an example that `R CMD check` never runs goes stale
   silently; their coverage lives in `tests/` instead.
 
-  Widening the surface again has a cost worth remembering: `find_zoi()`'s `data.frame`
-  return sat on the hot path, and while it was exported the only way forward was to add
-  `zoi_indices()` beside it rather than change it.
+  Widening the surface again has a cost worth remembering: `find_zoi()` used to return
+  a `data.frame` on the hot path, and while it was exported the only way forward was a
+  second, bare-vector function beside it. Unexported, the two were folded back into one.
 
 ## S7 gotchas (already handled — don't regress)
 

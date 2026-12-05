@@ -51,7 +51,6 @@ check_numeric_vector <- function(x, name, allow_empty = TRUE) {
 #'   `min_strict` is `TRUE`.
 #' @param min_strict Whether `min` is exclusive.
 #' @param integer Whether the value must be integer-valued.
-#' @param allow_infinite Whether an infinite value is acceptable.
 #'
 #' @return `x`, invisibly.
 #' @noRd
@@ -62,17 +61,13 @@ check_scalar <- function(
     min = -Inf,
     min_strict = FALSE,
     max = Inf,
-    integer = FALSE,
-    allow_infinite = FALSE
+    integer = FALSE
 ) {
-  ok <- is.numeric(x) && length(x) == 1L && !is.na(x)
-  if (ok && !allow_infinite) {
-    ok <- is.finite(x)
-  }
+  ok <- is.numeric(x) && length(x) == 1L && is.finite(x)
   if (ok && integer) {
     # round() rather than as.integer() so that huge values fail cleanly
     # instead of overflowing to NA with a warning
-    ok <- is.finite(x) && abs(x) <= .Machine$integer.max && x == round(x)
+    ok <- abs(x) <= .Machine$integer.max && x == round(x)
   }
   if (ok) {
     ok <- if (min_strict) x > min else x >= min
@@ -105,19 +100,13 @@ check_nonneg_number <- function(x, name) {
 }
 
 #' @noRd
-check_positive_number <- function(x, name, allow_infinite = FALSE) {
-  label <- if (allow_infinite) {
-    "a single positive number (may be Inf)"
-  } else {
-    "a single positive number"
-  }
+check_positive_number <- function(x, name) {
   check_scalar(
     x,
     name,
-    label,
+    "a single positive number",
     min = 0,
-    min_strict = TRUE,
-    allow_infinite = allow_infinite
+    min_strict = TRUE
   )
 }
 
@@ -224,23 +213,13 @@ check_list <- function(x, name) {
 #'
 #' @param mz_list,int_list Parallel lists, already known to have the same outer
 #'   length.
-#' @param mz_name,int_name Argument names, used in the error message.
 #'
 #' @return `mz_list`, invisibly.
 #' @noRd
-check_matching_lengths <- function(
-    mz_list,
-    int_list,
-    mz_name = "mz_list",
-    int_name = "int_list"
-) {
+check_matching_lengths <- function(mz_list, int_list) {
   if (!all(lengths(mz_list) == lengths(int_list))) {
     stop(
-      sprintf(
-        "Each element of `%s` and `%s` must have matching length.",
-        mz_name,
-        int_name
-      ),
+      "Each element of `mz_list` and `int_list` must have matching length.",
       call. = FALSE
     )
   }

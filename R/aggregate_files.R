@@ -18,15 +18,7 @@
 trim_distribution <- function(x, keep = 0.97, remove = c("high", "low")) {
   remove <- match.arg(remove)
   x <- x[is.finite(x)]
-  n <- length(x)
-  if (n == 0L) {
-    return(numeric(0))
-  }
-  k <- round(n * keep)
-  if (k < 1L) {
-    return(numeric(0))
-  }
-  sort(x, decreasing = (remove == "low"))[seq_len(k)]
+  sort(x, decreasing = (remove == "low"))[seq_len(round(length(x) * keep))]
 }
 
 #' Determine the ppm cutoff from the pooled ppm distribution

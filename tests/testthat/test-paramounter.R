@@ -111,7 +111,7 @@ test_that("tolerance zone settings thread through to the translated parameters",
     expect_equal(iso@distributions[[q]], all@distributions[[q]])
   }
   # and the translator reads the restricted distributions
-  est <- point_estimates(on@distributions, FALSE, on@config@tolerance_quantile)
+  est <- point_estimates(on)
   v <- xcms_values(on)
   expect_equal(v$ppm, est$max_ppm)
   expect_equal(v$peakwidth, est$peakwidth)

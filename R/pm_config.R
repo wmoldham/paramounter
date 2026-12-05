@@ -241,30 +241,10 @@ pm_config <- new_class(
 
 #' @importFrom S7 method
 method(print, pm_config) <- function(x, ...) {
-  fmt <- function(v) if (is.null(v)) "auto" else format(v)
   cat("<pm_config>\n")
-  cat("  binning / smoothing\n")
-  cat(sprintf("    bin_width          %s\n", fmt(x@bin_width)))
-  cat(sprintf("    smooth_half_window %s\n", fmt(x@smooth_half_window)))
-  cat("  noise\n")
-  cat(sprintf("    noise_block_size   %s\n", fmt(x@noise_block_size)))
-  cat(sprintf("    noise_sd_factor    %s\n", fmt(x@noise_sd_factor)))
-  cat("  mass tolerance\n")
-  cat(sprintf("    mass_sd_range      %s\n", fmt(x@mass_sd_range)))
-  cat(sprintf("    ppm_cutoff         %s\n", fmt(x@ppm_cutoff)))
-  cat(sprintf("    ppm_quantile       %s\n", fmt(x@ppm_quantile)))
-  cat("  zoi filters\n")
-  cat(sprintf("    min_masses         %s\n", fmt(x@min_masses)))
-  cat(sprintf("    max_masses         %s\n", fmt(x@max_masses)))
-  cat("  isolation / matching\n")
-  cat(sprintf("    isolation_gap      %s\n", fmt(x@isolation_gap)))
-  cat(sprintf("    match_mz_tol       %s\n", fmt(x@match_mz_tol)))
-  cat(sprintf("    match_rt_tol       %s\n", fmt(x@match_rt_tol)))
-  cat("  aggregation / reproduction\n")
-  cat(sprintf("    trim               %s\n", fmt(x@trim)))
-  cat(sprintf("    tolerance_quantile %s\n", fmt(x@tolerance_quantile)))
-  cat(sprintf("    tolerance_isolated %s\n", fmt(x@tolerance_isolated)))
-  cat(sprintf("    tolerance_min_scans %s\n", fmt(x@tolerance_min_scans)))
-  cat(sprintf("    legacy             %s\n", fmt(x@legacy)))
+  for (name in names(S7::props(x))) {
+    value <- S7::prop(x, name)
+    cat(sprintf("  %-20s %s\n", name, if (is.null(value)) "auto" else format(value)))
+  }
   invisible(x)
 }

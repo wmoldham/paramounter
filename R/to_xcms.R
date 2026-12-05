@@ -14,11 +14,7 @@
 #' @return A named list of the computed values.
 #' @noRd
 xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
-  est <- point_estimates(
-    params@distributions,
-    params@config@legacy,
-    params@config@tolerance_quantile
-  )
+  est <- point_estimates(params)
   require_estimates(
     est,
     c(
@@ -269,11 +265,7 @@ measure_grouping <- function(params, data, samples = NULL) {
     )
   }
 
-  est <- point_estimates(
-    params@distributions,
-    config@legacy,
-    config@tolerance_quantile
-  )
+  est <- point_estimates(params)
   # ponytail: seed = 4x detection ppm and the raw drift; the truncation warning in
   # grouping_values() says when a run needs a wider one
   seed_ppm <- if (is.na(est$max_ppm)) 20 else max(10, 4 * est$max_ppm)

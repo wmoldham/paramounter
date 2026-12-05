@@ -12,19 +12,16 @@
 #' peaks rather than with bins times scans. Reconstruct a single bin's per-scan
 #' traces with `assemble_bin_traces()`.
 #'
-#' The bin edges are `seq(mz_range[1], mz_range[2], by = bin_width)`. A peak on
-#' or above the final edge falls outside every bin and is dropped. With the
-#' default range the final edge is the last whole `bin_width` step at or below
-#' the highest peak, so any peaks past it are lost, as in the original.
+#' The bin edges are `seq(min(mz), max(mz), by = bin_width)`, as in the original.
+#' A peak on or above the final edge falls outside every bin and is dropped. The
+#' final edge is the last whole `bin_width` step at or below the highest peak, so
+#' any peaks past it are lost, as in the original.
 #'
 #' @param mz_list List with one element per scan, each a numeric vector of the
 #'   m/z values in that scan (possibly empty). Elements must be finite.
 #' @param int_list List parallel to `mz_list` giving the corresponding
 #'   intensities; element `i` must have the same length as `mz_list[[i]]`.
 #' @param bin_width Single positive bin width in m/z units (default `0.05`).
-#' @param mz_range Optional length-2 numeric `c(low, high)` with `low < high`
-#'   giving the m/z range to bin over. When `NULL` (the default) the range spans
-#'   the smallest and largest observed peak, as in the original.
 #'
 #' @return A list with `n_scans` (the number of scans) and `bins`, a list with
 #'   one element per non-empty bin in ascending m/z order. Each bin element is a
@@ -33,7 +30,7 @@
 #'   scan order.
 #'
 #' @noRd
-bin_peaks <- function(mz_list, int_list, bin_width = 0.05, mz_range = NULL) {
+bin_peaks <- function(mz_list, int_list, bin_width = 0.05) {
   check_list(mz_list, "mz_list")
   check_list(int_list, "int_list")
   if (length(mz_list) != length(int_list)) {
@@ -65,26 +62,12 @@ bin_peaks <- function(mz_list, int_list, bin_width = 0.05, mz_range = NULL) {
     )
   }
   check_positive_number(bin_width, "bin_width")
-  if (!is.null(mz_range)) {
-    if (!is.numeric(mz_range) ||
-        length(mz_range) != 2L ||
-        any(!is.finite(mz_range)) ||
-        mz_range[1] >= mz_range[2]) {
-      stop(
-        "`mz_range` must be a length-2 numeric vector with `mz_range[1] < mz_range[2]`.",
-        call. = FALSE
-      )
-    }
-  }
 
   if (length(mz) == 0L) {
     return(list(n_scans = n_scans, bins = list()))
   }
   scans <- rep(seq_len(n_scans), lengths(mz_list))
-  if (is.null(mz_range)) {
-    mz_range <- c(min(mz), max(mz))
-  }
-  edges <- seq(mz_range[1], mz_range[2], by = bin_width)
+  edges <- seq(min(mz), max(mz), by = bin_width)
   if (length(edges) < 2L) {
     return(list(n_scans = n_scans, bins = list()))
   }

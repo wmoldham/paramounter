@@ -33,15 +33,6 @@ test_that("too few or too many masses are filtered to NULL", {
   )
 })
 
-test_that("a relative tolerance at or above the cutoff is filtered to NULL", {
-  rt <- seq(10, 28, by = 2)
-  wide <- c(220.00, 220.02, 220.04, 220.01, 220.03)
-  expect_null(zoi_features(wide, 220.00, 2, 6, 4, rt, 5000, 100, 30, 120, ppm_cutoff = 5))
-  expect_false(is.null(
-    zoi_features(wide, 220.00, 2, 6, 4, rt, 5000, 100, 30, 120, ppm_cutoff = Inf)
-  ))
-})
-
 test_that("signal-to-noise falls back to the apex intensity when cutoff is zero", {
   rt <- seq(10, 28, by = 2)
   masses <- c(220.0098, 220.0100, 220.0102, 220.0101, 220.0099)
@@ -89,9 +80,13 @@ test_that("matches the original feature arithmetic across random zones", {
     # so the port comparison pins legacy_scan_count rather than using the default
     z <- zoi_features(
       masses, center, left_edge, right_edge, apex, rtime,
-      apex_int, nmean, nsd, cutoff, sd_range = 2, ppm_cutoff = ppm_cut,
+      apex_int, nmean, nsd, cutoff, sd_range = 2,
       legacy_scan_count = TRUE
     )
+    # the original filters on ppm here; the package does it in aggregate_files()
+    if (!is.null(z) && !(z$ppm < ppm_cut)) {
+      z <- NULL
+    }
     o <- orig_features(
       masses, center, left_edge - 1, right_edge + 1, apex,
       apex_int, rtime, nmean, nsd, cutoff, 2, ppm_cut
@@ -134,8 +129,6 @@ test_that("scalar inputs are validated", {
   expect_error(zoi_features(m, 220, 2, 6, 4, rt, 5000, 100, -1, 120), "non-negative")
   expect_error(zoi_features(m, 220, 2, 6, 4, rt, 5000, 100, 30, -1), "non-negative")
   expect_error(zoi_features(m, 220, 2, 6, 4, rt, 5000, 100, 30, 120, sd_range = 0), "positive")
-  expect_error(zoi_features(m, 220, 2, 6, 4, rt, 5000, 100, 30, 120, ppm_cutoff = 0), "positive")
-  expect_error(zoi_features(m, 220, 2, 6, 4, rt, 5000, 100, 30, 120, ppm_cutoff = NA_real_), "positive")
   expect_error(zoi_features(m, 220, 2, 6, 4, rt, 5000, 100, 30, 120, min_masses = 0), "positive")
   expect_error(zoi_features(m, 220, 2, 6, 4, rt, 5000, 100, 30, 120, min_masses = 10, max_masses = 5), "exceed")
 })

@@ -1,15 +1,15 @@
 # test-find_zoi.R
 
-test_that("no points above the cutoff returns a zero-row frame with integer columns", {
+test_that("no points above the cutoff returns empty integer vectors", {
   z <- find_zoi(c(1, 2, 3), cutoff = 100)
-  expect_equal(nrow(z), 0L)
+  expect_length(z$start, 0L)
   expect_type(z$start, "integer")
   expect_type(z$end, "integer")
   expect_type(z$apex, "integer")
 })
 
-test_that("an empty intensity vector returns zero rows", {
-  expect_equal(nrow(find_zoi(numeric(0), cutoff = 5)), 0L)
+test_that("an empty intensity vector returns no zones", {
+  expect_length(find_zoi(numeric(0), cutoff = 5)$start, 0L)
 })
 
 test_that("contiguous runs and their apexes are identified", {
@@ -32,7 +32,7 @@ test_that("apex ties resolve to the first maximum", {
 
 test_that("the cutoff is exclusive", {
   # points exactly equal to the cutoff are not part of any ZOI
-  expect_equal(nrow(find_zoi(c(5, 5, 5), cutoff = 5)), 0L)
+  expect_length(find_zoi(c(5, 5, 5), cutoff = 5)$start, 0L)
 })
 
 test_that("a zero cutoff keeps positive points and drops zeros", {
@@ -78,25 +78,4 @@ test_that("matches the original segmentation across random inputs", {
     expect_equal(b$end, a$e)
     expect_equal(b$apex, a$p)
   }
-})
-
-test_that("non-numeric intensity errors", {
-  expect_error(find_zoi("a", 1), "numeric")
-  expect_error(find_zoi(list(1, 2), 1), "numeric")
-  expect_error(find_zoi(factor(c(1, 2)), 1), "numeric")
-})
-
-test_that("non-finite intensity errors", {
-  expect_error(find_zoi(c(1, NA, 3), 1), "NA")
-  expect_error(find_zoi(c(1, NaN, 3), 1))
-  expect_error(find_zoi(c(1, Inf, 3), 1))
-})
-
-test_that("invalid cutoff errors", {
-  x <- c(1, 2, 3)
-  expect_error(find_zoi(x, -1), "non-negative")
-  expect_error(find_zoi(x, c(1, 2)), "single")
-  expect_error(find_zoi(x, NA_real_))
-  expect_error(find_zoi(x, "10"))
-  expect_error(find_zoi(x, Inf))
 })

@@ -1,19 +1,20 @@
 # check_estimates.R
 
-# Which point estimate each measured quantity turns into, which end of the
-# distribution it is taken from, and whether it governs how a peak is built or
-# only how many candidates pass. The `kind` is what tells a user whether a
-# distant estimate is a problem or the intended design.
+# Which point estimate each measured quantity turns into, and whether it governs
+# how a peak is built or only how many candidates pass. The `kind` is what tells
+# a user whether a distant estimate is a problem or the intended design, and it
+# also fixes the end of the distribution the estimate is drawn from: tolerances
+# from the upper end, thresholds from the lower.
 ESTIMATE_MAP <- list(
-  ppm = list(field = "max_ppm", end = "upper", kind = "tolerance"),
-  mz_diff = list(field = "max_mz_diff", end = "upper", kind = "tolerance"),
-  width_seconds = list(field = "peakwidth", end = "upper", kind = "tolerance"),
-  mass_shift = list(field = "max_mass_shift", end = "upper", kind = "tolerance"),
-  rt_shift = list(field = "max_rt_shift", end = "upper", kind = "tolerance"),
-  noise = list(field = "min_noise", end = "lower", kind = "threshold"),
-  width_scans = list(field = "min_peak_scan", end = "lower", kind = "threshold"),
-  height = list(field = "min_peak_height", end = "lower", kind = "threshold"),
-  sn = list(field = "min_sn", end = "lower", kind = "threshold")
+  ppm = list(field = "max_ppm", kind = "tolerance"),
+  mz_diff = list(field = "max_mz_diff", kind = "tolerance"),
+  width_seconds = list(field = "peakwidth", kind = "tolerance"),
+  mass_shift = list(field = "max_mass_shift", kind = "tolerance"),
+  rt_shift = list(field = "max_rt_shift", kind = "tolerance"),
+  noise = list(field = "min_noise", kind = "threshold"),
+  width_scans = list(field = "min_peak_scan", kind = "threshold"),
+  height = list(field = "min_peak_height", kind = "threshold"),
+  sn = list(field = "min_sn", kind = "threshold")
 )
 
 #' Check how far each point estimate sits from its distribution
@@ -60,51 +61,32 @@ ESTIMATE_MAP <- list(
 #' @export
 check_estimates <- function(params) {
   check_s7(params, universal_parameters, "params")
-  est <- point_estimates(
-    params@distributions,
-    params@config@legacy,
-    params@config@tolerance_quantile
+  est <- point_estimates(params)
+  d <- params@distributions
+  quantity <- names(ESTIMATE_MAP)[lengths(d[names(ESTIMATE_MAP)]) > 0L]
+  spec <- ESTIMATE_MAP[quantity]
+  kind <- vapply(spec, `[[`, character(1), "kind", USE.NAMES = FALSE)
+  # peakwidth is the only two-element estimate; its upper bound, the last
+  # element, is the one drawn from width_seconds
+  estimate <- vapply(
+    spec,
+    function(s) {
+      value <- est[[s$field]]
+      value[length(value)]
+    },
+    numeric(1),
+    USE.NAMES = FALSE
   )
-
-  measured <- names(ESTIMATE_MAP)[
-    vapply(
-      names(ESTIMATE_MAP),
-      function(q) length(params@distributions[[q]]) > 0L,
-      logical(1)
-    )
-  ]
-
-  rows <- lapply(measured, function(quantity) {
-    spec <- ESTIMATE_MAP[[quantity]]
-    value <- est[[spec$field]]
-    # peakwidth is the only two-element estimate; its upper bound is the one
-    # drawn from width_seconds
-    if (spec$field == "peakwidth") {
-      value <- value[2L]
-    }
-    middle <- stats::median(params@distributions[[quantity]])
-    ratio <- if (spec$end == "upper") value / middle else middle / value
-    data.frame(
-      quantity = quantity,
-      kind = spec$kind,
-      estimate = value,
-      median = middle,
-      ratio = ratio,
-      stringsAsFactors = FALSE
-    )
-  })
-
-  out <- do.call(rbind, rows)
-  if (is.null(out)) {
-    out <- data.frame(
-      quantity = character(0),
-      kind = character(0),
-      estimate = numeric(0),
-      median = numeric(0),
-      ratio = numeric(0),
-      stringsAsFactors = FALSE
-    )
-  }
-  rownames(out) <- NULL
+  middle <- vapply(d[quantity], stats::median, numeric(1), USE.NAMES = FALSE)
+  ratio <- estimate / middle
+  lower <- kind == "threshold"
+  ratio[lower] <- middle[lower] / estimate[lower]
+  out <- data.frame(
+    quantity = quantity,
+    kind = kind,
+    estimate = estimate,
+    median = middle,
+    ratio = ratio
+  )
   out[order(out$kind, -out$ratio), , drop = FALSE]
 }

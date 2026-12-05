@@ -43,13 +43,6 @@ test_that("check_positive_number excludes zero", {
   expect_error(check_positive_number(Inf, "x"), "positive")
 })
 
-test_that("check_positive_number honours allow_infinite", {
-  expect_silent(check_positive_number(Inf, "x", allow_infinite = TRUE))
-  expect_error(check_positive_number(NA_real_, "x", allow_infinite = TRUE), "positive")
-  expect_error(check_positive_number(0, "x", allow_infinite = TRUE), "positive")
-  expect_error(check_positive_number(-Inf, "x", allow_infinite = TRUE), "positive")
-})
-
 test_that("check_nonneg_integer requires whole numbers from zero up", {
   expect_silent(check_nonneg_integer(0, "x"))
   expect_silent(check_nonneg_integer(3, "x"))

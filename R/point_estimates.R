@@ -29,24 +29,21 @@
 #' untransferable `515` out of the default path entirely. `legacy = TRUE` keeps
 #' the original branch, constants and all, because Table S-7 was computed with it.
 #'
-#' @param distributions Named list of one numeric vector per quantity, the
-#'   `distributions` property of a [universal_parameters]. Quantities with no
-#'   measurements are empty vectors.
 #' The tolerance quantities — `ppm`, `mz_diff`, and the upper peak-width bound —
 #' are summarised at `tolerance_quantile` rather than at their maximum. Their
 #' distributions arrive untrimmed for exactly this reason, so the quantile is
 #' taken from the measured values. Under `legacy` they arrive trimmed and the
 #' maximum is taken, which is what the original does.
 #'
-#' @param legacy Single `TRUE` or `FALSE`. When `TRUE` the wide-peak branch
-#'   returns a lower bound of zero and the tolerance quantities are summarised by
-#'   their maximum, reproducing the original.
-#' @param tolerance_quantile Single number in `(0, 1]`, the position taken from
-#'   each tolerance distribution. Ignored when `legacy` is `TRUE`.
+#' @param params A [universal_parameters] object. Its `config` supplies `legacy`
+#'   (the wide-peak branch and maximum-based tolerances of the original) and
+#'   `tolerance_quantile` (ignored under `legacy`).
 #' @return A named list of estimates.
 #' @noRd
-point_estimates <- function(distributions, legacy = FALSE, tolerance_quantile = 0.95) {
-  d <- distributions
+point_estimates <- function(params) {
+  d <- params@distributions
+  legacy <- params@config@legacy
+  tolerance_quantile <- params@config@tolerance_quantile
   present <- function(x) length(x) > 0L
   # the upper end of a tolerance distribution: its maximum under legacy,
   # otherwise the requested quantile of it
@@ -121,19 +118,18 @@ require_estimates <- function(est, required, software) {
 #'   numeric.
 #' @param est The list returned by `point_estimates()`.
 #' @param shift_labels Length-two character vector naming the mass- and
-#'   retention-time alignment tolerances, or `NULL` to omit them.
+#'   retention-time alignment tolerances.
 #'
 #' @return A data frame with columns `parameter` and `value`.
 #' @noRd
-parameter_table <- function(parameter, value, est, shift_labels = NULL) {
-  if (!is.null(shift_labels) && !is.na(est$max_mass_shift)) {
+parameter_table <- function(parameter, value, est, shift_labels) {
+  if (!is.na(est$max_mass_shift)) {
     parameter <- c(parameter, shift_labels)
     value <- c(value, est$max_mass_shift, est$max_rt_shift / 60)
   }
   data.frame(
     parameter = parameter,
-    value = round(value, 3),
-    stringsAsFactors = FALSE
+    value = round(value, 3)
   )
 }
 

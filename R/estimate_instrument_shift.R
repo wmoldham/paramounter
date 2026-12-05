@@ -61,13 +61,8 @@ estimate_instrument_shift <- function(matched) {
     )
   }
 
-  row_span <- function(m) {
-    if (nrow(m) == 0L) {
-      numeric(0)
-    } else {
-      apply(m, 1, function(row) diff(range(row)))
-    }
-  }
+  # apply() over zero rows already gives numeric(0)
+  row_span <- function(m) apply(m, 1, function(row) diff(range(row)))
   list(
     mass_shift = row_span(mz),
     rt_shift = row_span(rt)
