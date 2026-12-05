@@ -129,12 +129,20 @@ method(print, universal_parameters) <- function(x, ...) {
 
 #' Plot the universal-parameter distributions
 #'
-#' Draws a diagnostic panel of histograms, one per measured quantity, with the
-#' driving statistic marked — the minimum or maximum that feeds the software
-#' parameters (both, for peak width in seconds). Quantities with no measurements,
-#' such as the instrument shifts when only one file was analysed, are omitted.
-#' The exact per-software parameter values come from [to_xcms()], [to_msdial()],
-#' and [to_mzmine()].
+#' Draws a diagnostic panel of histograms, one per measured quantity, each marked
+#' at the value its software parameter is drawn from:
+#'
+#' * the minimum, for the thresholds (`noise`, `width_scans`, `sn`, `height`);
+#' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
+#'   (`ppm`, `mz_diff`, and the upper bound of `width_seconds`), or their maximum
+#'   under `legacy = TRUE`;
+#' * the maximum, for the instrument shifts (`mass_shift`, `rt_shift`).
+#'
+#' Peak width in seconds sets both `peakwidth` bounds, so it is marked at its
+#' minimum too. Quantities with no measurements, such as the instrument shifts
+#' when only one file was analysed, are omitted. The parameters themselves are
+#' derived from the marked values, rounded and padded; the exact per-software
+#' values come from [to_xcms()], [to_msdial()], and [to_mzmine()].
 #'
 #' @param x A [universal_parameters] object.
 #' @param y Ignored, and present only because the `plot` generic it specialises
@@ -158,54 +166,87 @@ method(print, universal_parameters) <- function(x, ...) {
 #'
 #' @export
 method(plot, universal_parameters) <- function(x, y, ...) {
-  d <- x@distributions
-  meta <- list(
-    ppm = list(label = "mass tolerance (ppm)", drive = "max"),
-    mz_diff = list(label = "mass tolerance (Da)", drive = "max"),
-    noise = list(label = "noise level", drive = "min"),
-    width_seconds = list(label = "peak width (s)", drive = "range"),
-    width_scans = list(label = "peak width (scans)", drive = "min"),
-    sn = list(label = "signal / noise", drive = "min"),
-    height = list(label = "peak height (log10)", drive = "min", log = TRUE),
-    mass_shift = list(label = "mass shift (Da)", drive = "max"),
-    rt_shift = list(label = "RT shift (s)", drive = "max")
-  )
-  present <- PM_QUANTITIES[lengths(d[PM_QUANTITIES]) > 0L]
-  if (length(present) == 0L) {
+  marks <- plot_marks(x)
+  if (length(marks) == 0L) {
     stop("No non-empty distributions to plot.", call. = FALSE)
   }
+  labels <- c(
+    ppm = "mass tolerance (ppm)",
+    mz_diff = "mass tolerance (Da)",
+    noise = "noise level",
+    width_seconds = "peak width (s)",
+    width_scans = "peak width (scans)",
+    sn = "signal / noise",
+    height = "peak height (log10)",
+    mass_shift = "mass shift (Da)",
+    rt_shift = "RT shift (s)"
+  )
 
-  n <- length(present)
+  n <- length(marks)
   ncols <- if (n == 1L) 1L else if (n <= 4L) 2L else 3L
   nrows <- ceiling(n / ncols)
   op <- graphics::par(mfrow = c(nrows, ncols), mar = c(4, 4, 3, 1))
   on.exit(graphics::par(op))
 
-  for (q in present) {
-    m <- meta[[q]]
-    v <- d[[q]]
-    plot_values <- if (isTRUE(m$log)) log10(v) else v
+  for (q in names(marks)) {
+    scale <- if (q == "height") log10 else identity
     graphics::hist(
-      plot_values,
-      main = m$label,
+      scale(x@distributions[[q]]),
+      main = labels[[q]],
       xlab = "",
       ylab = "count",
       col = "grey85",
       border = "white"
     )
-    mark <- function(value, text) {
-      position <- if (isTRUE(m$log)) log10(value) else value
-      graphics::abline(v = position, col = "firebrick", lty = 2, lwd = 2)
-      graphics::mtext(text, side = 3, at = position, cex = 0.7, col = "firebrick")
-    }
-    if (m$drive == "max") {
-      mark(max(v), sprintf("max %.4g", max(v)))
-    } else if (m$drive == "min") {
-      mark(min(v), sprintf("min %.4g", min(v)))
-    } else {
-      mark(min(v), sprintf("min %.4g", min(v)))
-      mark(max(v), sprintf("max %.4g", max(v)))
-    }
+    m <- marks[[q]]
+    graphics::abline(v = scale(m), col = "firebrick", lty = 2, lwd = 2)
+    graphics::mtext(
+      sprintf("%s %.4g", names(m), m),
+      side = 3,
+      at = scale(m),
+      # two marks can sit close together: end the lower label at its line and
+      # start the upper one at its line
+      adj = if (length(m) == 2L) c(1, 0) else 0.5,
+      cex = 0.7,
+      col = "firebrick"
+    )
   }
   invisible(x)
+}
+
+#' Where `plot()` marks each distribution
+#'
+#' The value each point estimate is drawn from, as listed in the `plot()` method:
+#' the minimum of a threshold, the maximum of an instrument shift, and the upper
+#' end of a tolerance as `point_estimates()` takes it, through the same
+#' `tolerance_upper()`. Separate from the plot so the marks can be tested.
+#'
+#' @param x A [universal_parameters] object.
+#'
+#' @return A named list with one element per non-empty quantity, in
+#'   `PM_QUANTITIES` order: a numeric vector of marks named by their labels
+#'   (`"min"`, `"max"`, or `"q95"` for the default `tolerance_quantile`).
+#' @noRd
+plot_marks <- function(x) {
+  d <- x@distributions
+  present <- PM_QUANTITIES[lengths(d[PM_QUANTITIES]) > 0L]
+  upper_label <- if (x@config@legacy) {
+    "max"
+  } else {
+    sprintf("q%g", 100 * x@config@tolerance_quantile)
+  }
+  marks <- lapply(present, function(q) {
+    v <- d[[q]]
+    upper <- function() stats::setNames(tolerance_upper(v, x@config), upper_label)
+    switch(
+      q,
+      ppm = ,
+      mz_diff = upper(),
+      width_seconds = c(min = min(v), upper()),
+      mass_shift = ,
+      rt_shift = c(max = max(v)),
+      c(min = min(v))
+    )
+  })
+  stats::setNames(marks, present)
 }

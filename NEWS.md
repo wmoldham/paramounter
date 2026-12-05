@@ -1,3 +1,19 @@
+# paramounter (development version)
+
+## Fixes
+
+* `plot()` marks each distribution where its estimate is drawn from. The
+  tolerances (`ppm`, `mz_diff`, the upper peak width) are marked at
+  `tolerance_quantile`, labelled `q95` by default; since 0.2.0 they had been marked
+  at their maximum, which only `legacy = TRUE` uses. `plot()` and the estimates now
+  share one function, so the two cannot drift apart again. When peak width has two
+  marks close together, their labels no longer overlap.
+
+## Changed
+
+* `print()` of a `pm_config` lists every setting in one column, without the section
+  headings, so a setting added later cannot be left out.
+
 # paramounter 0.3.0
 
 Each parameter is now measured where it is used. Detection settings still come from

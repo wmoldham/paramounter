@@ -36,3 +36,29 @@ test_that("plot errors when there is nothing to show", {
   on.exit(grDevices::dev.off())
   expect_error(plot(universal_parameters()), "No non-empty")
 })
+
+test_that("the marks are the values the estimates are drawn from", {
+  set.seed(3)
+  d <- full_dists(
+    ppm = runif(200, 1, 8), width_seconds = runif(200, 4, 30),
+    noise = runif(200, 100, 5000), mass_shift = runif(10, 0.001, 0.01)
+  )
+  up <- universal_parameters(distributions = d, files = c("a", "b"))
+  m <- plot_marks(up)
+  expect_named(m, c("ppm", "noise", "width_seconds", "mass_shift"))
+  q95 <- function(v) stats::quantile(v, 0.95, names = FALSE)
+  expect_equal(m$ppm, c(q95 = q95(d$ppm)))
+  expect_equal(m$width_seconds, c(min = min(d$width_seconds), q95 = q95(d$width_seconds)))
+  expect_equal(m$noise, c(min = min(d$noise)))
+  expect_equal(m$mass_shift, c(max = max(d$mass_shift)))
+  # the ppm estimate is the marked value rounded up, not the maximum
+  expect_equal(point_estimates(up)$max_ppm, ceiling(m$ppm[[1]]))
+
+  leg <- universal_parameters(
+    distributions = d,
+    files = c("a", "b"),
+    config = pm_config(legacy = TRUE)
+  )
+  expect_equal(plot_marks(leg)$ppm, c(max = max(d$ppm)))
+  expect_equal(plot_marks(leg)$width_seconds, c(min = min(d$width_seconds), max = max(d$width_seconds)))
+})

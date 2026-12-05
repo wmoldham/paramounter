@@ -43,13 +43,8 @@
 point_estimates <- function(params) {
   d <- params@distributions
   legacy <- params@config@legacy
-  tolerance_quantile <- params@config@tolerance_quantile
   present <- function(x) length(x) > 0L
-  # the upper end of a tolerance distribution: its maximum under legacy,
-  # otherwise the requested quantile of it
-  upper <- function(x) {
-    if (legacy) max(x) else stats::quantile(x, tolerance_quantile, names = FALSE)
-  }
+  upper <- function(x) tolerance_upper(x, params@config)
   if (present(d$width_seconds) && present(d$height)) {
     lo <- ceiling(min(d$width_seconds)) + 4
     peakwidth <- if (legacy) {
@@ -77,6 +72,25 @@ point_estimates <- function(params) {
     max_mass_shift = if (present(d$mass_shift)) max(d$mass_shift) else NA_real_,
     max_rt_shift = if (present(d$rt_shift)) max(d$rt_shift) else NA_real_
   )
+}
+
+#' The upper end of a tolerance distribution
+#'
+#' Its maximum under `legacy`, which is what the original takes, otherwise
+#' `tolerance_quantile` of it. Shared by `point_estimates()` and the `plot()`
+#' method, so the line the plot draws is the value the estimate is drawn from.
+#'
+#' @param x Non-empty numeric vector.
+#' @param config A [pm_config].
+#'
+#' @return A single number.
+#' @noRd
+tolerance_upper <- function(x, config) {
+  if (config@legacy) {
+    max(x)
+  } else {
+    stats::quantile(x, config@tolerance_quantile, names = FALSE)
+  }
 }
 
 #' Require that the estimates a translator needs were measured

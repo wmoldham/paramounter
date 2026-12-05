@@ -15,12 +15,23 @@ takes it. The panel is drawn entirely from \code{x}.}
 \code{x}, invisibly.
 }
 \description{
-Draws a diagnostic panel of histograms, one per measured quantity, with the
-driving statistic marked — the minimum or maximum that feeds the software
-parameters (both, for peak width in seconds). Quantities with no measurements,
-such as the instrument shifts when only one file was analysed, are omitted.
-The exact per-software parameter values come from \code{\link[=to_xcms]{to_xcms()}}, \code{\link[=to_msdial]{to_msdial()}},
-and \code{\link[=to_mzmine]{to_mzmine()}}.
+Draws a diagnostic panel of histograms, one per measured quantity, each marked
+at the value its software parameter is drawn from:
+}
+\details{
+\itemize{
+\item the minimum, for the thresholds (\code{noise}, \code{width_scans}, \code{sn}, \code{height});
+\item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
+(\code{ppm}, \code{mz_diff}, and the upper bound of \code{width_seconds}), or their maximum
+under \code{legacy = TRUE};
+\item the maximum, for the instrument shifts (\code{mass_shift}, \code{rt_shift}).
+}
+
+Peak width in seconds sets both \code{peakwidth} bounds, so it is marked at its
+minimum too. Quantities with no measurements, such as the instrument shifts
+when only one file was analysed, are omitted. The parameters themselves are
+derived from the marked values, rounded and padded; the exact per-software
+values come from \code{\link[=to_xcms]{to_xcms()}}, \code{\link[=to_msdial]{to_msdial()}}, and \code{\link[=to_mzmine]{to_mzmine()}}.
 }
 \examples{
 \dontrun{
