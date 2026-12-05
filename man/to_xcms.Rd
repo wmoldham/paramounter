@@ -53,6 +53,18 @@ quantiles of the peaks' base widths, at 5\% of the apex (by default; see
 from the original's width, the span above noise, with its padding and its
 wide-peak adjustment.
 }
+\details{
+\code{integrate} is \code{2}: \code{CentWave} places each peak's edges on the raw trace,
+where \code{1} places them by descending the wavelet coefficients. With \code{1}, a
+tailing peak loses its tail. On HILIC polar metabolites (Orbitrap, merged
+peaks) the largest piece of a known compound covered a median 62-67\% of its
+tail under \code{1} and all of it under \code{2}; on reversed-phase plasma lipids,
+0.89 and 1.00 in negative mode, with no more splits and the area RSD across
+pooled QCs within 1.5 points. The cost is that the edges of a tall peak run
+down to the baseline, adding a few percent of it to the area. Under
+\code{legacy = TRUE} it is \code{1}, as in part 2 of the original's printed output;
+its demo \code{XCMS.R} used \code{2}.
+}
 \section{Two calls, one per stage}{
 
 Detection works on each raw file alone, so its settings come from the raw

@@ -2,6 +2,16 @@
 
 ## Changed
 
+* **`to_xcms()` emits `integrate = 2`.** `CentWave` then places each peak's
+  edges on the raw trace rather than by descending the wavelet coefficients,
+  which cut the tails off tailing peaks. On HILIC polar metabolites the largest
+  merged piece of a known compound covered a median 62-67% of its tail under
+  `1` and all of it under `2`; on reversed-phase plasma lipids, 0.89 and 1.00 in
+  negative mode, with no more splits and the area RSD across pooled QCs within
+  1.5 points. The cost is a few percent of baseline in the area of tall peaks,
+  whose edges now run down to it. `legacy = TRUE` keeps `1`, which part 2 of the
+  original printed and Table S-7 lists; the original's demo `XCMS.R` used `2`.
+
 * **`peakwidth` is measured on the peak, not on the part of it above noise.** A
   zone's width was the span of the walk out from its apex, which stops where the
   bin falls below its noise cutoff, so it grew with the peak's height and left

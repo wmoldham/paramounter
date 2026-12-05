@@ -521,6 +521,7 @@ implementation or reproduces it exactly.
 | `peakwidth` | the 5th and 90th percentiles | smallest + 4 to largest + 5 seconds |
 | zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
+| peak edges for xcms (`integrate`) | `2`, on the raw trace, which keeps tails | `1`, on the wavelet |
 | grouping bandwidth for xcms, before alignment | taken from the measured drift | fixed at 5 |
 | retention time alignment for xcms | peak groups (`PeakGroupsParam`) | Obiwarp, `binSize = 1` |
 | grouping after alignment, `to_xcms(params, data)` | measured on the aligned peaks | not available |

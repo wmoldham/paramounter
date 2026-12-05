@@ -270,6 +270,7 @@ these, most reached through their own named parameter at the call site:
 | `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `width_quantile` (0.9), rounded outwards |
 | Tolerance zones | `aggregate_files()` | every zone | `ppm`, `mz_diff`: isolated, >= `tolerance_min_scans` (default 5). Widths: >= `tolerance_min_scans`, isolated or not, measured and <= `isolation_gap` |
 | Width measurability | `measure_file()` | no such rule | base width `NA` where 5% of height < `width_noise_margin` (default 3) × the bin's noise cutoff |
+| centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
 | Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
 
@@ -346,7 +347,11 @@ Two asymmetries in that table worth knowing:
   path rather than re-tuned.
 - **Resolved original inconsistencies**: the demo `XCMS.R` used `integrate = 2` and
   `snthresh = 1.065`, but part 2's computed output uses `integrate = 1` and floors S/N
-  at 3. We follow part 2 — the tool's actual output — not the demo script.
+  at 3. We follow part 2 — the tool's actual output — not the demo script, except
+  that `integrate` is `2` outside legacy (2026-12-05): under `1` `CentWave` cut the
+  tails off tailing peaks (HILIC known compounds kept a median 62-67% of the tail,
+  against 100% under `2`; negative-mode lipids 0.89 against 1.00), with no more splits
+  and pooled-QC area RSD within 1.5 points.
 - **Export policy**: exactly eight things are `@export`ed — `paramounter()`, the
   `pm_config` and `universal_parameters` classes, `read_ms_data()`, `check_estimates()`,
   and `to_xcms()`, `to_msdial()`, `to_mzmine()`. That is precisely what the README

@@ -145,6 +145,9 @@ test_that("xcms_values validates, floors bw under legacy, and honours sample_gro
                   width_scans = sample(3:40, 50, TRUE), sn = runif(50, 3, 50), height = runif(50, 1e4, 1e6),
                   mass_shift = runif(10, 0.001, 0.01), rt_shift = runif(10, 1, 30))
   expect_equal(xcms_values(universal_parameters(distributions = d, files = c("a", "b"), config = pm_config(legacy = TRUE)))$bw, 5)
+  # integrate: the original's 1 under legacy, edges on the raw trace otherwise
+  expect_identical(xcms_values(universal_parameters(distributions = d, files = c("a", "b"), config = pm_config(legacy = TRUE)))$integrate, 1L)
+  expect_identical(xcms_values(universal_parameters(distributions = d, files = c("a", "b")))$integrate, 2L)
   expect_gt(xcms_values(universal_parameters(distributions = d, files = c("a", "b"), config = pm_config(legacy = FALSE)))$bw, 0)
   up <- universal_parameters(distributions = d, files = c("a", "b"))
   expect_identical(xcms_values(up, sample_groups = c("A", "B"))$sample_groups, c("A", "B"))

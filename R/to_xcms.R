@@ -45,7 +45,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
     prefilter = c(est$min_peak_scan, est$min_noise),
     mzdiff = -0.01,
     noise = est$min_noise,
-    integrate = 1L,
+    integrate = if (legacy) 1L else 2L,
     bw = bw,
     binSize = binSize,
     group_ppm = ppm,
@@ -71,6 +71,17 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' [pm_config]'s `tolerance_quantile` and `width_quantile`). Under `legacy = TRUE` the range comes
 #' from the original's width, the span above noise, with its padding and its
 #' wide-peak adjustment.
+#'
+#' `integrate` is `2`: `CentWave` places each peak's edges on the raw trace,
+#' where `1` places them by descending the wavelet coefficients. With `1`, a
+#' tailing peak loses its tail. On HILIC polar metabolites (Orbitrap, merged
+#' peaks) the largest piece of a known compound covered a median 62-67% of its
+#' tail under `1` and all of it under `2`; on reversed-phase plasma lipids,
+#' 0.89 and 1.00 in negative mode, with no more splits and the area RSD across
+#' pooled QCs within 1.5 points. The cost is that the edges of a tall peak run
+#' down to the baseline, adding a few percent of it to the area. Under
+#' `legacy = TRUE` it is `1`, as in part 2 of the original's printed output;
+#' its demo `XCMS.R` used `2`.
 #'
 #' @section Two calls, one per stage:
 #' Detection works on each raw file alone, so its settings come from the raw
