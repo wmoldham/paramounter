@@ -23,6 +23,19 @@
   unchanged by this. Only a run matching 17 or more features across files sees
   a difference.
 
+## Fixes
+
+* **`to_xcms()` stops early when `sample_groups` is needed and missing.** Its
+  default `sampleGroups` has one entry per measured file, so on a study with more
+  injections xcms's first `groupChromPeaks()` stopped ("Sample indices in 'peaks'
+  are larger than there are sample groups"), after peak detection had already run
+  on every injection. This happened on all four fasting arms. Without `data`,
+  `to_xcms()` now errors, naming `sample_groups`, when `samples` reaches past the
+  measured files and `sample_groups` is not given. The README and the examples
+  pass `sample_groups` to both calls: with one group a feature must be found in
+  half of all injections, and on the fasting arms grouping by injection type kept
+  8-18% more features well found in the pools, with the study samples unchanged.
+
 # paramounter 0.4.0
 
 ## Changed

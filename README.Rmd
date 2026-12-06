@@ -364,17 +364,21 @@ plot(params)
 to the corresponding functions. It is called twice: once before processing, and
 again on the aligned data, where it measures the final grouping (see [Grouping is
 measured after alignment](#grouping-is-measured-after-alignment)). Here `data` is
-an `XcmsExperiment` of every injection in the study and `qc` the indices of its
-pooled QC injections.
+an `XcmsExperiment` of every injection in the study, `qc` the indices of its
+pooled QC injections, and `groups` its injection classes, one per injection (such
+as `sampleData(data)$type`). Both calls take `groups` because with one sample group
+a feature must be found in half of all injections, so one carried only by the pools
+or by one arm of the study is dropped.
 
 ```r
-xp <- to_xcms(params, samples = qc)
+xp <- to_xcms(params, samples = qc, sample_groups = groups)
 
 data <- xcms::findChromPeaks(data, xp$chrom_peaks)
 data <- xcms::groupChromPeaks(data, xp$group) # anchors for alignment
 data <- xcms::adjustRtime(data, xp$retention)
 
-xp <- to_xcms(params, data, samples = qc) # grouping measured on the aligned peaks
+# grouping measured on the aligned peaks
+xp <- to_xcms(params, data, samples = qc, sample_groups = groups)
 data <- xcms::groupChromPeaks(data, xp$group)
 ```
 

@@ -143,8 +143,12 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #'
 #'   The default puts every *measured* file in one group, which is only right
 #'   when you are processing exactly the files you measured. Set it explicitly
-#'   otherwise. With `data`, the default is one group over every injection in
-#'   `data`.
+#'   otherwise, to the study's injection classes: with one group, a feature must
+#'   be found in half of all injections, so one carried only by the pooled QCs
+#'   or by one arm of the study is dropped. Without `data`, a `samples` index
+#'   past the measured files shows that more injections are being processed, so
+#'   leaving `sample_groups` out then is an error. With `data`, the default is
+#'   one group over every injection in `data`.
 #'
 #' @return A named list with `chrom_peaks` (a `CentWaveParam`), `group` (a
 #'   `PeakDensityParam`), and `retention` (a `PeakGroupsParam`, or an
@@ -154,11 +158,13 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' @examples
 #' \dontrun{
 #' params <- paramounter(files)
-#' xp <- to_xcms(params, samples = qc)
+#' groups <- sampleData(data)$type # one sample group per injection in data
+#' xp <- to_xcms(params, samples = qc, sample_groups = groups)
 #' data <- findChromPeaks(data, xp$chrom_peaks)
 #' data <- groupChromPeaks(data, xp$group) # anchors for alignment
 #' data <- adjustRtime(data, xp$retention)
-#' xp <- to_xcms(params, data, samples = qc) # grouping measured on the aligned peaks
+#' # grouping measured on the aligned peaks
+#' xp <- to_xcms(params, data, samples = qc, sample_groups = groups)
 #' data <- groupChromPeaks(data, xp$group)
 #' }
 #'
@@ -175,6 +181,16 @@ to_xcms <- function(params, data = NULL, samples = NULL, sample_groups = NULL) {
     check_numeric_vector(samples, "samples")
     if (length(unique(samples)) < 3L || any(samples < 1 | samples != round(samples))) {
       stop("`samples` must be at least 3 distinct injection indices.", call. = FALSE)
+    }
+    # the default sampleGroups has one entry per measured file, which xcms's
+    # groupChromPeaks() rejects on a larger experiment, after peak detection
+    if (is.null(data) && is.null(sample_groups) && max(samples) > length(params@files)) {
+      stop(
+        "`samples` reaches injection ", max(samples), " but only ",
+        length(params@files), " files were measured: set `sample_groups`, ",
+        "one entry per injection to be processed.",
+        call. = FALSE
+      )
     }
   }
 

@@ -183,6 +183,19 @@ test_that("sample_groups may describe more files than were measured", {
   expect_length(xp$group@sampleGroups, 216L)
 })
 
+test_that("to_xcms stops when samples reach past the measured files without sample_groups", {
+  d <- full_dists(ppm = runif(20, 1, 8), noise = runif(20, 100, 5000), width_seconds = runif(20, 5, 30),
+                  width_scans = sample(3:20, 20, TRUE), sn = runif(20, 3, 50), height = runif(20, 1e4, 1e6),
+                  mass_shift = runif(5, 0.001, 0.01), rt_shift = runif(5, 1, 30))
+  up <- universal_parameters(distributions = d, files = letters[1:5])
+  expect_error(to_xcms(up, samples = c(1, 3, 40)), "set `sample_groups`")
+  skip_if_not_installed("xcms")
+  xp <- to_xcms(up, samples = c(1, 3, 40), sample_groups = rep(1L, 40))
+  expect_length(xp$group@sampleGroups, 40L)
+  xp <- to_xcms(up, samples = c(1, 3, 5))
+  expect_length(xp$group@sampleGroups, 5L)
+})
+
 test_that("to_xcms builds the xcms parameter objects", {
   skip_if_not_installed("xcms")
   d <- full_dists(ppm = runif(40, 1, 8), noise = runif(40, 100, 5000), width_seconds = runif(40, 5, 30),
@@ -203,7 +216,7 @@ test_that("to_xcms builds the xcms parameter objects", {
 
   # samples become the alignment subset
   qc <- c(3L, 10L, 17L, 24L)
-  expect_identical(to_xcms(up, samples = qc)$retention@subset, qc)
+  expect_identical(to_xcms(up, samples = qc, sample_groups = rep(1L, 24))$retention@subset, qc)
   expect_error(to_xcms(up, samples = 1:2), "at least 3 distinct")
 
   # legacy keeps the original's Obiwarp

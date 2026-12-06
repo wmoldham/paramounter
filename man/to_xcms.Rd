@@ -30,8 +30,12 @@ not have to measure all of them; its length is not checked against them.
 
 The default puts every \emph{measured} file in one group, which is only right
 when you are processing exactly the files you measured. Set it explicitly
-otherwise. With \code{data}, the default is one group over every injection in
-\code{data}.}
+otherwise, to the study's injection classes: with one group, a feature must
+be found in half of all injections, so one carried only by the pooled QCs
+or by one arm of the study is dropped. Without \code{data}, a \code{samples} index
+past the measured files shows that more injections are being processed, so
+leaving \code{sample_groups} out then is an error. With \code{data}, the default is
+one group over every injection in \code{data}.}
 }
 \value{
 A named list with \code{chrom_peaks} (a \code{CentWaveParam}), \code{group} (a
@@ -113,11 +117,13 @@ Under \code{config@legacy} it is the original's Obiwarp with \code{binSize = 1}.
 \examples{
 \dontrun{
 params <- paramounter(files)
-xp <- to_xcms(params, samples = qc)
+groups <- sampleData(data)$type # one sample group per injection in data
+xp <- to_xcms(params, samples = qc, sample_groups = groups)
 data <- findChromPeaks(data, xp$chrom_peaks)
 data <- groupChromPeaks(data, xp$group) # anchors for alignment
 data <- adjustRtime(data, xp$retention)
-xp <- to_xcms(params, data, samples = qc) # grouping measured on the aligned peaks
+# grouping measured on the aligned peaks
+xp <- to_xcms(params, data, samples = qc, sample_groups = groups)
 data <- groupChromPeaks(data, xp$group)
 }
 
