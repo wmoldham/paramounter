@@ -2,6 +2,22 @@
 
 ## Changed
 
+* **`to_xcms()` returns `merge`, and the README merges split peaks.** At the
+  emitted `peakwidth`, `CentWave` finds many peaks in pieces, overlapping or
+  within a few seconds, a fraction of a ppm apart, and nothing in the workflow
+  joined them. On the fasting lipids, 25% (positive) and 62% (negative) of known
+  lipids came out in pieces, and the features holding two peaks from one
+  injection numbered 1,440 and 5,711, against the hand-tuned arms' 275 and 83.
+  The pieces also starved the grouping measurement, which keeps only features
+  never twice in one injection: negative mode's window rested on 311 of 9,753.
+  `merge` is a `MergeNeighboringPeaksParam(expandRt = 4, ppm = <the detection
+  ppm>, minProp = 0.75)`, the arms' settings, and the README runs
+  `refineChromPeaks(data, xp$merge)` after `findChromPeaks()`. With it, positive
+  mode matched its arm (17,029 features well found in the pools against 17,037;
+  240 doubled against 275), and negative mode's window was measured on 2,524
+  features. The merge is slow: about an hour per lipid arm on six cores.
+  `legacy = TRUE` returns no `merge`: the original has none.
+
 * **A zone's walk stops at a scan without its ion.** Where the ion had no
   centroid at a scan but another ion in its 0.05 Da bin did, the walk took the
   other ion's centroid and walked on along it. It now stops there, as it does at

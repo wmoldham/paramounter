@@ -61,6 +61,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #'
 #' Converts a [universal_parameters] object into the parameter objects for an
 #' xcms workflow: a `CentWaveParam` for chromatographic peak detection, a
+#' `MergeNeighboringPeaksParam` that joins the pieces it splits a peak into, a
 #' `PeakDensityParam` for correspondence (grouping), and a `PeakGroupsParam` for
 #' retention-time alignment. The conversions follow the Paramounter method:
 #' `ppm` is the rounded-up maximum relative tolerance; `noise` and the prefilter
@@ -82,6 +83,25 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' down to the baseline, adding a few percent of it to the area. Under
 #' `legacy = TRUE` it is `1`, as in part 2 of the original's printed output;
 #' its demo `XCMS.R` used `2`.
+#'
+#' @section Merging split peaks:
+#' `merge` is for `refineChromPeaks()`, straight after `findChromPeaks()`. At the
+#' `peakwidth` emitted here, `CentWave` finds many peaks in pieces, which
+#' overlap or sit within a few seconds of each other, a fraction of a ppm apart.
+#' On reversed-phase plasma lipids (Orbitrap, 216-225 injections), unmerged,
+#' 25% (positive) and 62% (negative) of known lipids came out in more than one
+#' piece, and 1,440 and 5,711 features held two peaks from one injection,
+#' against 275 and 83 for the study's own hand-tuned processing. The pieces
+#' also starve the second call: grouping is measured only on features never
+#' twice in one injection, which left 311 of 9,753 on negative-mode lipids.
+#' Merging peaks within 4 s at the detection `ppm`, when the signal between
+#' them stays above 75% of the smaller apex, brought positive mode level with
+#' the hand-tuned result in features found (17,029 against 17,037) and doubled
+#' (240 against 275), and gave the grouping 2,524 features to measure in
+#' negative mode. `expandRt = 4` and `minProp = 0.75` are that study's
+#' settings, not measured. The merge is slow: about an hour for 220 lipid
+#' injections on six cores. Under `config@legacy` there is no `merge`, since
+#' the original has no such step.
 #'
 #' @section Two calls, one per stage:
 #' Detection works on each raw file alone, so its settings come from the raw
@@ -153,7 +173,8 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' @return A named list with `chrom_peaks` (a `CentWaveParam`), `group` (a
 #'   `PeakDensityParam`), and `retention` (a `PeakGroupsParam`, or an
 #'   `ObiwarpParam` under `config@legacy`), ready for `findChromPeaks()`,
-#'   `groupChromPeaks()`, and `adjustRtime()`.
+#'   `groupChromPeaks()`, and `adjustRtime()`; and, outside `config@legacy`,
+#'   `merge` (a `MergeNeighboringPeaksParam`) for `refineChromPeaks()`.
 #'
 #' @examples
 #' \dontrun{
@@ -161,6 +182,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' groups <- sampleData(data)$type # one sample group per injection in data
 #' xp <- to_xcms(params, samples = qc, sample_groups = groups)
 #' data <- findChromPeaks(data, xp$chrom_peaks)
+#' data <- refineChromPeaks(data, xp$merge) # join split peaks
 #' data <- groupChromPeaks(data, xp$group) # anchors for alignment
 #' data <- adjustRtime(data, xp$retention)
 #' # grouping measured on the aligned peaks
@@ -208,7 +230,7 @@ to_xcms <- function(params, data = NULL, samples = NULL, sample_groups = NULL) {
   }
 
   v <- xcms_values(params, sample_groups, grouping)
-  list(
+  xp <- list(
     chrom_peaks = xcms::CentWaveParam(
       ppm = v$ppm,
       peakwidth = v$peakwidth,
@@ -241,6 +263,11 @@ to_xcms <- function(params, data = NULL, samples = NULL, sample_groups = NULL) {
       )
     }
   )
+  # the original has no merge
+  if (!params@config@legacy) {
+    xp$merge <- xcms::MergeNeighboringPeaksParam(expandRt = 4, ppm = v$ppm, minProp = 0.75)
+  }
+  xp
 }
 
 #' Measure grouping values on an aligned xcms object

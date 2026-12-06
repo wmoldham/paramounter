@@ -313,7 +313,9 @@ and measures the grouping from its peaks:
 
 - It groups up to 30 injections (or `samples`) once, at a deliberately
   wide window, and keeps the features that are plainly one ion: found in
-  at least 70% of the injections, and never twice in one.
+  at least 70% of the injections, and never twice in one. This is one
+  reason to merge split peaks first: a peak found in two pieces counts
+  as twice.
 - The m/z window is twice the `tolerance_quantile` of those features’
   m/z range. The factor of two is not a fit: xcms slices the m/z axis in
   half-steps of the window, so an ion needs a window twice its range to
@@ -379,10 +381,10 @@ params@summary
 plot(params)
 ```
 
-`to_xcms()` returns the three parameter objects an xcms workflow needs,
-ready to pass to the corresponding functions. It is called twice: once
-before processing, and again on the aligned data, where it measures the
-final grouping (see [Grouping is measured after
+`to_xcms()` returns the parameter objects an xcms workflow needs, ready
+to pass to the corresponding functions. It is called twice: once before
+processing, and again on the aligned data, where it measures the final
+grouping (see [Grouping is measured after
 alignment](#grouping-is-measured-after-alignment)). Here `data` is an
 `XcmsExperiment` of every injection in the study, `qc` the indices of
 its pooled QC injections, and `groups` its injection classes, one per
@@ -395,6 +397,7 @@ is dropped.
 xp <- to_xcms(params, samples = qc, sample_groups = groups)
 
 data <- xcms::findChromPeaks(data, xp$chrom_peaks)
+data <- xcms::refineChromPeaks(data, xp$merge) # join split peaks
 data <- xcms::groupChromPeaks(data, xp$group) # anchors for alignment
 data <- xcms::adjustRtime(data, xp$retention)
 
@@ -402,6 +405,14 @@ data <- xcms::adjustRtime(data, xp$retention)
 xp <- to_xcms(params, data, samples = qc, sample_groups = groups)
 data <- xcms::groupChromPeaks(data, xp$group)
 ```
+
+`xp$merge` joins the pieces `CentWave` splits a peak into, which overlap
+or sit within a few seconds of each other: without it, 62% of the known
+lipids of a negative-mode plasma lipidomics study came out in more than
+one piece. A split peak also counts as a feature found twice in one
+injection, which the grouping measurement leaves out. Its `expandRt` (4
+seconds) and `minProp` (0.75) are that study’s settings, not measured.
+Merging takes time: about an hour for 220 lipid injections on six cores.
 
 `samples` is optional. Without it, alignment uses every injection and
 grouping is measured on up to 30 injections spread evenly through
@@ -566,6 +577,7 @@ original implementation or reproduces it exactly.
 | zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
 | peak edges for xcms (`integrate`) | `2`, on the raw trace, which keeps tails | `1`, on the wavelet |
+| merging split peaks for xcms | `to_xcms()$merge`, for `refineChromPeaks()` | no merge |
 | grouping bandwidth for xcms, before alignment | taken from the measured drift | fixed at 5 |
 | retention time alignment for xcms | peak groups (`PeakGroupsParam`) | Obiwarp, `binSize = 1` |
 | grouping after alignment, `to_xcms(params, data)` | measured on the aligned peaks | not available |

@@ -203,7 +203,7 @@ test_that("to_xcms builds the xcms parameter objects", {
                   mass_shift = runif(10, 0.001, 0.01), rt_shift = runif(10, 1, 30))
   up <- universal_parameters(distributions = d, files = c("a", "b"), config = pm_config(legacy = FALSE))
   xp <- to_xcms(up)
-  expect_named(xp, c("chrom_peaks", "group", "retention"))
+  expect_named(xp, c("chrom_peaks", "group", "retention", "merge"))
   expect_s4_class(xp$chrom_peaks, "CentWaveParam")
   expect_s4_class(xp$group, "PeakDensityParam")
   # peak-group alignment, as the fasting study aligned; no subset without samples
@@ -213,6 +213,11 @@ test_that("to_xcms builds the xcms parameter objects", {
   expect_length(xp$retention@subset, 0L)
   # legacy = FALSE, so ppm is the tolerance quantile rather than the maximum
   expect_equal(xp$chrom_peaks@ppm, ceiling(stats::quantile(d$ppm, 0.95, names = FALSE)))
+  # the merge joins split peaks at the detection ppm, with the fasting arms' settings
+  expect_s4_class(xp$merge, "MergeNeighboringPeaksParam")
+  expect_identical(xp$merge@ppm, xp$chrom_peaks@ppm)
+  expect_identical(xp$merge@expandRt, 4)
+  expect_identical(xp$merge@minProp, 0.75)
 
   # samples become the alignment subset
   qc <- c(3L, 10L, 17L, 24L)
@@ -223,6 +228,8 @@ test_that("to_xcms builds the xcms parameter objects", {
   leg <- universal_parameters(distributions = d, files = c("a", "b"), config = pm_config(legacy = TRUE))
   expect_s4_class(to_xcms(leg)$retention, "ObiwarpParam")
   expect_identical(to_xcms(leg)$retention@binSize, 1)
+  # and has no merge
+  expect_named(to_xcms(leg), c("chrom_peaks", "group", "retention"))
 })
 
 test_that("to_xcms warns and falls back when shifts are unavailable", {

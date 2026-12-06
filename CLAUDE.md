@@ -217,6 +217,7 @@ peaks instead, through a second call to the same translator:
 | stage | measured from | parameters |
 |---|---|---|
 | detection | raw files, `paramounter()` | ppm, peakwidth, noise, snthresh, prefilter |
+| merging split peaks | fixed settings, detection `ppm` | `merge`: `MergeNeighboringPeaksParam(expandRt = 4, minProp = 0.75)` |
 | alignment anchors | raw files, `paramounter()` | `group` from `to_xcms(params)`: raw `mass_shift`, `rt_shift` |
 | alignment | fixed settings | `retention`: `PeakGroupsParam` (Obiwarp under legacy), `samples` as subset |
 | final grouping | aligned peaks, `to_xcms(params, data)` | `group`: `binSize`/`ppm`, `bw` |
@@ -240,6 +241,14 @@ Obiwarp (what the 0.2.0 README taught) leaves features built on unaligned times.
 groups are the default alignment: on the urine demo Obiwarp raised the median RT SD of
 one ion from 1.13 s to 2.01 s, peak groups lowered it to 1.04 s, and Will's experience
 on other studies matches.
+
+The README runs `refineChromPeaks(data, xp$merge)` straight after `findChromPeaks`
+(proposal 8, 2026-12-06). At the emitted `peakwidth` centWave finds most lipid peaks
+in pieces; unmerged, the fasting lipid arms held 1,440 / 5,711 doubled features against
+the hand-tuned arms' 275 / 83, and `grouping_spread()`, which drops any feature twice
+in one injection, measured lipid neg's window on 311 of 9,753 seed features. With the
+arms' merge, lipid pos matched its arm. `expandRt` and `minProp` are the arms' values,
+not measured. `grouping_spread()` was deliberately left as is.
 
 ### Validation
 
@@ -276,6 +285,7 @@ these, most reached through their own named parameter at the call site:
 | centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
 | Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
+| Split-peak merge | `to_xcms()$merge` | none: the original has no merge | `MergeNeighboringPeaksParam`, detection `ppm` |
 | MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift`, `parameter_table()` | `max()` of the shifts, 3 decimals | `tolerance_quantile` of the whole shifts, no factor of two, rounded up to 4 decimals |
 | Shift distributions | `aggregate_files()`, `shift_anchor()` | trimmed top 3% | whole; the anchor grouping trims where it reads, so its `max` is unchanged |
 
