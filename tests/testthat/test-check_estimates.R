@@ -86,6 +86,31 @@ test_that("a heavy tail shows up as a large ratio, and legacy makes it worse", {
   expect_gt(r(heavy, TRUE), r(heavy, FALSE))
 })
 
+test_that("the mz_diff ratio is read before the 0.01 Da rounding", {
+  set.seed(6)
+  # an Orbitrap spread, 0.2-3 mDa, which the rounding lifts to 0.01 Da
+  d <- full_dists(
+    mz_diff = stats::rlnorm(300, log(5e-4), 0.6),
+    height = runif(300, 1e4, 1e6),
+    width_scans = sample(3:40, 300, TRUE)
+  )
+  for (legacy in c(FALSE, TRUE)) {
+    p <- make_params(d, legacy = legacy)
+    chk <- check_estimates(p)
+    row <- chk[chk$quantity == "mz_diff", ]
+    upper <- if (legacy) {
+      max(d$mz_diff)
+    } else {
+      stats::quantile(d$mz_diff, 0.95, names = FALSE)
+    }
+    # the estimate is still the rounded value MS-DIAL receives
+    expect_equal(row$estimate, 0.01, info = legacy)
+    expect_equal(row$estimate, msdial_table(p)$value[1], info = legacy)
+    expect_equal(row$ratio, upper / stats::median(d$mz_diff), info = legacy)
+    expect_lt(row$ratio, row$estimate / row$median)
+  }
+})
+
 test_that("tolerances and thresholds are labelled", {
   set.seed(4)
   d <- full_dists(

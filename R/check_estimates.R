@@ -31,6 +31,14 @@ ESTIMATE_MAP <- list(
 #' estimate` for the lower end. A ratio near 1 means the estimate is typical of
 #' the data. A large ratio means it is not.
 #'
+#' `mz_diff` is the one exception. Its estimate is rounded up to 0.01 Da, the
+#' original's MS-DIAL rule, and on an Orbitrap that rounding alone puts it 10-34
+#' times above the median, whatever the data. So its ratio is computed from the
+#' value before rounding (the `tolerance_quantile`, or the maximum under
+#' `legacy`), while `estimate` still shows the rounded value MS-DIAL and MZmine
+#' receive. Lowering `tolerance_quantile` lowers that ratio but rarely the
+#' rounded estimate.
+#'
 #' Read the `kind` column before acting on a large ratio, because the two kinds
 #' fail differently:
 #'
@@ -51,7 +59,8 @@ ESTIMATE_MAP <- list(
 #' @return A data frame with one row per measured quantity and columns
 #'   `quantity`, `kind` (`"tolerance"` or `"threshold"`), `estimate` (the value
 #'   the translators will use), `median` (of the measured distribution), and
-#'   `ratio`. Quantities with no measurements are omitted.
+#'   `ratio` (for `mz_diff`, of the estimate before rounding). Quantities with
+#'   no measurements are omitted.
 #'
 #' @examples
 #' \dontrun{
@@ -80,6 +89,12 @@ check_estimates <- function(params) {
   )
   middle <- vapply(d[quantity], stats::median, numeric(1), USE.NAMES = FALSE)
   ratio <- estimate / middle
+  # mz_diff's estimate is rounded up to 0.01 Da, which on an Orbitrap alone puts
+  # it 10-34 times above the median; its ratio reads the value before rounding
+  mz <- quantity == "mz_diff"
+  if (any(mz)) {
+    ratio[mz] <- tolerance_upper(d$mz_diff, params@config) / middle[mz]
+  }
   lower <- kind == "threshold"
   ratio[lower] <- middle[lower] / estimate[lower]
   out <- data.frame(

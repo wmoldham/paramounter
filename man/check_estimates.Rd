@@ -13,7 +13,8 @@ check_estimates(params)
 A data frame with one row per measured quantity and columns
 \code{quantity}, \code{kind} (\code{"tolerance"} or \code{"threshold"}), \code{estimate} (the value
 the translators will use), \code{median} (of the measured distribution), and
-\code{ratio}. Quantities with no measurements are omitted.
+\code{ratio} (for \code{mz_diff}, of the estimate before rounding). Quantities with
+no measurements are omitted.
 }
 \description{
 Every processing parameter is drawn from one end of a measured distribution.
@@ -27,6 +28,14 @@ This reports the gap, so you can see it before spending an hour in a peak
 picker. \code{ratio} is how many times further from the median the estimate sits:
 \code{estimate / median} for parameters taken from the upper end, \code{median / estimate} for the lower end. A ratio near 1 means the estimate is typical of
 the data. A large ratio means it is not.
+
+\code{mz_diff} is the one exception. Its estimate is rounded up to 0.01 Da, the
+original's MS-DIAL rule, and on an Orbitrap that rounding alone puts it 10-34
+times above the median, whatever the data. So its ratio is computed from the
+value before rounding (the \code{tolerance_quantile}, or the maximum under
+\code{legacy}), while \code{estimate} still shows the rounded value MS-DIAL and MZmine
+receive. Lowering \code{tolerance_quantile} lowers that ratio but rarely the
+rounded estimate.
 
 Read the \code{kind} column before acting on a large ratio, because the two kinds
 fail differently:

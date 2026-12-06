@@ -440,15 +440,15 @@ instrument can do.
 ```r
 check_estimates(params)
 #>        quantity      kind     estimate       median    ratio
-#> 8        height threshold 4.380000e+02 2.042000e+03 4.662100
-#> 9            sn threshold 3.000000e+00 1.206267e+01 4.020889
+#> 8        height threshold 4.580000e+02 2.194000e+03 4.790393
+#> 9            sn threshold 3.003043e+00 1.248790e+01 4.158415
 #> 6         noise threshold 2.980000e+02 4.640000e+02 1.557047
 #> 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000
-#> 2       mz_diff tolerance 1.000000e-02 1.567774e-03 6.378471
-#> 3 width_seconds tolerance 7.800000e+01 2.004944e+01 3.890384
-#> 1           ppm tolerance 1.400000e+01 4.770026e+00 2.934995
-#> 5      rt_shift tolerance 4.944000e+00 2.852000e+00 1.733520
-#> 4    mass_shift tolerance 3.484821e-03 2.742932e-03 1.270473
+#> 2       mz_diff tolerance 1.000000e-02 1.470259e-03 4.147916
+#> 3 width_seconds tolerance 7.800000e+01 2.038481e+01 3.826379
+#> 1           ppm tolerance 1.100000e+01 4.694414e+00 2.343211
+#> 5      rt_shift tolerance 4.944000e+00 2.358000e+00 2.096692
+#> 4    mass_shift tolerance 3.484821e-03 1.970977e-03 1.768067
 ```
 
 `ratio` is how many times further from the median the parameter sits. Read the
@@ -460,6 +460,10 @@ undone later. On an Orbitrap dataset, a `ppm` of 46 instead of 10 found twice as
 many chromatographic peaks and ended up with *fewer* features, because the extra
 detections did not survive grouping. Lower `tolerance_quantile` if you see a
 large ratio here.
+
+For `mz_diff` the ratio is taken before the estimate is rounded up to 0.01 Da. That
+rounding, kept from the original, would on its own put an Orbitrap's estimate 10-34
+times above the median. The rounded value is the one MS-DIAL and MZmine receive.
 
 A **threshold** decides how many candidates pass. Setting it loosely only adds
 candidates, and your own quality control removes the ones that do not reproduce.

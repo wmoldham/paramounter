@@ -352,7 +352,10 @@ Two asymmetries in that table worth knowing:
   of false positive features", and tells users to raise thresholds by hand.
 
   `check_estimates()` reports the estimate-to-median ratio per quantity with this label
-  attached, so a user can tell a problem from the design.
+  attached, so a user can tell a problem from the design. `mz_diff` is the exception:
+  `point_estimates()` rounds it up to 0.01 Da (the original's MS-DIAL rule), which
+  alone put it 10-34× the median on the fasting Orbitraps, so its ratio reads the value
+  before rounding while `estimate` keeps the rounded one.
 
   Note two quirks that are faithful to the original and deliberately kept: `noise` and
   `width_scans` are trimmed on the tail that is never read, so their `min()` is a raw

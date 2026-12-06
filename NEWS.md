@@ -39,6 +39,14 @@
   unchanged by this. Only a run matching 17 or more features across files sees
   a difference.
 
+* **`check_estimates()` reads the `mz_diff` ratio before rounding.** The
+  estimate is rounded up to 0.01 Da, the original's MS-DIAL rule, so on the
+  fasting Orbitraps the ratio came out at 10-34, the largest of any tolerance,
+  and no `tolerance_quantile` could lower it. It is now the unrounded
+  `tolerance_quantile` (the maximum under `legacy`) over the median: 6.8 to 4.1
+  on the urine demo. The `estimate` column and what `to_msdial()` and
+  `to_mzmine()` emit are unchanged.
+
 ## Fixes
 
 * **`to_xcms()` stops early when `sample_groups` is needed and missing.** Its
