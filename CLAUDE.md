@@ -123,7 +123,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**16,005 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**16,268 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
@@ -280,7 +280,7 @@ these, most reached through their own named parameter at the call site:
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
 | Peak width in seconds | `measure_file()` | span of the mass walk, above noise | `zoi_base_width()`: base width at 5% of the apex, `NA` where the base is not reached |
 | `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `width_quantile` (0.9), rounded outwards |
-| Tolerance zones | `aggregate_files()` | every zone | `ppm`, `mz_diff`: isolated, >= `tolerance_min_scans` (default 5). Widths: >= `tolerance_min_scans`, isolated or not, measured and <= `isolation_gap` |
+| Tolerance zones | `aggregate_files()` | every zone | `ppm`, `ppm_step`, `mz_diff`: isolated, >= `tolerance_min_scans` (default 5). Widths: >= `tolerance_min_scans`, isolated or not, measured and <= `isolation_gap` |
 | Width measurability | `measure_file()` | no such rule | base width `NA` where 5% of height < `width_noise_margin` (default 3) × the bin's noise cutoff |
 | centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
 | Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
@@ -288,6 +288,7 @@ these, most reached through their own named parameter at the call site:
 | Split-peak merge | `to_xcms()$merge` | none: the original has no merge | `MergeNeighboringPeaksParam`, detection `ppm` |
 | MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift`, `parameter_table()` | `max()` of the shifts, 3 decimals | `tolerance_quantile` of the whole shifts, no factor of two, rounded up to 4 decimals |
 | Shift distributions | `aggregate_files()`, `shift_anchor()` | trimmed top 3% | whole; the anchor grouping trims where it reads, so its `max` is unchanged |
+| What the `ppm` estimate is drawn from | `zoi_features()`'s `ppm_step`, `aggregate_files()`, `point_estimates()`, `check_estimates()` | `ppm`, each zone's 2 SD; `ppm_step` empty | `ppm_step`, each zone's largest step from its running mean m/z, what centWave's ROI tests. `ppm` stays 2 SD and sets the cutoff |
 
 `legacy = FALSE` gives the corrected/improved behaviour throughout. When touching any of
 these paths, keep the legacy branch intact — it is what the verbatim-port comparisons
@@ -329,6 +330,15 @@ Two asymmetries in that table worth knowing:
   produced ~6% *fewer* features, with QC RSD identical and per-feature m/z spans nearly
   doubled. These are drawn at `tolerance_quantile`.
 
+  A tolerance must also be the quantity the software tests. centWave's ROI step adds
+  a centroid to a trace only if it lies within `ppm` of the mean m/z of those before
+  it, so outside legacy `ppm` is drawn from `ppm_step`, each zone's largest step from
+  its running mean, not from its 2 SD (proposal 10 (a1), 2026-12-06). 2 SD falls
+  short, and more the longer the trace: on fasting lipid neg it gave 4 where the
+  step gave 5, and at 4 centWave cut the wandering traces short, 295 fewer features
+  repeating within 30% batch RSD on the 28 pools, known lipids unchanged. The zone's
+  2 SD is still measured: it sets the ppm cutoff, which is part 1 of the original.
+
   `peakwidth` has one bound of each kind. Its upper bound acts as a tolerance: on
   fasting plasma lipids, raising it from 33-35 s (the 95th percentile of the
   isolated zones' base widths) to 64 or 90 s left every known lipid's integration unchanged and added
@@ -355,7 +365,8 @@ Two asymmetries in that table worth knowing:
   attached, so a user can tell a problem from the design. `mz_diff` is the exception:
   `point_estimates()` rounds it up to 0.01 Da (the original's MS-DIAL rule), which
   alone put it 10-34× the median on the fasting Orbitraps, so its ratio reads the value
-  before rounding while `estimate` keeps the rounded one.
+  before rounding while `estimate` keeps the rounded one. The `ppm` row reads its median
+  from `ppm_step` outside legacy, the distribution the estimate is drawn from.
 
   Note two quirks that are faithful to the original and deliberately kept: `noise` and
   `width_scans` are trimmed on the tail that is never read, so their `min()` is a raw

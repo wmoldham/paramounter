@@ -1,16 +1,19 @@
 # test-to_xcms.R
 
-full_dists <- function(...) utils::modifyList(
-  stats::setNames(rep(list(numeric(0)), 9),
-                  c("ppm", "mz_diff", "noise", "width_seconds", "width_scans", "sn", "height", "mass_shift", "rt_shift")),
-  list(...)
-)
+# a measured run has the step beside 2 SD outside legacy; tests that need the
+# two apart set `ppm_step` themselves
+full_dists <- function(...) {
+  d <- utils::modifyList(empty_distributions(), list(...))
+  if (length(d$ppm_step) == 0L) d$ppm_step <- d$ppm
+  d
+}
 
 test_that("xcms_values reproduces the original point estimates", {
   orig_xcms_values <- function(d, legacy = TRUE) {
     # tolerance quantities: the maximum under legacy, otherwise the 0.95 quantile
     up <- function(x) if (legacy) max(x) else stats::quantile(x, 0.95, names = FALSE)
-    maxppm <- ceiling(up(d$ppm)); minnoise <- floor(min(d$noise))
+    # outside legacy ppm is drawn from the step from the running mean, not 2 SD
+    maxppm <- ceiling(up(if (legacy) d$ppm else d$ppm_step)); minnoise <- floor(min(d$noise))
     W <- mean(d$width_seconds, trim = 0.05, na.rm = TRUE); H <- mean(d$height, trim = 0.05, na.rm = TRUE); ratio <- H / W
     # the wide-peak branch exists only under legacy; otherwise the bounds are
     # the 0.05 and 0.9 quantiles of the base widths, rounded outwards
@@ -38,7 +41,7 @@ test_that("xcms_values reproduces the original point estimates", {
     n <- sample(50:150, 1)
     ws <- if (branch == "wide") runif(n, 5, 60) else runif(n, 3, 28)
     ht <- if (branch == "lowratio") runif(n, 5, 40) else runif(n, 1e4, 1e6)
-    full_dists(ppm = runif(n, 1, 8), noise = runif(n, 100, 5000), width_seconds = ws,
+    full_dists(ppm = runif(n, 1, 8), ppm_step = runif(n, 1, 12), noise = runif(n, 100, 5000), width_seconds = ws,
                width_scans = sample(3:40, n, TRUE), sn = runif(n, 3, 50), height = ht,
                mass_shift = runif(sample(5:30, 1), 0.001, 0.01), rt_shift = runif(sample(5:30, 1), 1, 30))
   }

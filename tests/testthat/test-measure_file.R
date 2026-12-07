@@ -186,7 +186,7 @@ test_that("measure_file returns the documented structure", {
   expect_named(res, c("noise", "zoi"))
   expect_type(res$noise, "double")
   expect_s3_class(res$zoi, "data.frame")
-  expect_named(res$zoi, c("ppm", "mz_diff", "width_seconds", "width_scans", "sn", "height", "reference_mz", "apex_rt", "isolated"))
+  expect_named(res$zoi, c("ppm", "ppm_step", "mz_diff", "width_seconds", "width_scans", "sn", "height", "reference_mz", "apex_rt", "isolated"))
   expect_equal(nrow(res$zoi), 2L)
   expect_true(all(res$zoi$isolated))
 })

@@ -29,6 +29,10 @@ picker. \code{ratio} is how many times further from the median the estimate sits
 \code{estimate / median} for parameters taken from the upper end, \code{median / estimate} for the lower end. A ratio near 1 means the estimate is typical of
 the data. A large ratio means it is not.
 
+The \code{ppm} row reads \code{ppm_step} outside \code{legacy}, each zone's largest step
+from its running mean m/z, because that is what the estimate is drawn from;
+its \code{median} is the step's, not the 2 SD's. Under \code{legacy} it reads \code{ppm}.
+
 \code{mz_diff} is the one exception. Its estimate is rounded up to 0.01 Da, the
 original's MS-DIAL rule, and on an Orbitrap that rounding alone puts it 10-34
 times above the median, whatever the data. So its ratio is computed from the

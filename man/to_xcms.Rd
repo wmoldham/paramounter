@@ -50,8 +50,10 @@ xcms workflow: a \code{CentWaveParam} for chromatographic peak detection, a
 \code{MergeNeighboringPeaksParam} that joins the pieces it splits a peak into, a
 \code{PeakDensityParam} for correspondence (grouping), and a \code{PeakGroupsParam} for
 retention-time alignment. The conversions follow the Paramounter method:
-\code{ppm} is the rounded-up maximum relative tolerance; \code{noise} and the prefilter
-intensity are the rounded-down minimum noise; the prefilter peak count is the
+\code{ppm} is the rounded-up 0.95 quantile of each zone's largest step from its
+running mean m/z, which is what \code{CentWave}'s region-of-interest step tests
+(under \code{legacy = TRUE}, the maximum of the zones' 2 SD); \code{noise} and the
+prefilter intensity are the rounded-down minimum noise; the prefilter peak count is the
 rounded-down minimum peak width in scans; \code{snthresh} is the minimum
 signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.9
 quantiles of the peaks' base widths, at 5\% of the apex (by default; see

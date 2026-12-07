@@ -2,7 +2,7 @@
 
 # The universal quantities measured by a Paramounter analysis, in canonical order.
 PM_QUANTITIES <- c(
-  "ppm", "mz_diff", "noise", "width_seconds", "width_scans",
+  "ppm", "ppm_step", "mz_diff", "noise", "width_seconds", "width_scans",
   "sn", "height", "mass_shift", "rt_shift"
 )
 
@@ -33,11 +33,13 @@ empty_distributions <- function() {
 #'
 #' @param distributions Named list holding one finite numeric vector per
 #'   universal quantity. Must contain exactly `ppm` and `mz_diff` (relative mass
-#'   tolerance in ppm and absolute in Da), `noise`, `width_seconds` and
-#'   `width_scans` (peak width in seconds and in scans), `sn`, `height`,
-#'   `mass_shift` (Da), and `rt_shift` (seconds). A quantity with no
-#'   measurements, such as the shifts when only one file was analysed, is an
-#'   empty vector.
+#'   tolerance in ppm and absolute in Da, each zone's 2 SD), `ppm_step` (each
+#'   zone's largest step from its running mean m/z, in ppm, which outside
+#'   `legacy` sets the `ppm` estimate; empty under `legacy`), `noise`,
+#'   `width_seconds` and `width_scans` (peak width in seconds and in scans),
+#'   `sn`, `height`, `mass_shift` (Da), and `rt_shift` (seconds). A quantity
+#'   with no measurements, such as the shifts when only one file was analysed,
+#'   is an empty vector.
 #' @param files Character vector of the files the parameters were measured from.
 #' @param config The [pm_config] used for the analysis.
 #'
@@ -134,13 +136,18 @@ method(print, universal_parameters) <- function(x, ...) {
 #'
 #' * the minimum, for the thresholds (`noise`, `width_scans`, `sn`, `height`);
 #' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
-#'   `ppm` and `mz_diff`, and its `width_quantile` (`q90`) for the upper bound of
-#'   `width_seconds`, or their maximum under `legacy = TRUE`;
+#'   `ppm_step` and `mz_diff`, and its `width_quantile` (`q90`) for the upper
+#'   bound of `width_seconds`, or their maximum under `legacy = TRUE`, where
+#'   `ppm` stands in for `ppm_step`;
 #' * the maximum after dropping the top `1 - trim`, for the instrument shifts
 #'   (`mass_shift`, `rt_shift`), which sets [to_xcms()]'s anchor grouping
 #'   (`q97` outside `legacy`, `max` under it, where the distribution arrives
 #'   trimmed), and outside `legacy` also their `tolerance_quantile`, which sets
 #'   the alignment tolerances of [to_msdial()] and [to_mzmine()].
+#'
+#' `ppm_step`, each zone's largest step from its running mean m/z, is what the
+#' `ppm` estimate is drawn from outside `legacy`, so there it takes the panel of
+#' `ppm`, the zones' 2 SD, which then sets only the ppm cutoff.
 #'
 #' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
 #' its lower end: at `1 - tolerance_quantile` (`q5` by default), or its minimum
@@ -178,6 +185,7 @@ method(plot, universal_parameters) <- function(x, y, ...) {
   }
   labels <- c(
     ppm = "mass tolerance (ppm)",
+    ppm_step = "step from running mean (ppm)",
     mz_diff = "mass tolerance (Da)",
     noise = "noise level",
     width_seconds = "peak width (s)",
@@ -239,6 +247,11 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 plot_marks <- function(x) {
   d <- x@distributions
   present <- PM_QUANTITIES[lengths(d[PM_QUANTITIES]) > 0L]
+  # outside legacy the ppm estimate is drawn from the step, not from 2 SD, so
+  # the step takes the 2 SD panel
+  if (!x@config@legacy && "ppm_step" %in% present) {
+    present <- setdiff(present, "ppm")
+  }
   label <- function(p) if (x@config@legacy) names(p) else sprintf("q%g", 100 * p)
   upper_label <- label(c(max = x@config@tolerance_quantile))
   lower_label <- label(c(min = 1 - x@config@tolerance_quantile))
@@ -249,6 +262,7 @@ plot_marks <- function(x) {
     switch(
       q,
       ppm = ,
+      ppm_step = ,
       mz_diff = upper(),
       width_seconds = c(
         stats::setNames(width_lower(v, x@config), lower_label),

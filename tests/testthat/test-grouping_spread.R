@@ -147,12 +147,8 @@ test_that("grouping_spread and grouping_values validate their inputs", {
 })
 
 test_that("to_xcms refuses data under legacy and anything but an XcmsExperiment", {
-  d <- stats::setNames(rep(list(numeric(0)), 9), c(
-    "ppm", "mz_diff", "noise", "width_seconds", "width_scans", "sn", "height",
-    "mass_shift", "rt_shift"
-  ))
-  d <- utils::modifyList(d, list(
-    ppm = runif(20, 1, 8), noise = runif(20, 100, 5000), width_seconds = runif(20, 5, 30),
+  d <- utils::modifyList(empty_distributions(), list(
+    ppm = runif(20, 1, 8), ppm_step = runif(20, 1, 8), noise = runif(20, 100, 5000), width_seconds = runif(20, 5, 30),
     width_scans = sample(3:20, 20, TRUE), sn = runif(20, 3, 50), height = runif(20, 1e4, 1e6),
     mass_shift = runif(5, 0.001, 0.01), rt_shift = runif(5, 1, 30)
   ))

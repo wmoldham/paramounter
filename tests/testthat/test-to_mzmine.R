@@ -1,9 +1,12 @@
 # test-to_mzmine.R
 
-full_dists <- function(...) utils::modifyList(
-  stats::setNames(rep(list(numeric(0)), 9),
-                  c("ppm", "mz_diff", "noise", "width_seconds", "width_scans", "sn", "height", "mass_shift", "rt_shift")),
-  list(...))
+# a measured run has the step beside 2 SD outside legacy; tests that need the
+# two apart set `ppm_step` themselves
+full_dists <- function(...) {
+  d <- utils::modifyList(empty_distributions(), list(...))
+  if (length(d$ppm_step) == 0L) d$ppm_step <- d$ppm
+  d
+}
 
 test_that("to_mzmine reproduces the original MZmine values", {
   orig <- function(d, multi) {

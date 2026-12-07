@@ -146,12 +146,13 @@ the mass accuracy of the instrument for that ion.
 
 ### Step 8. Measure the peak
 
-`zoi_features()` converts the output of step 7 into six numbers.
+`zoi_features()` converts the output of step 7 into seven numbers.
 
 | measurement | how it is calculated |
 |---|---|
 | mass tolerance in ppm | `2 × sd(m/z values) / reference m/z × 1e6` |
 | mass tolerance in Da | `2 × sd(m/z values)` |
+| largest step from the running mean, in ppm | in scan order, the largest `abs(m[k] - mean(m[1:(k - 1)])) / m[k] × 1e6` |
 | peak width in seconds | the base width, at 5% of the peak's top (below) |
 | peak width in scans | number of scans spanned |
 | signal-to-noise ratio | apex intensity minus noise mean, divided by noise sd |
@@ -199,7 +200,7 @@ lowest 97 percent. It can also be set directly with `ppm_cutoff`.
 A threshold is summarised by its minimum, so a single unusual peak could determine
 it. `aggregate_files()` discards the most extreme 3 percent from that end of each
 threshold distribution (`noise`, `width_scans`, `sn`, `height`). The tolerance
-distributions (`ppm`, `mz_diff`, `width_seconds`) are left whole, because they are
+distributions (`ppm`, `ppm_step`, `mz_diff`, `width_seconds`) are left whole, because they are
 summarised at a quantile rather than at an extreme, and trimming first would compose
 with it. Under `legacy = TRUE` every distribution is trimmed, as in the original.
 
@@ -226,6 +227,7 @@ of each.
 | quantity | what it describes |
 |---|---|
 | `ppm`, `mz_diff` | mass accuracy, relative and absolute |
+| `ppm_step` | the largest step of a mass trace from its running mean, what `CentWave` tests |
 | `noise` | noise floor across mass bins |
 | `width_seconds`, `width_scans` | chromatographic peak width |
 | `sn` | signal-to-noise ratio |
@@ -248,7 +250,7 @@ below).
 
 | measurement | xcms parameter | taken from |
 |---|---|---|
-| `ppm` | `ppm` | `tolerance_quantile` |
+| `ppm_step` | `ppm` | `tolerance_quantile` |
 | `width_seconds` | `peakwidth` | `1 - tolerance_quantile` and `width_quantile` |
 | `mass_shift` | `binSize` for grouping before alignment | the largest value |
 | `rt_shift` | `bw` for grouping before alignment | the largest value |
@@ -446,7 +448,7 @@ check_estimates(params)
 #> 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000
 #> 2       mz_diff tolerance 1.000000e-02 1.470259e-03 4.147916
 #> 3 width_seconds tolerance 7.800000e+01 2.038481e+01 3.826379
-#> 1           ppm tolerance 1.100000e+01 4.694414e+00 2.343211
+#> 1           ppm tolerance 1.300000e+01 4.993149e+00 2.603567
 #> 5      rt_shift tolerance 4.944000e+00 2.358000e+00 2.096692
 #> 4    mass_shift tolerance 3.484821e-03 1.970977e-03 1.768067
 ```
@@ -525,10 +527,22 @@ zone, as 0.2.0 did:
 params <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 1))
 ```
 
-A zone-level `ppm` is a narrower quantity than what `CentWave` bounds, which is the
-scan-to-scan scatter along a whole peak including its weak edges. On the lipid study
-the largest step between consecutive centroids of a known peak was 7.7 ppm, at the 5%
-edges, so check `check_estimates()` when the value comes out very small.
+### `ppm` is what `CentWave` tests
+
+`CentWave` adds a centroid to a mass trace only if it lies within `ppm` of the trace's
+running mean m/z, the mean of the centroids before it, and closes the trace at the
+first scan without one. So `ppm` is drawn from each zone's largest step from its
+running mean (`ppm_step`), not from two standard deviations of its masses, which the
+original measures and which still sets the ppm cutoff in step 10. On real traces two
+standard deviations fall short of the step, and more the longer the trace. On the
+lipid study's negative mode they gave 4 ppm where the step gave 5, and at 4 the
+traces that wander were cut short: 5% fewer features repeated within 30% RSD across
+batches, with the known lipids unchanged. `check_estimates()` reads the `ppm` row
+against the step's median.
+
+The step is measured along the walk of step 7, which stops at the noise cutoff, while
+a `CentWave` trace runs on down to `noise`. It is a lower bound on what a trace meets
+at its weak edges, so check `check_estimates()` when the value comes out very small.
 
 ### Reproducing the original exactly
 
@@ -542,6 +556,7 @@ implementation or reproduces it exactly.
 | a peak counts as isolated when | both neighbours are distant | only the following peak is distant |
 | matching peaks across files | takes the closest candidate | takes the first candidate in the window |
 | mass tolerances | a quantile of the distribution | the largest value measured |
+| `ppm` drawn from | the largest step from the running mean | two standard deviations |
 | `peakwidth` | the 5th and 90th percentiles | smallest + 4 to largest + 5 seconds |
 | zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |

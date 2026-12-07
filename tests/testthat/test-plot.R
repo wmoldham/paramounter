@@ -1,9 +1,12 @@
 # test-plot.R
 
-full_dists <- function(...) utils::modifyList(
-  stats::setNames(rep(list(numeric(0)), 9),
-    c("ppm", "mz_diff", "noise", "width_seconds", "width_scans", "sn", "height", "mass_shift", "rt_shift")),
-  list(...))
+# a measured run has the step beside 2 SD outside legacy; tests that need the
+# two apart set `ppm_step` themselves
+full_dists <- function(...) {
+  d <- utils::modifyList(empty_distributions(), list(...))
+  if (length(d$ppm_step) == 0L) d$ppm_step <- d$ppm
+  d
+}
 
 test_that("plot runs on measured distributions", {
   set.seed(9)
@@ -40,14 +43,16 @@ test_that("plot errors when there is nothing to show", {
 test_that("the marks are the values the estimates are drawn from", {
   set.seed(3)
   d <- full_dists(
-    ppm = runif(200, 1, 8), width_seconds = runif(200, 4, 30),
+    ppm = runif(200, 1, 8), ppm_step = runif(200, 1, 12), width_seconds = runif(200, 4, 30),
     noise = runif(200, 100, 5000), mass_shift = runif(10, 0.001, 0.01)
   )
   up <- universal_parameters(distributions = d, files = c("a", "b"))
   m <- plot_marks(up)
-  expect_named(m, c("ppm", "noise", "width_seconds", "mass_shift"))
+  # outside legacy the step, which the ppm estimate is drawn from, takes the
+  # panel of 2 SD
+  expect_named(m, c("ppm_step", "noise", "width_seconds", "mass_shift"))
   q95 <- function(v) stats::quantile(v, 0.95, names = FALSE)
-  expect_equal(m$ppm, c(q95 = q95(d$ppm)))
+  expect_equal(m$ppm_step, c(q95 = q95(d$ppm_step)))
   expect_equal(
     m$width_seconds,
     c(q5 = stats::quantile(d$width_seconds, 0.05, names = FALSE), q90 = stats::quantile(d$width_seconds, 0.9, names = FALSE))
@@ -65,14 +70,17 @@ test_that("the marks are the values the estimates are drawn from", {
   expect_equal(point_estimates(up)$max_mass_shift, m$mass_shift[[2]])
   expect_equal(point_estimates(up)$align_mass_shift, m$mass_shift[[1]])
   # the ppm estimate is the marked value rounded up, not the maximum
-  expect_equal(point_estimates(up)$max_ppm, ceiling(m$ppm[[1]]))
+  expect_equal(point_estimates(up)$max_ppm, ceiling(m$ppm_step[[1]]))
 
   leg <- universal_parameters(
     distributions = d,
     files = c("a", "b"),
     config = pm_config(legacy = TRUE)
   )
+  # under legacy the step is never measured; here, given, it is still not drawn
+  expect_named(plot_marks(leg), c("ppm", "ppm_step", "noise", "width_seconds", "mass_shift"))
   expect_equal(plot_marks(leg)$ppm, c(max = max(d$ppm)))
+  expect_equal(point_estimates(leg)$max_ppm, ceiling(max(d$ppm)))
   expect_equal(plot_marks(leg)$mass_shift, c(max = max(d$mass_shift)))
   expect_equal(plot_marks(leg)$width_seconds, c(min = min(d$width_seconds), max = max(d$width_seconds)))
 })

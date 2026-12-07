@@ -1,8 +1,7 @@
 # test-to_msdial.R
 
 full_dists <- function(...) utils::modifyList(
-  stats::setNames(rep(list(numeric(0)), 9),
-                  c("ppm", "mz_diff", "noise", "width_seconds", "width_scans", "sn", "height", "mass_shift", "rt_shift")),
+  empty_distributions(),
   list(...))
 
 test_that("to_msdial reproduces the original MS-DIAL values", {

@@ -2,6 +2,29 @@
 
 ## Changed
 
+* **`ppm` is drawn from what `CentWave` tests: each zone's largest step from its
+  running mean.** `CentWave` adds a centroid to a trace only if it lies within
+  `ppm` of the mean m/z of the centroids before it, and closes the trace at the
+  first scan without one. The estimate was drawn from 2 SD of each zone's
+  masses, which on real traces falls short of that step, and more the longer
+  the trace. On the fasting negative-mode lipids the 95th percentile of 2 SD was
+  3.51 ppm (emitted 4) and that of the step 4.00 (5); at 4, `CentWave` cut the
+  traces that wander short, and on the 28 pools 5,188 features repeated within
+  30% batch RSD against 5,483 at 5, with the known lipids unchanged. The step is
+  a new distribution, `ppm_step`, measured on the same tolerance zones, and
+  `max_ppm` is its `tolerance_quantile`, rounded up: the `ppm` of `to_xcms()`'s
+  detection and merge, the grouping measurement's seed window (four times it),
+  and MZmine's chromatogram builder. `ppm` stays 2 SD and still sets the ppm
+  cutoff. `check_estimates()` reads the `ppm` row against the step's median.
+  `legacy = TRUE` measures no step and draws `ppm` from 2 SD as before.
+  Across the five data sets checked, `ppm` went from 11 to 13 on the urine
+  Q-TOF and from 4 to 5 on both fasting lipid polarities, and stayed at 3 on
+  both polar HILIC polarities. Where it moved, more features repeated at an
+  unchanged or lower median RSD: on the lipid positive-mode pools 12,154
+  within 30% batch RSD against 11,782, and on the urine replicates 1,860
+  within 30% RSD against 1,711. A `universal_parameters` saved by an earlier
+  version has no `ppm_step`: run `paramounter()` again.
+
 * **`to_xcms()` returns `merge`, and the README merges split peaks.** At the
   emitted `peakwidth`, `CentWave` finds many peaks in pieces, overlapping or
   within a few seconds, a fraction of a ppm apart, and nothing in the workflow

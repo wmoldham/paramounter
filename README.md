@@ -142,12 +142,13 @@ spread is the mass accuracy of the instrument for that ion.
 
 ### Step 8. Measure the peak
 
-`zoi_features()` converts the output of step 7 into six numbers.
+`zoi_features()` converts the output of step 7 into seven numbers.
 
 | measurement | how it is calculated |
 |----|----|
 | mass tolerance in ppm | `2 × sd(m/z values) / reference m/z × 1e6` |
 | mass tolerance in Da | `2 × sd(m/z values)` |
+| largest step from the running mean, in ppm | in scan order, the largest `abs(m[k] - mean(m[1:(k - 1)])) / m[k] × 1e6` |
 | peak width in seconds | the base width, at 5% of the peak’s top (below) |
 | peak width in scans | number of scans spanned |
 | signal-to-noise ratio | apex intensity minus noise mean, divided by noise sd |
@@ -201,11 +202,11 @@ percentile of the lowest 97 percent. It can also be set directly with
 A threshold is summarised by its minimum, so a single unusual peak could
 determine it. `aggregate_files()` discards the most extreme 3 percent
 from that end of each threshold distribution (`noise`, `width_scans`,
-`sn`, `height`). The tolerance distributions (`ppm`, `mz_diff`,
-`width_seconds`) are left whole, because they are summarised at a
-quantile rather than at an extreme, and trimming first would compose
-with it. Under `legacy = TRUE` every distribution is trimmed, as in the
-original.
+`sn`, `height`). The tolerance distributions (`ppm`, `ppm_step`,
+`mz_diff`, `width_seconds`) are left whole, because they are summarised
+at a quantile rather than at an extreme, and trimming first would
+compose with it. Under `legacy = TRUE` every distribution is trimmed, as
+in the original.
 
 `width_seconds` keeps every peak of at least 5 scans whose base width
 was measured, isolated or not, and drops any wider than `isolation_gap`
@@ -228,14 +229,15 @@ files. These describe how far the instrument drifts between injections.
 per quantity, together with the files and settings used. The `summary`
 property tabulates them, and `plot()` draws a histogram of each.
 
-| quantity                       | what it describes                    |
-|--------------------------------|--------------------------------------|
-| `ppm`, `mz_diff`               | mass accuracy, relative and absolute |
-| `noise`                        | noise floor across mass bins         |
-| `width_seconds`, `width_scans` | chromatographic peak width           |
-| `sn`                           | signal-to-noise ratio                |
-| `height`                       | peak intensity                       |
-| `mass_shift`, `rt_shift`       | instrument drift between files       |
+| quantity | what it describes |
+|----|----|
+| `ppm`, `mz_diff` | mass accuracy, relative and absolute |
+| `ppm_step` | the largest step of a mass trace from its running mean, what `CentWave` tests |
+| `noise` | noise floor across mass bins |
+| `width_seconds`, `width_scans` | chromatographic peak width |
+| `sn` | signal-to-noise ratio |
+| `height` | peak intensity |
+| `mass_shift`, `rt_shift` | instrument drift between files |
 
 ## Converting to software parameters
 
@@ -254,7 +256,7 @@ alignment; the final grouping is measured on the aligned peaks instead
 
 | measurement | xcms parameter | taken from |
 |----|----|----|
-| `ppm` | `ppm` | `tolerance_quantile` |
+| `ppm_step` | `ppm` | `tolerance_quantile` |
 | `width_seconds` | `peakwidth` | `1 - tolerance_quantile` and `width_quantile` |
 | `mass_shift` | `binSize` for grouping before alignment | the largest value |
 | `rt_shift` | `bw` for grouping before alignment | the largest value |
@@ -471,7 +473,7 @@ check_estimates(params)
 #> 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000
 #> 2       mz_diff tolerance 1.000000e-02 1.470259e-03 4.147916
 #> 3 width_seconds tolerance 7.800000e+01 2.038481e+01 3.826379
-#> 1           ppm tolerance 1.100000e+01 4.694414e+00 2.343211
+#> 1           ppm tolerance 1.300000e+01 4.993149e+00 2.603567
 #> 5      rt_shift tolerance 4.944000e+00 2.358000e+00 2.096692
 #> 4    mass_shift tolerance 3.484821e-03 1.970977e-03 1.768067
 ```
@@ -560,10 +562,24 @@ measure on every zone, as 0.2.0 did:
 params <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 1))
 ```
 
-A zone-level `ppm` is a narrower quantity than what `CentWave` bounds,
-which is the scan-to-scan scatter along a whole peak including its weak
-edges. On the lipid study the largest step between consecutive centroids
-of a known peak was 7.7 ppm, at the 5% edges, so check
+### `ppm` is what `CentWave` tests
+
+`CentWave` adds a centroid to a mass trace only if it lies within `ppm`
+of the trace’s running mean m/z, the mean of the centroids before it,
+and closes the trace at the first scan without one. So `ppm` is drawn
+from each zone’s largest step from its running mean (`ppm_step`), not
+from two standard deviations of its masses, which the original measures
+and which still sets the ppm cutoff in step 10. On real traces two
+standard deviations fall short of the step, and more the longer the
+trace. On the lipid study’s negative mode they gave 4 ppm where the step
+gave 5, and at 4 the traces that wander were cut short: 5% fewer
+features repeated within 30% RSD across batches, with the known lipids
+unchanged. `check_estimates()` reads the `ppm` row against the step’s
+median.
+
+The step is measured along the walk of step 7, which stops at the noise
+cutoff, while a `CentWave` trace runs on down to `noise`. It is a lower
+bound on what a trace meets at its weak edges, so check
 `check_estimates()` when the value comes out very small.
 
 ### Reproducing the original exactly
@@ -578,6 +594,7 @@ original implementation or reproduces it exactly.
 | a peak counts as isolated when | both neighbours are distant | only the following peak is distant |
 | matching peaks across files | takes the closest candidate | takes the first candidate in the window |
 | mass tolerances | a quantile of the distribution | the largest value measured |
+| `ppm` drawn from | the largest step from the running mean | two standard deviations |
 | `peakwidth` | the 5th and 90th percentiles | smallest + 4 to largest + 5 seconds |
 | zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
@@ -612,16 +629,17 @@ files <- list.files(
 
 params <- paramounter(files, pm_config(ppm_cutoff = 30, legacy = TRUE))
 params@summary
-#>        quantity     n          min          max         mean       median
-#> 1           ppm 31562 9.240483e-04 2.998456e+01 7.281215e+00 5.664132e+00
-#> 2       mz_diff 30615 1.186609e-07 1.006612e-02 2.160142e-03 1.466130e-03
-#> 3         noise 69643 2.980000e+02 3.306000e+03 6.319643e+02 4.640000e+02
-#> 4 width_seconds 30615 3.030000e-01 4.924200e+01 7.948537e+00 5.831000e+00
-#> 5   width_scans 30615 3.000000e+00 1.900000e+01 4.685416e+00 4.000000e+00
-#> 6            sn 30589 2.931752e+00 1.256760e+05 8.544820e+01 1.329299e+01
-#> 7        height 30615 4.320000e+02 1.206633e+06 7.956341e+03 2.072000e+03
-#> 8    mass_shift    92 3.570680e-04 7.080611e-03 2.020099e-03 1.661789e-03
-#> 9      rt_shift    92 7.790000e-01 1.814500e+01 3.548435e+00 2.839000e+00
+#>         quantity     n          min          max         mean       median
+#> 1            ppm 31562 9.240483e-04 2.998456e+01 7.281215e+00 5.664132e+00
+#> 2       ppm_step     0           NA           NA           NA           NA
+#> 3        mz_diff 30615 1.186609e-07 1.006612e-02 2.160142e-03 1.466130e-03
+#> 4          noise 69643 2.980000e+02 3.306000e+03 6.319643e+02 4.640000e+02
+#> 5  width_seconds 30615 3.030000e-01 4.924200e+01 7.948537e+00 5.831000e+00
+#> 6    width_scans 30615 3.000000e+00 1.900000e+01 4.685416e+00 4.000000e+00
+#> 7             sn 30589 2.931752e+00 1.256760e+05 8.544820e+01 1.329299e+01
+#> 8         height 30615 4.320000e+02 1.206633e+06 7.956341e+03 2.072000e+03
+#> 9     mass_shift    92 3.570680e-04 7.080611e-03 2.020099e-03 1.661789e-03
+#> 10      rt_shift    92 7.790000e-01 1.814500e+01 3.548435e+00 2.839000e+00
 ```
 
 ``` r

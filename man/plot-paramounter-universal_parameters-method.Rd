@@ -22,14 +22,19 @@ at the value its software parameter is drawn from:
 \itemize{
 \item the minimum, for the thresholds (\code{noise}, \code{width_scans}, \code{sn}, \code{height});
 \item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
-\code{ppm} and \code{mz_diff}, and its \code{width_quantile} (\code{q90}) for the upper bound of
-\code{width_seconds}, or their maximum under \code{legacy = TRUE};
+\code{ppm_step} and \code{mz_diff}, and its \code{width_quantile} (\code{q90}) for the upper
+bound of \code{width_seconds}, or their maximum under \code{legacy = TRUE}, where
+\code{ppm} stands in for \code{ppm_step};
 \item the maximum after dropping the top \code{1 - trim}, for the instrument shifts
 (\code{mass_shift}, \code{rt_shift}), which sets \code{\link[=to_xcms]{to_xcms()}}'s anchor grouping
 (\code{q97} outside \code{legacy}, \code{max} under it, where the distribution arrives
 trimmed), and outside \code{legacy} also their \code{tolerance_quantile}, which sets
 the alignment tolerances of \code{\link[=to_msdial]{to_msdial()}} and \code{\link[=to_mzmine]{to_mzmine()}}.
 }
+
+\code{ppm_step}, each zone's largest step from its running mean m/z, is what the
+\code{ppm} estimate is drawn from outside \code{legacy}, so there it takes the panel of
+\code{ppm}, the zones' 2 SD, which then sets only the ppm cutoff.
 
 Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at
 its lower end: at \code{1 - tolerance_quantile} (\code{q5} by default), or its minimum

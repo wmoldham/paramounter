@@ -135,6 +135,10 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   # Under legacy every distribution is trimmed, exactly as the original does.
   distributions <- empty_distributions()
   distributions$ppm <- as.numeric(tol$ppm)
+  # what the ppm estimate is drawn from outside legacy; see zoi_features()
+  if (!config@legacy) {
+    distributions$ppm_step <- as.numeric(tol$ppm_step)
+  }
   distributions$mz_diff <- if (config@legacy) {
     trim_distribution(kept$mz_diff, trim, "high")
   } else {

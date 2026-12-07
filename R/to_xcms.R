@@ -64,8 +64,10 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' `MergeNeighboringPeaksParam` that joins the pieces it splits a peak into, a
 #' `PeakDensityParam` for correspondence (grouping), and a `PeakGroupsParam` for
 #' retention-time alignment. The conversions follow the Paramounter method:
-#' `ppm` is the rounded-up maximum relative tolerance; `noise` and the prefilter
-#' intensity are the rounded-down minimum noise; the prefilter peak count is the
+#' `ppm` is the rounded-up 0.95 quantile of each zone's largest step from its
+#' running mean m/z, which is what `CentWave`'s region-of-interest step tests
+#' (under `legacy = TRUE`, the maximum of the zones' 2 SD); `noise` and the
+#' prefilter intensity are the rounded-down minimum noise; the prefilter peak count is the
 #' rounded-down minimum peak width in scans; `snthresh` is the minimum
 #' signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.9
 #' quantiles of the peaks' base widths, at 5% of the apex (by default; see

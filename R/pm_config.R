@@ -42,7 +42,11 @@ checked <- function(check, name) {
 #'   deviations above the running mean an intensity must sit to count as signal
 #'   rather than noise (default `3`).
 #' @param mass_sd_range Single positive number. The mass tolerance reported for a
-#'   zone is this many standard deviations of its collected masses (default `2`).
+#'   zone, `ppm` and `mz_diff`, is this many standard deviations of its
+#'   collected masses (default `2`). `ppm` sets the ppm cutoff, and under
+#'   `legacy = TRUE` the `ppm` estimate; otherwise that estimate is drawn from
+#'   each zone's largest step from its running mean m/z (`ppm_step`), the
+#'   quantity `CentWave` tests, which this setting does not scale.
 #' @param ppm_cutoff Single positive number. Zones whose relative mass tolerance
 #'   reaches this value are discarded as noise. `NULL`, the default, takes the
 #'   cutoff from the data at `ppm_quantile` instead.
@@ -65,9 +69,9 @@ checked <- function(check, name) {
 #'   summarised by (default `0.97`). Under `legacy = TRUE` this applies to every
 #'   distribution, as in the original.
 #' @param tolerance_quantile Single number in `(0, 1]`. The position taken from
-#'   each *tolerance* distribution, `ppm` and `mz_diff` (default `0.95`). The
-#'   lower peak-width bound is taken at `1 - tolerance_quantile`, the upper at
-#'   `width_quantile`. Ignored under `legacy = TRUE`.
+#'   each *tolerance* distribution, `ppm_step` and `mz_diff` (default `0.95`).
+#'   The lower peak-width bound is taken at `1 - tolerance_quantile`, the upper
+#'   at `width_quantile`. Ignored under `legacy = TRUE`.
 #'
 #'   The split matters because the two kinds of parameter fail differently. A
 #'   loose threshold only lets more candidates through, and downstream filtering
@@ -81,10 +85,10 @@ checked <- function(check, name) {
 #'   on `trim`. The two would otherwise compose: trimming to `0.97` and then
 #'   taking `0.95` of what remains lands at `0.9215`, not `0.95`.
 #' @param tolerance_isolated Single `TRUE` or `FALSE`. When `TRUE`, the
-#'   *tolerance* distributions `ppm` and `mz_diff` are measured only on isolated
-#'   zones, those with no neighbour in the same mass bin within `isolation_gap`
-#'   (default `TRUE`; `FALSE` measures every zone). Peak widths do not use it;
-#'   see `width_noise_margin`. Ignored under `legacy = TRUE`.
+#'   *tolerance* distributions `ppm`, `ppm_step` and `mz_diff` are measured only
+#'   on isolated zones, those with no neighbour in the same mass bin within
+#'   `isolation_gap` (default `TRUE`; `FALSE` measures every zone). Peak widths
+#'   do not use it; see `width_noise_margin`. Ignored under `legacy = TRUE`.
 #' @param tolerance_min_scans Single positive integer. The *tolerance*
 #'   distributions are measured only on zones at least this many scans wide
 #'   (default `5L`; `1L` measures every zone). The same minimum applies to the zones matched

@@ -43,8 +43,8 @@ mzmine_table <- function(params) {
 #' following the Paramounter method. The mass-detection noise level and the ADAP
 #' group intensity threshold are the rounded-down minimum noise. The minimum
 #' group size is the rounded-down minimum width in scans, and the minimum highest
-#' intensity the rounded-down minimum height. The m/z tolerance is the rounded-up
-#' maximum relative tolerance in ppm, and the peak-duration range is the
+#' intensity the rounded-down minimum height. The m/z tolerance is the `ppm`
+#' [to_xcms()] uses, and the peak-duration range is the
 #' peak-width bounds [to_xcms()] uses, in minutes.
 #'
 #' When the instrument shifts are available, which needs two or more files, the

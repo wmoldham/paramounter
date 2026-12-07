@@ -41,7 +41,11 @@ deviations above the running mean an intensity must sit to count as signal
 rather than noise (default \code{3}).}
 
 \item{mass_sd_range}{Single positive number. The mass tolerance reported for a
-zone is this many standard deviations of its collected masses (default \code{2}).}
+zone, \code{ppm} and \code{mz_diff}, is this many standard deviations of its
+collected masses (default \code{2}). \code{ppm} sets the ppm cutoff, and under
+\code{legacy = TRUE} the \code{ppm} estimate; otherwise that estimate is drawn from
+each zone's largest step from its running mean m/z (\code{ppm_step}), the
+quantity \code{CentWave} tests, which this setting does not scale.}
 
 \item{ppm_cutoff}{Single positive number. Zones whose relative mass tolerance
 reaches this value are discarded as noise. \code{NULL}, the default, takes the
@@ -71,9 +75,9 @@ summarised by (default \code{0.97}). Under \code{legacy = TRUE} this applies to 
 distribution, as in the original.}
 
 \item{tolerance_quantile}{Single number in \verb{(0, 1]}. The position taken from
-each \emph{tolerance} distribution, \code{ppm} and \code{mz_diff} (default \code{0.95}). The
-lower peak-width bound is taken at \code{1 - tolerance_quantile}, the upper at
-\code{width_quantile}. Ignored under \code{legacy = TRUE}.
+each \emph{tolerance} distribution, \code{ppm_step} and \code{mz_diff} (default \code{0.95}).
+The lower peak-width bound is taken at \code{1 - tolerance_quantile}, the upper
+at \code{width_quantile}. Ignored under \code{legacy = TRUE}.
 
 The split matters because the two kinds of parameter fail differently. A
 loose threshold only lets more candidates through, and downstream filtering
@@ -88,10 +92,10 @@ on \code{trim}. The two would otherwise compose: trimming to \code{0.97} and the
 taking \code{0.95} of what remains lands at \code{0.9215}, not \code{0.95}.}
 
 \item{tolerance_isolated}{Single \code{TRUE} or \code{FALSE}. When \code{TRUE}, the
-\emph{tolerance} distributions \code{ppm} and \code{mz_diff} are measured only on isolated
-zones, those with no neighbour in the same mass bin within \code{isolation_gap}
-(default \code{TRUE}; \code{FALSE} measures every zone). Peak widths do not use it;
-see \code{width_noise_margin}. Ignored under \code{legacy = TRUE}.}
+\emph{tolerance} distributions \code{ppm}, \code{ppm_step} and \code{mz_diff} are measured only
+on isolated zones, those with no neighbour in the same mass bin within
+\code{isolation_gap} (default \code{TRUE}; \code{FALSE} measures every zone). Peak widths
+do not use it; see \code{width_noise_margin}. Ignored under \code{legacy = TRUE}.}
 
 \item{tolerance_min_scans}{Single positive integer. The \emph{tolerance}
 distributions are measured only on zones at least this many scans wide

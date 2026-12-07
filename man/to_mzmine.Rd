@@ -20,8 +20,8 @@ Converts a \link{universal_parameters} object into the MZmine parameter values,
 following the Paramounter method. The mass-detection noise level and the ADAP
 group intensity threshold are the rounded-down minimum noise. The minimum
 group size is the rounded-down minimum width in scans, and the minimum highest
-intensity the rounded-down minimum height. The m/z tolerance is the rounded-up
-maximum relative tolerance in ppm, and the peak-duration range is the
+intensity the rounded-down minimum height. The m/z tolerance is the \code{ppm}
+\code{\link[=to_xcms]{to_xcms()}} uses, and the peak-duration range is the
 peak-width bounds \code{\link[=to_xcms]{to_xcms()}} uses, in minutes.
 }
 \details{

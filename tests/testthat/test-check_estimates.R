@@ -1,9 +1,12 @@
 # test-check_estimates.R
 
-full_dists <- function(...) utils::modifyList(
-  stats::setNames(rep(list(numeric(0)), 9),
-                  c("ppm", "mz_diff", "noise", "width_seconds", "width_scans", "sn", "height", "mass_shift", "rt_shift")),
-  list(...))
+# a measured run has the step beside 2 SD outside legacy; tests that need the
+# two apart set `ppm_step` themselves
+full_dists <- function(...) {
+  d <- utils::modifyList(empty_distributions(), list(...))
+  if (length(d$ppm_step) == 0L) d$ppm_step <- d$ppm
+  d
+}
 
 make_params <- function(d, ...) {
   universal_parameters(
@@ -57,6 +60,29 @@ test_that("ratio measures distance from the bulk in the right direction", {
       info = q
     )
   }
+})
+
+test_that("the ppm row reads the step outside legacy and 2 SD under it", {
+  set.seed(7)
+  d <- full_dists(
+    ppm = runif(200, 1, 4), ppm_step = runif(200, 2, 9),
+    noise = runif(200, 100, 5000), width_seconds = runif(200, 3, 25),
+    width_scans = sample(3:40, 200, TRUE), sn = runif(200, 3, 50),
+    height = runif(200, 1e4, 1e6)
+  )
+  row <- function(legacy) {
+    chk <- check_estimates(make_params(d, legacy = legacy))
+    chk[chk$quantity == "ppm", ]
+  }
+  step <- row(FALSE)
+  expect_equal(step$estimate, ceiling(stats::quantile(d$ppm_step, 0.95, names = FALSE)))
+  expect_equal(step$median, stats::median(d$ppm_step))
+  expect_equal(step$ratio, step$estimate / step$median)
+  sd2 <- row(TRUE)
+  expect_equal(sd2$estimate, ceiling(max(d$ppm)))
+  expect_equal(sd2$median, stats::median(d$ppm))
+  # the step is reported in the ppm row, never in a row of its own
+  expect_false("ppm_step" %in% check_estimates(make_params(d))$quantity)
 })
 
 test_that("a heavy tail shows up as a large ratio, and legacy makes it worse", {

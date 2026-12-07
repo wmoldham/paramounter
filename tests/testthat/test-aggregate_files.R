@@ -66,6 +66,8 @@ test_that("aggregate_files reproduces part 1 + part 2 across multi-file data", {
     up <- aggregate_files(per_file, fn, legacy)
     a <- orig_aggregate(per_file)
     for (q in names(a)) expect_equal(sort(up@distributions[[q]]), sort(as.numeric(a[[q]])))
+    # the step from the running mean is new method, never measured under legacy
+    expect_length(up@distributions$ppm_step, 0L)
   }
 })
 
@@ -101,7 +103,8 @@ test_that("aggregate_files validates its inputs", {
 
 test_that("tolerance zone settings restrict only the tolerance distributions", {
   zoi <- data.frame(
-    ppm = c(1, 2, 40, 60, 3), mz_diff = c(0.001, 0.002, 0.02, 0.03, 0.003),
+    ppm = c(1, 2, 40, 60, 3), ppm_step = c(1.5, 2.5, 45, 70, 4),
+    mz_diff = c(0.001, 0.002, 0.02, 0.03, 0.003),
     width_seconds = c(10, 20, 1, 1.2, 30), width_scans = c(8, 15, 2, 2, 25),
     sn = c(50, 80, 4, 5, 90), height = c(1e5, 2e5, 1e4, 2e4, 3e5),
     reference_mz = 100 + 1:5, apex_rt = c(60, 400, 120, 700, 900),
@@ -116,6 +119,8 @@ test_that("tolerance zone settings restrict only the tolerance distributions", {
   # rows 1 and 2 are isolated and wide enough; row 3 is isolated but a 2-scan
   # blip, which is the case isolation alone does not catch
   expect_equal(sort(sel@distributions$ppm), c(1, 2))
+  # the step is pooled over the same zones as 2 SD
+  expect_equal(sort(sel@distributions$ppm_step), c(1.5, 2.5))
   expect_equal(sort(sel@distributions$mz_diff), c(0.001, 0.002))
   # peak widths take the scan minimum but not isolation, so row 5 counts
   expect_equal(sort(sel@distributions$width_seconds), c(10, 20, 30))
@@ -134,6 +139,16 @@ test_that("tolerance zone settings restrict only the tolerance distributions", {
     pm_config(ppm_cutoff = 1.5, tolerance_isolated = TRUE, tolerance_min_scans = 5L)
   )
   expect_equal(cut@distributions$ppm, 1)
+  # the cutoff reads 2 SD, not the step: row 2's step of 2.5 is not what drops it
+  cut_step <- aggregate_files(
+    pf, "f.mzML",
+    pm_config(ppm_cutoff = 2.2, tolerance_isolated = TRUE, tolerance_min_scans = 5L)
+  )
+  expect_equal(sort(cut_step@distributions$ppm_step), c(1.5, 2.5))
+  # under legacy the step is not measured
+  leg <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, legacy = TRUE))
+  expect_length(leg@distributions$ppm_step, 0L)
+  expect_equal(sort(leg@distributions$ppm), sort(zoi$ppm))
 })
 
 test_that("the scan minimum also applies to the zones matched for the shifts", {

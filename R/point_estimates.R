@@ -58,6 +58,14 @@
 #' taken from the measured values. Under `legacy` they arrive trimmed and the
 #' maximum is taken, which is what the original does.
 #'
+#' `max_ppm` is drawn from `ppm_step` outside `legacy`, each zone's largest step
+#' from its running mean m/z, which is what `CentWave`'s region-of-interest step
+#' tests (see `zoi_features()`). Under `legacy` it is drawn from `ppm`, the
+#' zones' 2 SD, as the original does. On the fasting study's negative-mode
+#' plasma lipids the 2 SD gave 4 where the step gave 5, and at 4 `CentWave` cut
+#' short the traces that wander: 5% fewer features repeated within 30% RSD
+#' across batches, with the known lipids unchanged.
+#'
 #' The instrument shifts give two estimates each. `max_mass_shift` and
 #' `max_rt_shift` are the maximum, which [to_xcms()] uses only for the grouping
 #' its `PeakGroupsParam` alignment anchors on. `align_mass_shift` and
@@ -110,8 +118,10 @@ point_estimates <- function(params) {
   } else {
     peakwidth <- c(NA_real_, NA_real_)
   }
+  # outside legacy, what centWave's ROI tests rather than 2 SD; see zoi_features()
+  ppm <- if (legacy) d$ppm else d$ppm_step
   list(
-    max_ppm = if (present(d$ppm)) ceiling(upper(d$ppm)) else NA_real_,
+    max_ppm = if (present(ppm)) ceiling(upper(ppm)) else NA_real_,
     max_mz_diff = if (present(d$mz_diff)) ceiling(upper(d$mz_diff) * 100) / 100 else NA_real_,
     min_noise = if (present(d$noise)) floor(min(d$noise)) else NA_real_,
     min_peak_scan = if (present(d$width_scans)) floor(min(d$width_scans)) else NA_real_,

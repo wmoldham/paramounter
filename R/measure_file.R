@@ -5,6 +5,7 @@
 # `vapply` FUN.VALUE that type-checks its column as it is built.
 ZOI_COLUMNS <- list(
   ppm = NA_real_,
+  ppm_step = NA_real_,
   mz_diff = NA_real_,
   width_seconds = NA_real_,
   width_scans = NA_integer_,
@@ -85,8 +86,9 @@ assemble_zoi <- function(rows) {
 #'
 #' @return A named list with `noise` (a numeric vector holding the noise cutoff
 #'   of each mass bin that contained signal) and `zoi` (a data frame with one row
-#'   per measured zone and columns `ppm`, `mz_diff`, `width_seconds`,
-#'   `width_scans`, `sn`, `height`, `reference_mz`, `apex_rt`, and `isolated`).
+#'   per measured zone and columns `ppm`, `ppm_step`, `mz_diff`,
+#'   `width_seconds`, `width_scans`, `sn`, `height`, `reference_mz`, `apex_rt`,
+#'   and `isolated`).
 #'
 #' @noRd
 measure_file <- function(mz, intensity, rtime, config = pm_config()) {
@@ -193,6 +195,7 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
       }
       rows[[n_rows]] <- list(
         ppm = features$ppm,
+        ppm_step = features$ppm_step,
         mz_diff = features$mz_diff,
         width_seconds = width_seconds,
         width_scans = features$width_scans,

@@ -1,11 +1,7 @@
 # test-universal_parameters.R
 
 full_dists <- function(...) {
-  base <- stats::setNames(
-    rep(list(numeric(0)), 9),
-    c("ppm", "mz_diff", "noise", "width_seconds", "width_scans",
-      "sn", "height", "mass_shift", "rt_shift")
-  )
+  base <- empty_distributions()
   utils::modifyList(base, list(...))
 }
 
@@ -16,7 +12,7 @@ test_that("the summary is computed from the distributions", {
   )
   s <- up@summary
   expect_s3_class(s, "data.frame")
-  expect_equal(nrow(s), 9L)
+  expect_equal(nrow(s), length(PM_QUANTITIES))
   ppm <- s[s$quantity == "ppm", ]
   expect_equal(ppm$n, 5L)
   expect_equal(ppm$min, 3)
@@ -53,7 +49,7 @@ test_that("provenance is stored and the config type is enforced", {
 
 test_that("an empty object is valid", {
   e <- universal_parameters()
-  expect_equal(nrow(e@summary), 9L)
+  expect_equal(nrow(e@summary), length(PM_QUANTITIES))
   expect_true(all(e@summary$n == 0L))
   expect_length(e@files, 0L)
 })
