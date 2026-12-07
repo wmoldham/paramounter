@@ -123,7 +123,7 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**16,268 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**16,293 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 

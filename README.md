@@ -238,6 +238,7 @@ property tabulates them, and `plot()` draws a histogram of each.
 | `sn` | signal-to-noise ratio |
 | `height` | peak intensity |
 | `mass_shift`, `rt_shift` | instrument drift between files |
+| `scan_interval` | each file’s mean MS1 scan interval |
 
 ## Converting to software parameters
 
@@ -258,6 +259,7 @@ alignment; the final grouping is measured on the aligned peaks instead
 |----|----|----|
 | `ppm_step` | `ppm` | `tolerance_quantile` |
 | `width_seconds` | `peakwidth` | `1 - tolerance_quantile` and `width_quantile` |
+| `scan_interval` | the floor of `peakwidth`’s lower bound, 12 scans | the median |
 | `mass_shift` | `binSize` for grouping before alignment | the largest value |
 | `rt_shift` | `bw` for grouping before alignment | the largest value |
 

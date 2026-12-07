@@ -14,7 +14,8 @@
   rounded up to 0.1 s: lipid negative mode 4 to 4.6 s, positive 6 to 9.5 s, urine
   9 to 33.9 s, each at scale 6. Tested at 4.5-5 s and 9-10 s, the lipids found
   8-13% more repeatable features with the known lipids integrated as well as
-  before, and urine at 34 s 53% more. The HILIC
+  before, and urine at 34 s 53% more, not by joining peaks: features holding
+  two peaks found apart at 9 s are 7% of its repeatable features. The HILIC
   polar arms, at 1.2 s per scan, keep their percentile (20 and 27 s), which lies
   above the floor and keeps their tailing peaks whole. The intervals are a new
   per-file distribution, `scan_interval`, marked at its median by `plot()`.
