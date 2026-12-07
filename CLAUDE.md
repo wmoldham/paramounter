@@ -162,8 +162,8 @@ hands the results to `aggregate_files()`.
   `estimate_noise()` → `find_zoi()` → `flag_isolated_zoi()` → per zone
   `collect_zoi_masses()` → `zoi_features()`, then, outside legacy,
   `zoi_base_width()` for the zone's width in seconds, where 5% of the height clears
-  `width_noise_margin` times the noise cutoff. Returns per-bin noise values and
-  a data frame with one row per measured zone.
+  `width_noise_margin` times the noise cutoff. Returns per-bin noise values,
+  a data frame with one row per measured zone, and the file's mean scan interval.
 - **`aggregate_files()`** (`R/aggregate_files.R`, not exported) pools across files:
   derives the ppm cutoff, filters zones, trims each distribution's outlier tail, and —
   with two or more files — runs `match_zoi_across_files()` → `estimate_instrument_shift()`
@@ -280,6 +280,7 @@ these, most reached through their own named parameter at the call site:
 | Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
 | Peak width in seconds | `measure_file()` | span of the mass walk, above noise | `zoi_base_width()`: base width at 5% of the apex, `NA` where the base is not reached |
 | `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `width_quantile` (0.9), rounded outwards |
+| xcms lower `peakwidth` floor | `xcms_values()`, `measure_file()`'s `scan_interval` | none; `scan_interval` empty | at least 12 × the median per-file mean MS1 scan interval, rounded up to 0.1 s |
 | Tolerance zones | `aggregate_files()` | every zone | `ppm`, `ppm_step`, `mz_diff`: isolated, >= `tolerance_min_scans` (default 5). Widths: >= `tolerance_min_scans`, isolated or not, measured and <= `isolation_gap` |
 | Width measurability | `measure_file()` | no such rule | base width `NA` where 5% of height < `width_noise_margin` (default 3) × the bin's noise cutoff |
 | centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
@@ -351,7 +352,12 @@ Two asymmetries in that table worth knowing:
   no natural cut. Its lower bound acts as a threshold: 4 s instead of 6 s took the
   narrowest lipids from 54-60% of their area integrated to 83-95%, at the price of
   splits that merging repairs. So it is drawn from the other end, at
-  `1 - tolerance_quantile`.
+  `1 - tolerance_quantile`. For xcms it has a floor as well, 12 MS1 scans
+  (proposal 10 (b3), 2026-12-07): `CentWave` turns the bound into a wavelet scale
+  per file, `round(lower / mean scan interval / 2)`, and below 6 the extra
+  wavelets only split peaks. Every data set lost 9-47% of its repeatable features
+  below 6, at 0.4-2.8 s per scan. The floor lives in `xcms_values()` because it
+  is `CentWave`'s; MS-DIAL and MZmine keep the quantile.
 
   A **threshold** — `noise`, `snthresh`, `min_peak_height`, `width_scans` — governs how
   many candidates *pass*. A permissive one only adds candidates, and QC and blank

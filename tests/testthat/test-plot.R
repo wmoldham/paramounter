@@ -44,13 +44,15 @@ test_that("the marks are the values the estimates are drawn from", {
   set.seed(3)
   d <- full_dists(
     ppm = runif(200, 1, 8), ppm_step = runif(200, 1, 12), width_seconds = runif(200, 4, 30),
-    noise = runif(200, 100, 5000), mass_shift = runif(10, 0.001, 0.01)
+    noise = runif(200, 100, 5000), mass_shift = runif(10, 0.001, 0.01), scan_interval = c(0.4, 0.5, 0.9)
   )
   up <- universal_parameters(distributions = d, files = c("a", "b"))
   m <- plot_marks(up)
   # outside legacy the step, which the ppm estimate is drawn from, takes the
   # panel of 2 SD
-  expect_named(m, c("ppm_step", "noise", "width_seconds", "mass_shift"))
+  expect_named(m, c("ppm_step", "noise", "width_seconds", "mass_shift", "scan_interval"))
+  # the median, which xcms's floor on the lower peak width is drawn from
+  expect_identical(m$scan_interval, c(median = 0.5))
   q95 <- function(v) stats::quantile(v, 0.95, names = FALSE)
   expect_equal(m$ppm_step, c(q95 = q95(d$ppm_step)))
   expect_equal(
@@ -78,7 +80,7 @@ test_that("the marks are the values the estimates are drawn from", {
     config = pm_config(legacy = TRUE)
   )
   # under legacy the step is never measured; here, given, it is still not drawn
-  expect_named(plot_marks(leg), c("ppm", "ppm_step", "noise", "width_seconds", "mass_shift"))
+  expect_named(plot_marks(leg), c("ppm", "ppm_step", "noise", "width_seconds", "mass_shift", "scan_interval"))
   expect_equal(plot_marks(leg)$ppm, c(max = max(d$ppm)))
   expect_equal(point_estimates(leg)$max_ppm, ceiling(max(d$ppm)))
   expect_equal(plot_marks(leg)$mass_shift, c(max = max(d$mass_shift)))

@@ -3,7 +3,7 @@
 # The universal quantities measured by a Paramounter analysis, in canonical order.
 PM_QUANTITIES <- c(
   "ppm", "ppm_step", "mz_diff", "noise", "width_seconds", "width_scans",
-  "sn", "height", "mass_shift", "rt_shift"
+  "sn", "height", "mass_shift", "rt_shift", "scan_interval"
 )
 
 #' An empty set of universal-parameter distributions
@@ -37,9 +37,11 @@ empty_distributions <- function() {
 #'   zone's largest step from its running mean m/z, in ppm, which outside
 #'   `legacy` sets the `ppm` estimate; empty under `legacy`), `noise`,
 #'   `width_seconds` and `width_scans` (peak width in seconds and in scans),
-#'   `sn`, `height`, `mass_shift` (Da), and `rt_shift` (seconds). A quantity
-#'   with no measurements, such as the shifts when only one file was analysed,
-#'   is an empty vector.
+#'   `sn`, `height`, `mass_shift` (Da), `rt_shift` (seconds), and
+#'   `scan_interval` (each file's mean MS1 scan interval in seconds, which
+#'   outside `legacy` floors [to_xcms()]'s lower `peakwidth` bound; empty under
+#'   `legacy`). A quantity with no measurements, such as the shifts when only
+#'   one file was analysed, is an empty vector.
 #' @param files Character vector of the files the parameters were measured from.
 #' @param config The [pm_config] used for the analysis.
 #'
@@ -151,7 +153,8 @@ method(print, universal_parameters) <- function(x, ...) {
 #'
 #' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
 #' its lower end: at `1 - tolerance_quantile` (`q5` by default), or its minimum
-#' under `legacy = TRUE`. Quantities with no measurements, such as the instrument
+#' under `legacy = TRUE`. The MS1 scan interval is marked at its median, the
+#' value [to_xcms()]'s floor on the lower bound is drawn from. Quantities with no measurements, such as the instrument
 #' shifts when only one file was analysed, are omitted. The parameters
 #' themselves are derived from the marked values, rounded (and padded, under
 #' `legacy`); the exact per-software values come from [to_xcms()],
@@ -193,7 +196,8 @@ method(plot, universal_parameters) <- function(x, y, ...) {
     sn = "signal / noise",
     height = "peak height (log10)",
     mass_shift = "mass shift (Da)",
-    rt_shift = "RT shift (s)"
+    rt_shift = "RT shift (s)",
+    scan_interval = "MS1 scan interval (s)"
   )
 
   n <- length(marks)
@@ -232,7 +236,7 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 #'
 #' The value each point estimate is drawn from, as listed in the `plot()` method:
 #' the minimum of a threshold, the maximum of an instrument shift (with, outside
-#' `legacy`, its alignment tolerance), and the upper
+#' `legacy`, its alignment tolerance), the median scan interval, and the upper
 #' end of a tolerance as `point_estimates()` takes it, through the same
 #' `tolerance_upper()`, with the lower peak-width bound through `width_lower()`.
 #' Separate from the plot so the marks can be tested.
@@ -241,8 +245,8 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 #'
 #' @return A named list with one element per non-empty quantity, in
 #'   `PM_QUANTITIES` order: a numeric vector of marks named by their labels
-#'   (`"min"`, `"max"`, or `"q95"`, `"q5"` and `"q90"` for the default
-#'   `tolerance_quantile` and `width_quantile`).
+#'   (`"min"`, `"max"`, `"median"`, or `"q95"`, `"q5"` and `"q90"` for the
+#'   default `tolerance_quantile` and `width_quantile`).
 #' @noRd
 plot_marks <- function(x) {
   d <- x@distributions
@@ -273,6 +277,7 @@ plot_marks <- function(x) {
         if (!x@config@legacy) upper(),
         stats::setNames(shift_anchor(v, x@config), label(c(max = x@config@trim)))
       ),
+      scan_interval = c(median = stats::median(v)),
       c(min = min(v))
     )
   })

@@ -279,6 +279,18 @@ known compound better. The lower bound does matter. At 4 seconds instead of 6, t
 integrated to 83-95% of their area instead of 54-60%, while wide peaks split into
 pieces that kept their area between them, which merging neighbouring peaks repairs.
 
+For xcms the lower bound is also at least 12 MS1 scans: twelve times the median of
+each file's mean scan interval, rounded up to 0.1 seconds. `CentWave` works in scans.
+It turns the lower bound into its smallest wavelet scale, the bound over the scan
+interval, halved and rounded, and below a scale of 6 the extra small wavelets only
+split peaks. Every data set checked lost repeatable features there, whatever its
+scan rate: plasma lipids at 0.4 and 0.8 seconds per MS1 scan lost 9% and 11% of the
+features repeating within 30% RSD, HILIC metabolites at 1.2 seconds 22-24%, and the
+urine Q-TOF data at 2.8 seconds 35%. On those lipids the floor raises the bound from
+4 to 4.6 seconds and from 6 to 9.5, and on the urine data from 9 to 33.9. The HILIC
+percentiles, 20 and 27 seconds, already lie above it, which keeps their tailing peaks
+whole. MS-DIAL and MZmine keep the percentile.
+
 Under `legacy = TRUE` the bounds are the original's: the smallest width rounded up
 plus 4 and the largest rounded up plus 5. Its special case for broad peaks applies
 too: when the largest width exceeds 35 seconds and peaks are tall relative to their
@@ -557,7 +569,7 @@ implementation or reproduces it exactly.
 | matching peaks across files | takes the closest candidate | takes the first candidate in the window |
 | mass tolerances | a quantile of the distribution | the largest value measured |
 | `ppm` drawn from | the largest step from the running mean | two standard deviations |
-| `peakwidth` | the 5th and 90th percentiles | smallest + 4 to largest + 5 seconds |
+| `peakwidth` | the 5th and 90th percentiles, and for xcms at least 12 MS1 scans | smallest + 4 to largest + 5 seconds |
 | zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
 | very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
 | peak edges for xcms (`integrate`) | `2`, on the raw trace, which keeps tails | `1`, on the wavelet |

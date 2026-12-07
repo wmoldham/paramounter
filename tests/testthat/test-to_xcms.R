@@ -89,6 +89,39 @@ test_that("the wide-peak branch and its magic constants apply only under legacy"
   )
 })
 
+test_that("xcms's lower peak width is at least 12 MS1 scans", {
+  set.seed(21)
+  # base widths whose 5th percentile is about 4 s
+  d <- full_dists(
+    ppm = runif(80, 1, 8), noise = runif(80, 100, 5000), width_seconds = c(rep(4.2, 10), runif(70, 6, 60)),
+    width_scans = sample(3:40, 80, TRUE), sn = runif(80, 3, 50), height = runif(80, 1e4, 1e6)
+  )
+  make <- function(interval, legacy = FALSE) {
+    universal_parameters(
+      distributions = utils::modifyList(d, list(scan_interval = interval)),
+      files = paste0("f", seq_along(interval)),
+      config = pm_config(legacy = legacy)
+    )
+  }
+  q05 <- point_estimates(make(numeric(0)))$peakwidth[1]
+  expect_identical(q05, 4)
+  # the median file's interval, 12 scans, rounded up to 0.1 s: lipid neg's 0.374 s
+  expect_identical(xcms_values(make(c(0.35, 0.374, 0.39)))$peakwidth[1], 4.5)
+  # on the grid already, not pushed a step up by floating-point error
+  expect_identical(xcms_values(make(rep(0.5, 3)))$peakwidth[1], 6)
+  # above the floor the percentile stands: 12 x 0.25 s is 3 s
+  expect_identical(xcms_values(make(rep(0.25, 3)))$peakwidth[1], q05)
+  # the upper bound does not move
+  expect_identical(xcms_values(make(rep(0.5, 3)))$peakwidth[2], point_estimates(make(numeric(0)))$peakwidth[2])
+  # the floor is CentWave's: MS-DIAL and MZmine keep the percentile
+  expect_identical(point_estimates(make(rep(0.5, 3)))$peakwidth[1], q05)
+  # the original has no floor, even given an interval
+  legacy <- point_estimates(make(numeric(0), legacy = TRUE))$peakwidth
+  expect_identical(xcms_values(make(rep(0.5, 3), legacy = TRUE))$peakwidth, legacy)
+  # a floor at or over the upper bound is an error naming both
+  expect_error(xcms_values(make(rep(6, 3))), "72 s, reaches its upper bound")
+})
+
 test_that("the upper peak width follows width_quantile, the lower tolerance_quantile", {
   set.seed(12)
   d <- full_dists(

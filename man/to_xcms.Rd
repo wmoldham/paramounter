@@ -57,11 +57,33 @@ prefilter intensity are the rounded-down minimum noise; the prefilter peak count
 rounded-down minimum peak width in scans; \code{snthresh} is the minimum
 signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.9
 quantiles of the peaks' base widths, at 5\% of the apex (by default; see
-\link{pm_config}'s \code{tolerance_quantile} and \code{width_quantile}). Under \code{legacy = TRUE} the range comes
+\link{pm_config}'s \code{tolerance_quantile} and \code{width_quantile}), with the lower
+bound raised to at least 12 MS1 scans (below). Under \code{legacy = TRUE} the range comes
 from the original's width, the span above noise, with its padding and its
 wide-peak adjustment.
 }
 \details{
+The lower bound is at least 12 MS1 scans: twelve times the median across
+files of each file's mean scan interval, rounded up to 0.1 s. \code{CentWave}
+works in scans, not seconds. It turns the lower bound into its smallest
+wavelet scale, \code{round(lower / mean(diff(rtime)) / 2)}, and asks every
+region of interest for \code{max(4, scale - 2)} points. Below scale 6 that
+minimum is already at 4, so a smaller bound only adds smaller wavelets,
+which split peaks. Twelve scans is the middle of the band that rounds to 6.
+Across 0.4-2.8 s per scan, in both chromatographies, every data set checked
+found fewer features repeating within 30\% RSD below scale 6: 9\% fewer on
+reversed-phase plasma lipids in negative mode (Orbitrap, 4 s against
+4.5 s), 11\% in positive mode (6 s against 9-10 s), 22-24\% on HILIC polar
+metabolites (9 s against 14-17 s), and 35\% on the shipped urine Q-TOF data,
+whose 2.8 s cycle puts its 5th percentile at 3.4 scans (9 s against 34 s).
+Known lipids were integrated as well as before: the 10th percentile of the
+share of their area in one peak went from 0.69 to 0.70 in negative mode and
+did not move in positive. Where the 5th percentile already lies above the
+floor it is kept. On HILIC it does (20-28 s), and lower bounds of 12-15 s,
+10-13 scans, cut the tail off 17-29\% of negative-mode known metabolites,
+against 9\% at 19 s. The floor is \code{CentWave}'s, so MS-DIAL and MZmine keep
+the percentile. It is not applied under \code{legacy = TRUE}.
+
 \code{integrate} is \code{2}: \code{CentWave} places each peak's edges on the raw trace,
 where \code{1} places them by descending the wavelet coefficients. With \code{1}, a
 tailing peak loses its tail. On HILIC polar metabolites (Orbitrap, merged

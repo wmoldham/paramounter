@@ -72,6 +72,10 @@ assemble_zoi <- function(rows) {
 #' was at or under the floor beside it, and 0.92-1.00 from three times above
 #' it. The check comes first so the walk is skipped where it would be discarded.
 #'
+#' It also returns the file's mean MS1 scan interval, `mean(diff(rtime))`, the
+#' number `CentWave` divides `peakwidth` by to turn it into wavelet scales.
+#' Outside `legacy` its median across files floors [to_xcms()]'s lower bound.
+#'
 #' The mass-trace outlier settings, `min_points` and `fence` of
 #' `collect_zoi_masses()`, are left at their defaults and are not exposed on
 #' [pm_config].
@@ -85,10 +89,11 @@ assemble_zoi <- function(rows) {
 #'   `pm_config()`).
 #'
 #' @return A named list with `noise` (a numeric vector holding the noise cutoff
-#'   of each mass bin that contained signal) and `zoi` (a data frame with one row
+#'   of each mass bin that contained signal), `zoi` (a data frame with one row
 #'   per measured zone and columns `ppm`, `ppm_step`, `mz_diff`,
 #'   `width_seconds`, `width_scans`, `sn`, `height`, `reference_mz`, `apex_rt`,
-#'   and `isolated`).
+#'   and `isolated`), and `scan_interval` (the mean interval between scans in
+#'   seconds, `NaN` for a single scan).
 #'
 #' @noRd
 measure_file <- function(mz, intensity, rtime, config = pm_config()) {
@@ -210,6 +215,7 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
 
   list(
     noise = noise_values[seq_len(n_noise)],
-    zoi = assemble_zoi(rows[seq_len(n_rows)])
+    zoi = assemble_zoi(rows[seq_len(n_rows)]),
+    scan_interval = mean(diff(rtime))
   )
 }

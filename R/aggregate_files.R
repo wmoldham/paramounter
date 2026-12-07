@@ -58,6 +58,9 @@ compute_ppm_cutoff <- function(ppm, trim, quantile) {
 #' quantile is taken from the measured values, and only the thresholds are
 #' trimmed.
 #'
+#' Outside `legacy` it also collects each file's mean MS1 scan interval into
+#' `scan_interval`.
+#'
 #' Given two or more files it also derives each file's clean zones, meaning those
 #' that survived the cutoff and were flagged isolated (and, outside legacy, are
 #' at least `tolerance_min_scans` wide), and runs `match_zoi_across_files()` then
@@ -65,7 +68,8 @@ compute_ppm_cutoff <- function(ppm, trim, quantile) {
 #' distributions.
 #'
 #' @param per_file List with one element per file, each the list returned by the
-#'   per-file measurement step (with numeric `noise` and a data frame `zoi`).
+#'   per-file measurement step (with numeric `noise` and a data frame `zoi`,
+#'   and optionally `scan_interval`).
 #' @param files Character vector of the file paths, one per element of
 #'   `per_file`.
 #' @param config The [pm_config] giving the analysis settings.
@@ -163,6 +167,12 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   distributions$width_scans <- as.numeric(trim_distribution(kept$width_scans, trim, "high"))
   distributions$sn <- trim_distribution(kept$sn, trim, "low")
   distributions$height <- trim_distribution(kept$height, trim, "low")
+  # one per file, for the 12-scan floor on xcms's lower peakwidth bound; see
+  # xcms_values(). The original has no such floor.
+  if (!config@legacy) {
+    interval <- as.numeric(unlist(lapply(per_file, `[[`, "scan_interval")))
+    distributions$scan_interval <- interval[is.finite(interval)]
+  }
 
   if (length(per_file) > 1L) {
     # The shifts are tolerances too (they set grouping `binSize` and `bw` from

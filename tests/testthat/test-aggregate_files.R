@@ -66,8 +66,10 @@ test_that("aggregate_files reproduces part 1 + part 2 across multi-file data", {
     up <- aggregate_files(per_file, fn, legacy)
     a <- orig_aggregate(per_file)
     for (q in names(a)) expect_equal(sort(up@distributions[[q]]), sort(as.numeric(a[[q]])))
-    # the step from the running mean is new method, never measured under legacy
+    # the step from the running mean is new method, never measured under legacy,
+    # and so is the scan-interval floor
     expect_length(up@distributions$ppm_step, 0L)
+    expect_length(up@distributions$scan_interval, 0L)
   }
 })
 
@@ -88,6 +90,11 @@ test_that("aggregate_files honours a manual cutoff and handles a single file", {
   up_manual <- aggregate_files(list(pf), "a.mzML", pm_config(ppm_cutoff = 3))
   expect_true(all(up_manual@distributions$ppm < 3))
   up1 <- aggregate_files(list(pf), "a.mzML")
+  # one interval per file, outside legacy
+  expect_identical(up1@distributions$scan_interval, 6)
+  pf2 <- pf
+  pf2$scan_interval <- 3
+  expect_identical(aggregate_files(list(pf, pf2), c("a.mzML", "b.mzML"))@distributions$scan_interval, c(6, 3))
   expect_length(up1@distributions$mass_shift, 0L)
   expect_length(up1@distributions$rt_shift, 0L)
   expect_true(S7::S7_inherits(up1, universal_parameters))

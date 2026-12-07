@@ -182,8 +182,11 @@ test_that("measure_file returns the documented structure", {
   mz[[1]] <- c(mz[[1]], 200.001); intn[[1]] <- c(intn[[1]], 500)
   mz[[2]] <- c(mz[[2]], 200.548); intn[[2]] <- c(intn[[2]], 500)
   for (s in seq_len(n)) { o <- order(mz[[s]]); mz[[s]] <- mz[[s]][o]; intn[[s]] <- intn[[s]][o] }
-  res <- measure_file(mz, intn, seq(0, by = 6, length.out = n))
-  expect_named(res, c("noise", "zoi"))
+  rt <- cumsum(c(0, rep(c(5.5, 6.5), length.out = n - 1)))
+  res <- measure_file(mz, intn, rt)
+  expect_named(res, c("noise", "zoi", "scan_interval"))
+  # the mean interval CentWave divides peakwidth by
+  expect_identical(res$scan_interval, mean(diff(rt)))
   expect_type(res$noise, "double")
   expect_s3_class(res$zoi, "data.frame")
   expect_named(res$zoi, c("ppm", "ppm_step", "mz_diff", "width_seconds", "width_scans", "sn", "height", "reference_mz", "apex_rt", "isolated"))

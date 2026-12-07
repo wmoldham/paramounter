@@ -2,6 +2,26 @@
 
 ## Changed
 
+* **`to_xcms()`'s lower `peakwidth` bound is at least 12 MS1 scans.** `CentWave`
+  works in scans: it turns the lower bound into its smallest wavelet scale,
+  `round(lower / mean(diff(rtime)) / 2)` in each file, and below a scale of 6 the
+  extra small wavelets only split peaks. Set by the 5th percentile of base widths
+  alone, the bound landed below 6 on the fasting plasma lipids (scale 5 in
+  negative mode at 0.37 s per MS1 scan, 4 in positive at 0.78 s) and on the urine
+  Q-TOF data (2, at 2.8 s), and each found fewer features repeating within 30%
+  RSD than at scale 6: 9%, 11% and 35% fewer. The bound is now the larger of that
+  percentile and twelve times the median of each file's mean MS1 scan interval,
+  rounded up to 0.1 s: lipid negative mode 4 to 4.6 s, positive 6 to 9.5 s, urine
+  9 to 33.9 s, each at scale 6. Tested at 4.5-5 s and 9-10 s, the lipids found
+  8-13% more repeatable features with the known lipids integrated as well as
+  before, and urine at 34 s 53% more. The HILIC
+  polar arms, at 1.2 s per scan, keep their percentile (20 and 27 s), which lies
+  above the floor and keeps their tailing peaks whole. The intervals are a new
+  per-file distribution, `scan_interval`, marked at its median by `plot()`.
+  MS-DIAL and MZmine keep the percentile, and `legacy = TRUE` measures no
+  interval and applies no floor. A `universal_parameters` saved by an earlier
+  version has no `scan_interval` and gets no floor: run `paramounter()` again.
+
 * **`ppm` is drawn from what `CentWave` tests: each zone's largest step from its
   running mean.** `CentWave` adds a centroid to a trace only if it lies within
   `ppm` of the mean m/z of the centroids before it, and closes the trace at the

@@ -17,9 +17,11 @@ tolerance in ppm and absolute in Da, each zone's 2 SD), \code{ppm_step} (each
 zone's largest step from its running mean m/z, in ppm, which outside
 \code{legacy} sets the \code{ppm} estimate; empty under \code{legacy}), \code{noise},
 \code{width_seconds} and \code{width_scans} (peak width in seconds and in scans),
-\code{sn}, \code{height}, \code{mass_shift} (Da), and \code{rt_shift} (seconds). A quantity
-with no measurements, such as the shifts when only one file was analysed,
-is an empty vector.}
+\code{sn}, \code{height}, \code{mass_shift} (Da), \code{rt_shift} (seconds), and
+\code{scan_interval} (each file's mean MS1 scan interval in seconds, which
+outside \code{legacy} floors \code{\link[=to_xcms]{to_xcms()}}'s lower \code{peakwidth} bound; empty under
+\code{legacy}). A quantity with no measurements, such as the shifts when only
+one file was analysed, is an empty vector.}
 
 \item{files}{Character vector of the files the parameters were measured from.}
 

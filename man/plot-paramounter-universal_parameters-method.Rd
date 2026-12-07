@@ -38,7 +38,8 @@ the alignment tolerances of \code{\link[=to_msdial]{to_msdial()}} and \code{\lin
 
 Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at
 its lower end: at \code{1 - tolerance_quantile} (\code{q5} by default), or its minimum
-under \code{legacy = TRUE}. Quantities with no measurements, such as the instrument
+under \code{legacy = TRUE}. The MS1 scan interval is marked at its median, the
+value \code{\link[=to_xcms]{to_xcms()}}'s floor on the lower bound is drawn from. Quantities with no measurements, such as the instrument
 shifts when only one file was analysed, are omitted. The parameters
 themselves are derived from the marked values, rounded (and padded, under
 \code{legacy}); the exact per-software values come from \code{\link[=to_xcms]{to_xcms()}},
