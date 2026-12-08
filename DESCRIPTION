@@ -17,7 +17,7 @@ Description: Measures universal liquid chromatography-mass spectrometry
     files is enough. Implements the method of Guo and Huan (2022)
     <doi:10.1021/acs.analchem.1c04758>.
 License: MIT + file LICENSE
-URL: https://github.com/wmoldham/paramounter
+URL: https://github.com/wmoldham/paramounter, https://wmoldham.github.io/paramounter/
 BugReports: https://github.com/wmoldham/paramounter/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

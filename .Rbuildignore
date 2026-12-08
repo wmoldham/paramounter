@@ -3,5 +3,8 @@
 ^LICENSE\.md$
 ^README\.Rmd$
 ^\.claude$
-^CLAUDE\.md$
 ^reference$
+^\.github$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$

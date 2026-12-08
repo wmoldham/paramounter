@@ -385,11 +385,27 @@ only top-level construction needs `@include`.
 
 The measurement and translation layers are complete and verified, `DESCRIPTION` and the
 README are written, and `README.Rmd` knits the demo-data workflow end to end. What
-remains:
+remains: field-validating the MS-DIAL and MZmine exports in the programs themselves,
+and checking that each of their tolerances is the quantity that program tests.
 
-1. **pkgdown site + CI** (GitHub Actions), if wanted. Note the constraint before
-   starting: `README.Rmd` has two live chunks that run the real pipeline, so any job
-   that knits it pulls the 61 MB committed data and the full Bioconductor stack.
+### CI and the site (2026-12-07)
+
+- `.github/workflows/R-CMD-check.yaml` runs `R CMD check` on Ubuntu, R release, on
+  every push to `main`, every pull request, and on the 1st of each month. The monthly
+  run is the point: it catches a Bioconductor, `xcms` or `Spectra` release that breaks
+  the package with no change here. GitHub disables scheduled runs after 60 days
+  without a commit; re-enable them on the Actions tab.
+- `.github/workflows/pkgdown.yaml` builds the site on every push and pull request and
+  deploys it from `main` to the `gh-pages` branch, served at
+  <https://wmoldham.github.io/paramounter/>. Neither workflow knits `README.Rmd`: the
+  site uses the committed `README.md`, so re-knit and commit it when the output moves.
+- pkgdown renders every `.md` in the package root as a public page, with no setting to
+  exclude one. That is why this file lives at `.claude/CLAUDE.md`, not the root; do
+  not move it back.
+- `_pkgdown.yml` loads mermaid from a CDN in the page header to draw the README's
+  flowchart, which GitHub draws natively and pkgdown shows as code.
+- Preview the site locally with `pkgdown::build_site()` (pandoc as for the README)
+  and serve `docs/` over http; a `file://` preview cannot load mermaid.
 
 **Decided against — do not revisit without new information:**
 
