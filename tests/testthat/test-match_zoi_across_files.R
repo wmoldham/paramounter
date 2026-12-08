@@ -15,12 +15,10 @@ test_that("a feature absent from any file is dropped", {
   expect_equal(r$rt, matrix(c(500, 505), 1))
 })
 
-test_that("a crowded window takes the first candidate in legacy mode and the nearest otherwise", {
+test_that("a crowded window takes the nearest candidate, not the first", {
   f1 <- df(200.000, 500)
   f2 <- df(c(200.010, 200.002), c(520, 505)) # far candidate listed before near candidate
-  legacy <- match_zoi_across_files(list(f1, f2), legacy_first_match = TRUE)
-  nearest <- match_zoi_across_files(list(f1, f2), legacy_first_match = FALSE)
-  expect_equal(legacy$mz, matrix(c(200.000, 200.010), 1))
+  nearest <- match_zoi_across_files(list(f1, f2))
   expect_equal(nearest$mz, matrix(c(200.000, 200.002), 1))
 })
 
@@ -58,71 +56,6 @@ test_that("column names are taken from the list names", {
   expect_identical(colnames(r$rt), c("a", "b"))
 })
 
-test_that("legacy mode matches the original algorithm across random datasets", {
-  orig_match <- function(zoi_list, mz_tol = 0.015, rt_tol = 30) {
-    nf <- length(zoi_list)
-    f1 <- zoi_list[[1]]
-    f2 <- zoi_list[[2]]
-    align <- list()
-    for (i in seq_len(nrow(f1))) {
-      temp <- f2[
-        f2$mz >= f1$mz[i] - mz_tol & f2$mz <= f1$mz[i] + mz_tol &
-          f2$rt >= f1$rt[i] - rt_tol & f2$rt <= f1$rt[i] + rt_tol, ,
-        drop = FALSE
-      ]
-      if (nrow(temp) > 0) {
-        align[[length(align) + 1]] <- list(mz = c(f1$mz[i], temp$mz[1]), rt = c(f1$rt[i], temp$rt[1]))
-      }
-    }
-    if (nf >= 3) {
-      for (k in 3:nf) {
-        fk <- zoi_list[[k]]
-        na <- list()
-        for (a in align) {
-          temp <- fk[
-            fk$mz >= a$mz[1] - mz_tol & fk$mz <= a$mz[1] + mz_tol &
-              fk$rt >= a$rt[1] - rt_tol & fk$rt <= a$rt[1] + rt_tol, ,
-            drop = FALSE
-          ]
-          if (nrow(temp) > 0) {
-            na[[length(na) + 1]] <- list(mz = c(a$mz, temp$mz[1]), rt = c(a$rt, temp$rt[1]))
-          }
-        }
-        align <- na
-      }
-    }
-    if (length(align) == 0) {
-      return(list(mz = matrix(numeric(0), 0, nf), rt = matrix(numeric(0), 0, nf)))
-    }
-    list(
-      mz = do.call(rbind, lapply(align, `[[`, "mz")),
-      rt = do.call(rbind, lapply(align, `[[`, "rt"))
-    )
-  }
-  make_files <- function(n_files, n_true, n_noise) {
-    true_mz <- sort(runif(n_true, 100, 900))
-    true_rt <- runif(n_true, 30, 1500)
-    present <- matrix(runif(n_true * n_files) < 0.8, n_true, n_files)
-    present[, 1] <- TRUE
-    lapply(seq_len(n_files), function(f) {
-      d <- data.frame(
-        mz = c(true_mz[present[, f]] + rnorm(sum(present[, f]), 0, 0.002), runif(n_noise, 100, 900)),
-        rt = c(true_rt[present[, f]] + rnorm(sum(present[, f]), 0, 8), runif(n_noise, 30, 1500))
-      )
-      d[sample(nrow(d)), , drop = FALSE]
-    })
-  }
-  set.seed(41)
-  for (rep in 1:300) {
-    fl <- make_files(sample(2:5, 1), sample(5:40, 1), sample(0:15, 1))
-    # orig_match takes temp$mz[1], the first candidate in the window
-    a <- orig_match(fl)
-    b <- match_zoi_across_files(fl, legacy_first_match = TRUE)
-    expect_equal(unname(b$mz), unname(a$mz))
-    expect_equal(unname(b$rt), unname(a$rt))
-  }
-})
-
 test_that("the list structure is validated", {
   expect_error(match_zoi_across_files(df(1, 1)), "list of data frames")
   expect_error(match_zoi_across_files(list(df(1, 1))), "at least two")
@@ -140,6 +73,4 @@ test_that("scalar arguments are validated", {
   expect_error(match_zoi_across_files(ok, mz_tol = 0), "positive")
   expect_error(match_zoi_across_files(ok, mz_tol = -1), "positive")
   expect_error(match_zoi_across_files(ok, rt_tol = c(1, 2)), "single")
-  expect_error(match_zoi_across_files(ok, legacy_first_match = NA), "TRUE or FALSE")
-  expect_error(match_zoi_across_files(ok, legacy_first_match = 1), "TRUE or FALSE")
 })

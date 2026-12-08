@@ -40,10 +40,10 @@ test_that("provenance is stored and the config type is enforced", {
   up <- universal_parameters(
     distributions = full_dists(),
     files = c("a.mzML", "b.mzML"),
-    config = pm_config(legacy = FALSE)
+    config = pm_config(ppm_cutoff = 20)
   )
   expect_identical(up@files, c("a.mzML", "b.mzML"))
-  expect_false(up@config@legacy)
+  expect_equal(up@config@ppm_cutoff, 20)
   expect_true(S7::S7_inherits(up@config, pm_config))
 })
 

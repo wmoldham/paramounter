@@ -4,31 +4,23 @@ full_dists <- function(...) utils::modifyList(
   empty_distributions(),
   list(...))
 
-test_that("to_msdial reproduces the original MS-DIAL values", {
-  orig <- function(d, multi) {
-    # default config, so mz_diff and the shifts are tolerances and take the 0.95
-    # quantile
-    tq <- function(x) stats::quantile(x, 0.95, names = FALSE)
-    mzd <- ceiling(tq(d$mz_diff) * 100) / 100
-    ph <- floor(min(d$height)); ps <- floor(min(d$width_scans))
-    # outside legacy the alignment tolerances are rounded up to four decimals
-    up4 <- function(x) ceiling(x * 1e4 - 1e-9) / 1e4
-    if (multi) c(round(c(mzd, ph, mzd, ps), 3), up4(c(tq(d$mass_shift), tq(d$rt_shift) / 60))) else round(c(mzd, ph, mzd, ps), 3)
-  }
-  set.seed(11)
-  for (rep in 1:200) {
-    multi <- sample(c(TRUE, FALSE), 1); n <- sample(40:120, 1)
-    d <- full_dists(mz_diff = runif(n, 0.001, 0.01), height = runif(n, 1e4, 1e6), width_scans = sample(3:40, n, TRUE),
-                    mass_shift = if (multi) runif(sample(5:30, 1), 0.001, 0.01) else numeric(0),
-                    rt_shift = if (multi) runif(sample(5:30, 1), 1, 30) else numeric(0))
-    up <- universal_parameters(distributions = d, files = if (multi) c("a", "b") else "a")
-    tbl <- to_msdial(up)
-    expect_equal(tbl$value, orig(d, multi))
-    expect_equal(nrow(tbl), if (multi) 6L else 4L)
-  }
+test_that("to_msdial turns known distributions into known settings", {
+  d <- full_dists(
+    mz_diff = (0:100 + 0.5) * 2e-4, height = c(1234.5, 5000), width_scans = c(3, 5, 9),
+    mass_shift = (1:100) * 1e-5, rt_shift = (1:100) / 10
+  )
+  tbl <- to_msdial(universal_parameters(distributions = d, files = c("a", "b")))
+  # MS1 tolerance and slice width: the 95th percentile of mz_diff, 0.0191 Da,
+  # rounded up to 0.01 Da. Height and scans: the minimum, rounded down.
+  # Alignment: the 95th percentiles of the shifts, 0.0009505 Da and 9.505 s
+  # (0.1584 min), rounded up to four decimals.
+  expect_equal(tbl$value, c(0.02, 1234, 0.02, 3, 0.001, 0.1585))
+  # without shifts, which take two files, there are no alignment rows
+  one <- utils::modifyList(d, list(mass_shift = numeric(0), rt_shift = numeric(0)))
+  expect_equal(to_msdial(universal_parameters(distributions = one, files = "a"))$value, c(0.02, 1234, 0.02, 3))
 })
 
-test_that("the alignment tolerances are the shift quantile, the maximum under legacy", {
+test_that("the alignment tolerances are the shift quantile, not the maximum", {
   set.seed(13)
   d <- full_dists(
     mz_diff = runif(50, 0.001, 0.01),
@@ -46,9 +38,9 @@ test_that("the alignment tolerances are the shift quantile, the maximum under le
   near <- function(got, want) all(got >= want & got - want < 1e-4)
   expect_true(near(align(pm_config()), c(q(d$mass_shift), q(d$rt_shift) / 60)))
   expect_true(near(align(pm_config(tolerance_quantile = 0.5)), c(stats::median(d$mass_shift), stats::median(d$rt_shift) / 60)))
-  # one far-off feature sets the legacy tolerance alone
-  expect_equal(align(pm_config(legacy = TRUE)), round(c(0.009, 40 / 60), 3))
-  # xcms's anchor grouping reads the maximum after the original's 3% trim, which
+  # a maximum would be set by the one far-off feature alone
+  expect_true(all(align(pm_config()) < c(0.009, 40 / 60)))
+  # xcms's anchor grouping reads the maximum after a 3% trim, which
   # here drops the far-off feature: 31 values, 30 kept
   expect_equal(
     point_estimates(universal_parameters(distributions = d, files = c("a", "b")))$max_mass_shift,
@@ -68,7 +60,7 @@ test_that("to_msdial validates and can write a file", {
   expect_equal(nrow(utils::read.csv(f)), 4L)
 })
 
-test_that("small alignment tolerances keep their value outside legacy", {
+test_that("small alignment tolerances keep their value", {
   d <- full_dists(
     mz_diff = rep(0.005, 10),
     height = rep(1e5, 10),
@@ -81,5 +73,4 @@ test_that("small alignment tolerances keep their value outside legacy", {
   }
   # 1.29 mDa used to print as 0.001; 0.1 min, already on the grid, stays put
   expect_equal(align(pm_config()), c(0.0013, 0.1))
-  expect_equal(align(pm_config(legacy = TRUE)), c(0.001, 0.1))
 })

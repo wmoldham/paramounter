@@ -4,18 +4,17 @@
 #'
 #' Slices the m/z axis into fixed-width bins and groups every peak from every
 #' scan into its bin, the first step of extracting per-bin chromatograms. Each
-#' peak is placed in the half-open bin `[low, high)` that contains it, matching
-#' the original Paramounter binning. Bins that receive no peaks are omitted.
+#' peak is placed in the half-open bin `[low, high)` that contains it. Bins that
+#' receive no peaks are omitted.
 #'
-#' Unlike the original implementation, which rescans every peak for every bin,
-#' this assigns each peak to its bin once, so the cost grows with the number of
+#' Each peak is assigned to its bin once, so the cost grows with the number of
 #' peaks rather than with bins times scans. Reconstruct a single bin's per-scan
 #' traces with `assemble_bin_traces()`.
 #'
-#' The bin edges are `seq(min(mz), max(mz), by = bin_width)`, as in the original.
-#' A peak on or above the final edge falls outside every bin and is dropped. The
-#' final edge is the last whole `bin_width` step at or below the highest peak, so
-#' any peaks past it are lost, as in the original.
+#' The bin edges are `seq(min(mz), max(mz), by = bin_width)`. A peak on or above
+#' the final edge falls outside every bin and is dropped. The final edge is the
+#' last whole `bin_width` step at or below the highest peak, so any peaks past it
+#' are lost.
 #'
 #' @param mz_list List with one element per scan, each a numeric vector of the
 #'   m/z values in that scan (possibly empty). Elements must be finite.

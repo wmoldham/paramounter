@@ -5,26 +5,25 @@
 #' Converts the mass trace and scan boundaries of one zone of interest (as
 #' produced by `collect_zoi_masses()`) into the per-ZOI measurements that feed
 #' the universal parameters: relative mass tolerance (ppm), absolute mass
-#' tolerance (Da), peak width in seconds and in scans, signal-to-noise ratio,
-#' and peak height. The width in seconds is the original's, the span of the mass
-#' walk; outside `legacy`, `measure_file()` replaces it with the base width from
-#' `zoi_base_width()`. One validity filter is applied first, matching the original
-#' Paramounter workflow: the mass vector must contain between `min_masses` and
-#' `max_masses` values. The original's second filter, the ppm cutoff, is applied
-#' later in `aggregate_files()`, because the cutoff is derived from the pooled
-#' ppm values of every zone measured here.
+#' tolerance (Da), peak width in scans, signal-to-noise ratio, and peak height.
+#' The width in seconds is measured separately, as the base width, by
+#' `zoi_base_width()`. One validity filter is applied first: the mass vector must
+#' contain between `min_masses` and `max_masses` values, which drops single-point
+#' spikes and runs merged with a neighbour. The ppm cutoff is applied later, in
+#' `aggregate_files()`, because it is derived from the pooled ppm values of every
+#' zone measured here.
 #'
 #' The relative mass tolerance is `sd_range * sd(masses) / reference_mz * 1e6`
 #' and the absolute tolerance is `sd_range * sd(masses)`. Both describe the mass
 #' fluctuation across the peak, scaled by `sd_range` (default `2`). The
 #' signal-to-noise ratio is
 #' `(apex_intensity - noise_mean) / noise_sd`; when `noise_sd` is zero it is
-#' infinite, as in the original.
+#' infinite.
 #'
 #' `ppm_step` is the zone's largest step from the running mean, the quantity
-#' `CentWave`'s region-of-interest step tests, and outside `legacy` the one the
-#' `ppm` estimate is drawn from (`point_estimates()`); `ppm` itself stays the
-#' original's 2 SD, which sets the ppm cutoff. `CentWave` (xcms `src/mzROI.c`)
+#' `CentWave`'s region-of-interest step tests, and the one the `ppm` estimate
+#' is drawn from (`point_estimates()`); `ppm` itself is the
+#' 2 SD, which sets the ppm cutoff. `CentWave` (xcms `src/mzROI.c`)
 #' adds a centroid to a trace only if it lies within `ppm`, of its own m/z, of
 #' the trace's running mean m/z, the mean of the centroids before it, and closes
 #' the trace at the first scan without one. So a mass trace stays whole only if
@@ -39,10 +38,11 @@
 #'
 #' The step needs the masses in scan order. `collect_zoi_masses()` returns the
 #' apex mass, then the walk leftwards, then rightwards, so they are put back in
-#' order from `apex` and `left_edge`, which needs one mass per scan of the walk.
-#' That holds outside `legacy_walk`. Under it the mass that stopped the walk is
-#' kept beyond its edge, so when the count does not match the span `ppm_step`
-#' is `NA`; the pipeline does not read it under `legacy`.
+#' order from `apex` and `left_edge`, which needs one mass per scan of the walk,
+#' as `collect_zoi_masses()` returns them. When the count does not match the
+#' span, `ppm_step` is `NA`.
+#'
+#' `width_scans` is the inclusive span `right_edge - left_edge + 1`.
 #'
 #' @param masses Numeric vector of m/z values gathered across the peak, the
 #'   `masses` element from `collect_zoi_masses()`. Must be finite.
@@ -65,16 +65,11 @@
 #'   (default `2`).
 #' @param min_masses,max_masses Single positive integers bounding the number of
 #'   collected masses for a zone to be measured (defaults `2` and `199`).
-#' @param legacy_scan_count Single `TRUE` or `FALSE`. When `FALSE` (the default)
-#'   `width_scans` is the inclusive span `right_edge - left_edge + 1`. When
-#'   `TRUE` it reproduces the original, which counts `right_edge - left_edge + 2`
-#'   and so overstates the span by one. [paramounter()] sets this from
-#'   [pm_config]'s `legacy`.
 #'
 #' @return A named list with elements `reference_mz`, `apex_rt`, `ppm`,
 #'   `ppm_step` (`NA` for a single mass, or when the masses are not one per
-#'   scan of the span), `mz_diff` (absolute tolerance, Da), `width_seconds`,
-#'   `width_scans`, `sn`, and `height`; or `NULL` if the zone fails the
+#'   scan of the span), `mz_diff` (absolute tolerance, Da), `width_scans`,
+#'   `sn`, and `height`; or `NULL` if the zone fails the
 #'   mass-count filter.
 #'
 #' @noRd
@@ -91,8 +86,7 @@ zoi_features <- function(
     cutoff,
     sd_range = 2,
     min_masses = 2L,
-    max_masses = 199L,
-    legacy_scan_count = FALSE
+    max_masses = 199L
 ) {
   check_numeric_vector(masses, "masses")
   check_numeric_vector(rtime, "rtime", allow_empty = FALSE)
@@ -126,7 +120,6 @@ zoi_features <- function(
       call. = FALSE
     )
   }
-  check_flag(legacy_scan_count, "legacy_scan_count")
   left_edge <- as.integer(left_edge)
   right_edge <- as.integer(right_edge)
   apex <- as.integer(apex)
@@ -143,8 +136,7 @@ zoi_features <- function(
     ppm = sd_range * mass_sd / reference_mz * 1e6,
     ppm_step = roi_step(masses, apex - left_edge, right_edge - left_edge + 1L),
     mz_diff = sd_range * mass_sd,
-    width_seconds = rtime[right_edge] - rtime[left_edge],
-    width_scans = right_edge - left_edge + if (legacy_scan_count) 2L else 1L,
+    width_scans = right_edge - left_edge + 1L,
     sn = if (cutoff > 0) (apex_intensity - noise_mean) / noise_sd else apex_intensity,
     height = apex_intensity
   )

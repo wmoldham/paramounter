@@ -13,64 +13,33 @@ test_that("compute_ppm_cutoff takes the quantile of the trimmed distribution", {
   expect_equal(compute_ppm_cutoff(numeric(0), 0.97, 0.95), Inf)
 })
 
-test_that("aggregate_files reproduces part 1 + part 2 across multi-file data", {
-  orig_match <- function(zl, mt = 0.015, rt_ = 30) {
-    nf <- length(zl); f1 <- zl[[1]]; f2 <- zl[[2]]; al <- list()
-    for (i in seq_len(nrow(f1))) { tp <- f2[f2$mz >= f1$mz[i] - mt & f2$mz <= f1$mz[i] + mt & f2$rt >= f1$rt[i] - rt_ & f2$rt <= f1$rt[i] + rt_, , drop = FALSE]
-    if (nrow(tp) > 0) al[[length(al) + 1]] <- list(mz = c(f1$mz[i], tp$mz[1]), rt = c(f1$rt[i], tp$rt[1])) }
-    if (nf >= 3) for (k in 3:nf) { fk <- zl[[k]]; na <- list()
-    for (a in al) { tp <- fk[fk$mz >= a$mz[1] - mt & fk$mz <= a$mz[1] + mt & fk$rt >= a$rt[1] - rt_ & fk$rt <= a$rt[1] + rt_, , drop = FALSE]
-    if (nrow(tp) > 0) na[[length(na) + 1]] <- list(mz = c(a$mz, tp$mz[1]), rt = c(a$rt, tp$rt[1])) }
-    al <- na }
-    if (length(al) == 0) return(list(mz = matrix(numeric(0), 0, nf), rt = matrix(numeric(0), 0, nf)))
-    list(mz = do.call(rbind, lapply(al, `[[`, "mz")), rt = do.call(rbind, lapply(al, `[[`, "rt")))
-  }
-  orig_aggregate <- function(per_file, trim = 0.97, quantile = 0.95, mz_tol = 0.015, rt_tol = 30) {
-    all_ppm <- unlist(lapply(per_file, function(x) x$zoi$ppm))
-    s <- sort(all_ppm); nt <- round(length(s) * trim); tr <- s[1:nt]; cutoff <- tr[round(length(tr) * quantile)]
-    ppm <- c(); mzd <- c(); pw <- c(); ps <- c(); sn <- c(); ht <- c(); noise <- c(); clean <- list()
-    for (f in seq_along(per_file)) { z <- per_file[[f]]$zoi; noise <- c(noise, per_file[[f]]$noise); keep <- z$ppm < cutoff
-    ppm <- c(ppm, z$ppm[keep]); mzd <- c(mzd, z$mz_diff[keep]); pw <- c(pw, z$width_seconds[keep]); ps <- c(ps, z$width_scans[keep])
-    sn <- c(sn, z$sn[keep]); ht <- c(ht, z$height[keep]); ck <- keep & z$isolated
-    clean[[f]] <- data.frame(mz = z$reference_mz[ck], rt = z$apex_rt[ck]) }
-    noise <- sort(noise)[1:round(length(noise) * trim)]; mzd <- sort(mzd)[1:round(length(mzd) * trim)]
-    pw <- sort(pw)[1:round(length(pw) * trim)]; ps <- sort(ps)[1:round(length(ps) * trim)]
-    sn <- sort(sn, decreasing = TRUE)[1:round(length(sn) * trim)]; ht <- sort(ht, decreasing = TRUE)[1:round(length(ht) * trim)]
-    ms <- numeric(0); rs <- numeric(0)
-    if (length(per_file) > 1) { matched <- orig_match(clean, mz_tol, rt_tol)
-    if (nrow(matched$mz) > 0) { ms <- apply(matched$mz, 1, function(r) max(r) - min(r)); rs <- apply(matched$rt, 1, function(r) max(r) - min(r))
-    ms <- sort(ms)[1:round(length(ms) * trim)]; rs <- sort(rs)[1:round(length(rs) * trim)] } }
-    list(ppm = ppm, mz_diff = mzd, noise = noise, width_seconds = pw, width_scans = ps, sn = sn, height = ht, mass_shift = ms, rt_shift = rs)
-  }
-  make_multi <- function(n_files, n_shared, n_scans, mz_lo = 100, mz_hi = 110) {
-    smz <- sort(runif(n_shared, mz_lo + 1, mz_hi - 1)); srt <- runif(n_shared, 10, n_scans - 10); sw <- runif(n_shared, 2.5, 6); shh <- runif(n_shared, 1e4, 1e6)
-    lapply(seq_len(n_files), function(fi) {
-      dmz <- rnorm(1, 0, 0.001); drt <- rnorm(1, 0, 0.5); mzD <- vector("list", n_scans); intD <- vector("list", n_scans)
-      for (s in seq_len(n_scans)) { pm <- numeric(0); pv <- numeric(0)
-      for (k in seq_len(n_shared)) { g <- shh[k] * exp(-0.5 * ((s - (srt[k] + drt)) / sw[k])^2)
-      if (g > shh[k] * 0.02) { pm <- c(pm, smz[k] + dmz + rnorm(1, 0, smz[k] * 2e-6)); pv <- c(pv, g) } }
-      nn <- rpois(1, 2); pm <- c(pm, runif(nn, mz_lo, mz_hi)); pv <- c(pv, runif(nn, 1e2, 1.5e3)); mzD[[s]] <- pm; intD[[s]] <- pv }
-      mzD[[1]] <- c(mzD[[1]], mz_lo + 0.007); intD[[1]] <- c(intD[[1]], 300); mzD[[2]] <- c(mzD[[2]], mz_hi - 0.007); intD[[2]] <- c(intD[[2]], 300)
-      for (s in seq_len(n_scans)) { o <- order(mzD[[s]]); mzD[[s]] <- mzD[[s]][o]; intD[[s]] <- intD[[s]][o] }
-      list(mz = mzD, int = intD, rtime = seq(0, by = 6, length.out = n_scans)) })
-  }
-  # orig_match takes the first candidate in the window (temp$mz[1]) and
-  # orig_aggregate consumes per_file verbatim, so both the measurement and the
-  # aggregation side must be pinned to legacy rather than relying on defaults.
-  set.seed(202)
-  legacy <- pm_config(legacy = TRUE)
-  for (rep in 1:12) {
-    files <- make_multi(sample(2:4, 1), sample(10:22, 1), sample(60:100, 1))
-    per_file <- lapply(files, function(f) measure_file(f$mz, f$int, f$rtime, legacy))
-    fn <- paste0("f", seq_along(files), ".mzML")
-    up <- aggregate_files(per_file, fn, legacy)
-    a <- orig_aggregate(per_file)
-    for (q in names(a)) expect_equal(sort(up@distributions[[q]]), sort(as.numeric(a[[q]])))
-    # the step from the running mean is new method, never measured under legacy,
-    # and so is the scan-interval floor
-    expect_length(up@distributions$ppm_step, 0L)
-    expect_length(up@distributions$scan_interval, 0L)
-  }
+test_that("aggregate_files drops zones above the ppm cutoff and trims the thresholds", {
+  # 100 peak-like zones whose 2 SD ppm runs 1 to 100. The cutoff is the 95th
+  # percentile of the lowest 97, which is 92, so zones 1 to 91 are kept.
+  n <- 100L
+  zoi <- data.frame(
+    ppm = as.numeric(1:n), ppm_step = as.numeric(1:n), mz_diff = (1:n) / 1e4,
+    width_seconds = rep(20, n), width_scans = 1:n + 4, sn = as.numeric(1:n),
+    height = 1:n * 1000, reference_mz = 100 + 1:n, apex_rt = 1000 * 1:n,
+    isolated = rep(TRUE, n)
+  )
+  pf <- list(list(noise = as.numeric(1:200), zoi = zoi, scan_interval = 6))
+  d <- aggregate_files(pf, "f.mzML")@distributions
+  # the tolerances keep every zone under the cutoff, untrimmed
+  expect_equal(d$ppm, 1:91)
+  expect_equal(d$ppm_step, 1:91)
+  expect_equal(d$mz_diff, (1:91) / 1e4)
+  expect_equal(d$width_seconds, rep(20, 91))
+  # sn and height lose their lowest 3%, the end their estimates are read from:
+  # 88 of 91 kept
+  expect_equal(sort(d$sn), 4:91)
+  expect_equal(sort(d$height), 4:91 * 1000)
+  # noise and width_scans lose their highest 3% instead, so the minimum the
+  # estimate reads is the raw minimum
+  expect_equal(sort(d$noise), 1:194)
+  expect_equal(sort(d$width_scans), 1:88 + 4)
+  expect_identical(d$scan_interval, 6)
+  expect_length(d$mass_shift, 0L)
 })
 
 test_that("aggregate_files honours a manual cutoff and handles a single file", {
@@ -90,7 +59,7 @@ test_that("aggregate_files honours a manual cutoff and handles a single file", {
   up_manual <- aggregate_files(list(pf), "a.mzML", pm_config(ppm_cutoff = 3))
   expect_true(all(up_manual@distributions$ppm < 3))
   up1 <- aggregate_files(list(pf), "a.mzML")
-  # one interval per file, outside legacy
+  # one interval per file
   expect_identical(up1@distributions$scan_interval, 6)
   pf2 <- pf
   pf2$scan_interval <- 3
@@ -152,10 +121,6 @@ test_that("tolerance zone settings restrict only the tolerance distributions", {
     pm_config(ppm_cutoff = 2.2, tolerance_isolated = TRUE, tolerance_min_scans = 5L)
   )
   expect_equal(sort(cut_step@distributions$ppm_step), c(1.5, 2.5))
-  # under legacy the step is not measured
-  leg <- aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, legacy = TRUE))
-  expect_length(leg@distributions$ppm_step, 0L)
-  expect_equal(sort(leg@distributions$ppm), sort(zoi$ppm))
 })
 
 test_that("the scan minimum also applies to the zones matched for the shifts", {
@@ -181,12 +146,9 @@ test_that("the scan minimum also applies to the zones matched for the shifts", {
   # isolation is already required of matched zones, so it alone changes nothing
   iso <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE, tolerance_min_scans = 1L))
   expect_equal(iso@distributions$mass_shift, all@distributions$mass_shift)
-  # and the minimum is ignored under legacy, like the other tolerance settings
-  leg <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, legacy = TRUE, tolerance_min_scans = 5L))
-  expect_length(leg@distributions$mass_shift, 2L)
 })
 
-test_that("the shifts are kept whole outside legacy, and the anchor reads them trimmed", {
+test_that("the shifts are kept whole, and the anchor reads them trimmed", {
   # 40 peaks matched across two files, the k-th apart by k * 0.1 mDa
   n <- 40L
   zoi <- function(mz) {
@@ -204,12 +166,9 @@ test_that("the shifts are kept whole outside legacy, and the anchor reads them t
   )
   fn <- c("a.mzML", "b.mzML")
   def <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100))
-  leg <- aggregate_files(pf, fn, pm_config(ppm_cutoff = 100, legacy = TRUE))
   expect_length(def@distributions$mass_shift, n)
-  expect_length(leg@distributions$mass_shift, round(n * 0.97))
-  # the anchor grouping reads the same trimmed maximum either way
+  # the anchor grouping reads the maximum after a 3% trim
   expect_equal(point_estimates(def)$max_mass_shift, 39e-4, tolerance = 1e-9)
-  expect_equal(point_estimates(leg)$max_mass_shift, 39e-4, tolerance = 1e-9)
   # the alignment tolerance is the quantile of all 40
   expect_equal(
     point_estimates(def)$align_mass_shift,
@@ -218,7 +177,7 @@ test_that("the shifts are kept whole outside legacy, and the anchor reads them t
   )
 })
 
-test_that("tolerance zone settings are ignored under legacy and fail loudly when empty", {
+test_that("tolerance zone settings fail loudly when they leave no zones", {
   zoi <- data.frame(
     ppm = c(1, 2), mz_diff = c(0.001, 0.002), width_seconds = c(1, 2),
     width_scans = c(2, 2), sn = c(5, 6), height = c(1e4, 2e4),
@@ -229,11 +188,6 @@ test_that("tolerance zone settings are ignored under legacy and fail loudly when
     aggregate_files(pf, "f.mzML", pm_config(ppm_cutoff = 100, tolerance_isolated = TRUE)),
     "No zones left"
   )
-  leg <- aggregate_files(
-    pf, "f.mzML",
-    pm_config(ppm_cutoff = 100, legacy = TRUE, tolerance_isolated = TRUE, tolerance_min_scans = 5L)
-  )
-  expect_length(leg@distributions$ppm, 2L)
 })
 
 test_that("peak width keeps only the zones whose base was reached and no plateaus", {

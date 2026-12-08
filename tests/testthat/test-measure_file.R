@@ -1,73 +1,42 @@
 # test-measure_file.R
 
-test_that("measure_file reproduces the original inner loop across synthetic files", {
-  peak_smooth <- function(x, level) {
-    n <- level
-    if (length(x) < 2 * n) {
-      return(x)
-    } else if (length(unique(x)) == 1) {
-      return(x)
-    } else {
-      y <- vector(length = length(x))
-      for (i in 1:n) y[i] <- sum(c((n - i + 2):(n + 1), n:1) * x[1:(i + n)]) / sum(c((n - i + 2):(n + 1), n:1))
-      for (i in (n + 1):(length(y) - n)) y[i] <- sum(c(1:(n + 1), n:1) * x[(i - n):(i + n)]) / sum(c(1:(n + 1), n:1))
-      for (i in (length(y) - n + 1):length(y)) y[i] <- sum(c(1:n, (n + 1):(n + i - length(x) + 1)) * x[(i - n):length(x)]) / sum(c(1:n, (n + 1):(n + i - length(x) + 1)))
-      return(y)
-    }
+test_that("measure_file finds each ion once, at its m/z and apex", {
+  # four Gaussian ions with no mass error, sigma 3 scans: one alone in its bin,
+  # two sharing a bin 120 s apart, and one more alone. Single centroids at m/z
+  # 100 and 600 stretch the m/z axis so every ion falls inside a full bin.
+  ions <- data.frame(mz = c(150.0123, 300.0200, 300.0400, 450.0333), apex = c(30, 40, 60, 90))
+  n <- 120
+  mz <- vector("list", n)
+  intn <- vector("list", n)
+  for (s in seq_len(n)) {
+    g <- 1e5 * exp(-0.5 * ((s - ions$apex) / 3)^2)
+    on <- g > 1e3
+    mz[[s]] <- ions$mz[on]
+    intn[[s]] <- g[on]
   }
-  orig_measure_file <- function(mzData, intData, rtime, binwidth = 0.05, smooth = 0, massSDrange = 2) {
-    allmz <- unlist(mzData)
-    ROI <- seq(min(allmz), max(allmz), binwidth)
-    noiseALL <- c(); refMzV <- c(); apexRtV <- c(); ppmV <- c(); daV <- c()
-    widthV <- c(); scansV <- c(); snV <- c(); htV <- c(); isoV <- c()
-    tk <- function(v) { Q1 <- as.numeric(summary(v)[2]); Q3 <- as.numeric(summary(v)[5]); l <- v[length(v)]; l < Q1 - 1.5 * (Q3 - Q1) || l > Q3 + 1.5 * (Q3 - Q1) }
-    for (i in seq_len(length(ROI) - 1)) {
-      lo <- ROI[i]; hi <- ROI[i + 1]
-      tmpMZ <- vector("list", length(mzData)); tmpINT <- vector("list", length(mzData))
-      for (j in seq_along(mzData)) { idx <- which(mzData[[j]] >= lo & mzData[[j]] < hi); tmpMZ[[j]] <- mzData[[j]][idx]; tmpINT[[j]] <- intData[[j]][idx] }
-      eicINTraw <- numeric(length(mzData))
-      for (k in seq_along(mzData)) eicINTraw[k] <- if (length(tmpINT[[k]]) > 0) mean(tmpINT[[k]]) else 0
-      if (sum(eicINTraw != 0) == 0) next
-      eicINT <- peak_smooth(eicINTraw, smooth); eicNon0 <- sort(eicINT[eicINT > 0]); blk <- 0; sdv <- 0
-      if (length(eicNon0) > 10) {
-        for (x in seq(10, length(eicNon0), 10)) { sdv <- sd(eicNon0[1:x]); blk <- sum(eicNon0[1:x]) / x; thres <- blk + 3 * sdv
-        if (x + 1 <= length(eicNon0)) { if (eicNon0[x + 1] >= thres) break } }
-        cutOFF <- eicNon0[x]
-      } else { cutOFF <- max(eicNon0); sdv <- 0; blk <- 0 }
-      noiseALL <- c(noiseALL, cutOFF)
-      aboveTHindex <- which(eicINT > cutOFF); if (length(aboveTHindex) == 0) next
-      seg <- split(aboveTHindex, cumsum(c(1, diff(aboveTHindex) != 1))); peakInd <- c()
-      for (x in seq_along(seg)) peakInd[x] <- which(eicINT[seg[[x]]] == max(eicINT[seg[[x]]]))[1] + min(seg[[x]]) - 1
-      refMZvec <- c()
-      for (y in seq_along(peakInd)) { h2 <- which(tmpINT[[peakInd[y]]] == max(tmpINT[[peakInd[y]]]))[1]; refMZvec[y] <- tmpMZ[[peakInd[y]]][h2] }
-      for (z in seq_along(peakInd)) {
-        currPeakInd <- peakInd[z]; currRefMz <- refMZvec[z]; csm <- currRefMz; leftInd <- currPeakInd - 1; rightInd <- currPeakInd + 1
-        if (leftInd > 0) while (length(tmpMZ[[leftInd]]) > 0 & mean(tmpINT[[leftInd]]) >= cutOFF) {
-          if (length(tmpMZ[[leftInd]]) == 1) csm <- c(csm, tmpMZ[[leftInd]]) else { ab <- abs(tmpMZ[[leftInd]] - currRefMz); csm <- c(csm, tmpMZ[[leftInd]][which(ab == min(ab))[1]]) }
-          if (eicINT[leftInd] > eicINT[leftInd + 1] & length(csm) > 5 && tk(csm)) break
-          leftInd <- leftInd - 1; if (leftInd <= 0) break
-        }
-        if (rightInd <= length(tmpMZ)) while (length(tmpMZ[[rightInd]]) > 0 & mean(tmpINT[[rightInd]]) >= cutOFF) {
-          if (length(tmpMZ[[rightInd]]) == 1) csm <- c(csm, tmpMZ[[rightInd]]) else { ab <- abs(tmpMZ[[rightInd]] - currRefMz); csm <- c(csm, tmpMZ[[rightInd]][which(ab == min(ab))[1]]) }
-          if (eicINT[rightInd] > eicINT[rightInd - 1] & length(csm) > 5 && tk(csm)) break
-          rightInd <- rightInd + 1; if (rightInd > length(tmpMZ)) break
-        }
-        if (sum(is.na(csm)) > 0) next
-        if (length(csm) > 1 && length(csm) < 200) {
-          cpw <- rtime[[rightInd - 1]] - rtime[[leftInd + 1]]; cps <- rightInd - leftInd
-          in_shift <- FALSE
-          if (z == 1) { if (is.na(peakInd[z + 1])) in_shift <- TRUE
-          if (!is.na(peakInd[z + 1])) { if (rtime[[currPeakInd]] < (rtime[[peakInd[z + 1]]] - 300)) in_shift <- TRUE } }
-          if (z > 1) { if (is.na(peakInd[z + 1]) & rtime[[currPeakInd]] > (rtime[[peakInd[z - 1]]] + 300)) in_shift <- TRUE
-          if (!is.na(peakInd[z + 1])) { if (rtime[[currPeakInd]] < (rtime[[peakInd[z + 1]]] - 300)) in_shift <- TRUE } }
-          refMzV <- c(refMzV, currRefMz); apexRtV <- c(apexRtV, rtime[[currPeakInd]]); ppmV <- c(ppmV, massSDrange * sd(csm) / currRefMz * 1e6)
-          daV <- c(daV, massSDrange * sd(csm)); widthV <- c(widthV, cpw); scansV <- c(scansV, cps)
-          snV <- c(snV, if (cutOFF > 0) (eicINT[currPeakInd] - blk) / sdv else eicINT[currPeakInd]); htV <- c(htV, eicINT[currPeakInd]); isoV <- c(isoV, in_shift)
-        }
-      }
-    }
-    list(noise = noiseALL, zoi = data.frame(ppm = ppmV, mz_diff = daV, width_seconds = widthV, width_scans = scansV, sn = snV, height = htV, reference_mz = refMzV, apex_rt = apexRtV, isolated = isoV))
-  }
+  mz[[1]] <- c(100, mz[[1]])
+  intn[[1]] <- c(100, intn[[1]])
+  mz[[2]] <- c(mz[[2]], 600)
+  intn[[2]] <- c(intn[[2]], 100)
+  rtime <- seq(0, by = 6, length.out = n)
+  z <- measure_file(mz, intn, rtime)$zoi
+  expect_equal(nrow(z), 4L)
+  expect_equal(z$reference_mz, ions$mz)
+  expect_equal(z$apex_rt, rtime[ions$apex])
+  expect_equal(z$height, rep(1e5, 4))
+  # every scan holds the same mass, so there is no spread to measure
+  expect_equal(z$ppm, rep(0, 4))
+  expect_equal(z$ppm_step, rep(0, 4))
+  expect_equal(z$mz_diff, rep(0, 4))
+  # one peak shape, one span
+  expect_length(unique(z$width_scans), 1L)
+  # the two ions sharing a bin are 120 s apart, inside the 300 s isolation gap
+  expect_identical(z$isolated, c(TRUE, FALSE, FALSE, TRUE))
+})
+
+test_that("every zone measured on a random file is well formed", {
+  # Gaussian ions with a few ppm of mass error, a fifth of them sharing their
+  # m/z with a later ion, over a scatter of noise centroids
   make_lcms <- function(n_scans, n_feat, mz_lo = 100, mz_hi = 105) {
     fmz <- runif(n_feat, mz_lo, mz_hi); frt <- runif(n_feat, 1, n_scans); fw <- runif(n_feat, 2, 7); fh <- runif(n_feat, 5e3, 1e6)
     nc <- max(1, n_feat %/% 5)
@@ -83,70 +52,29 @@ test_that("measure_file reproduces the original inner loop across synthetic file
     }
     list(mz = mzD, int = intD, rtime = seq(0, by = 6, length.out = n_scans))
   }
-  # orig_measure_file hardcodes the original's legacy semantics: `cps` counts
-  # rightInd - leftInd (the +2 scan span) and `in_shift` looks forward only. So
-  # the comparison must pin legacy = TRUE rather than lean on the default.
   set.seed(101)
+  zones <- 0L
   for (rep in 1:15) {
     sp <- make_lcms(sample(50:90, 1), sample(8:20, 1))
-    a <- orig_measure_file(sp$mz, sp$int, sp$rtime)
-    b <- measure_file(sp$mz, sp$int, sp$rtime, pm_config(legacy = TRUE))
-    expect_equal(b$noise, a$noise)
-    expect_equal(nrow(b$zoi), nrow(a$zoi))
-    if (nrow(a$zoi) > 0) {
-      for (col in names(a$zoi)) expect_equal(b$zoi[[col]], a$zoi[[col]])
-    }
+    r <- measure_file(sp$mz, sp$int, sp$rtime)
+    z <- r$zoi
+    zones <- zones + nrow(z)
+    expect_true(all(r$noise >= 0))
+    expect_false(anyNA(z[setdiff(names(z), c("ppm_step", "width_seconds"))]))
+    expect_true(all(z$ppm >= 0 & z$mz_diff >= 0))
+    expect_true(all(is.na(z$ppm_step) | z$ppm_step >= 0))
+    expect_true(all(is.na(z$width_seconds) | z$width_seconds > 0))
+    expect_true(all(z$width_scans >= 2L))
+    expect_true(all(z$height > 0 & z$sn > 0))
+    expect_true(all(z$apex_rt %in% sp$rtime))
+    expect_true(all(z$reference_mz >= 100 & z$reference_mz <= 105))
   }
+  expect_gt(zones, 100L)
 })
 
-test_that("legacy = FALSE changes only the scan count, the isolation flag and the width", {
-  # The corrected branch has no verbatim original to compare against, so pin it
-  # relative to the legacy run instead: legacy touches exactly three columns, and
-  # every other measurement must come through untouched. The width itself is
-  # tested in test-zoi_base_width.R. Each ion has a bin to itself (centres at
-  # least 0.09 Da apart), so the walk is the same in both modes; its two
-  # corrections are tested in test-collect_zoi_masses.R and below.
-  set.seed(202)
-  for (rep in 1:10) {
-    n <- sample(40:70, 1)
-    mz <- vector("list", n)
-    intn <- vector("list", n)
-    k <- sample(4:9, 1)
-    centres <- 100 + sort(sample(0:49, k)) * 0.1 + runif(k, 0, 0.01)
-    for (s in seq_len(n)) {
-      pm <- numeric(0)
-      pv <- numeric(0)
-      for (fc in centres) {
-        g <- 5e5 * exp(-0.5 * ((s - which(centres == fc) * 6) / 3)^2)
-        if (g > 1e3) {
-          pm <- c(pm, fc + rnorm(1, 0, fc * 3e-6))
-          pv <- c(pv, g)
-        }
-      }
-      o <- order(pm)
-      mz[[s]] <- pm[o]
-      intn[[s]] <- pv[o]
-    }
-    rtime <- seq(0, by = 6, length.out = n)
-    old <- measure_file(mz, intn, rtime, pm_config(legacy = TRUE))
-    new <- measure_file(mz, intn, rtime, pm_config(legacy = FALSE))
-
-    expect_equal(new$noise, old$noise)
-    expect_equal(nrow(new$zoi), nrow(old$zoi))
-    if (nrow(old$zoi) > 0) {
-      expect_identical(new$zoi$width_scans, old$zoi$width_scans - 1L)
-      unchanged <- setdiff(names(old$zoi), c("width_scans", "isolated", "width_seconds"))
-      for (col in unchanged) expect_equal(new$zoi[[col]], old$zoi[[col]])
-      # both-sides isolation can only ever be stricter than forward-only
-      expect_true(all(new$zoi$isolated <= old$zoi$isolated))
-      expect_true(all(is.na(new$zoi$width_seconds) | new$zoi$width_seconds >= 0))
-    }
-  }
-})
-
-test_that("legacy reaches the walk through a bin holding several ions", {
+test_that("the walk reads its own ion through a bin holding several", {
   # an ion at 200.010, a weaker one eluting after it and a low background ion,
-  # all in one bin: the original's bin mean moves the first ion's edges
+  # all in one bin: the first ion's edges follow its own intensity
   set.seed(3)
   n <- 60
   mz <- vector("list", n)
@@ -161,13 +89,10 @@ test_that("legacy reaches the walk through a bin holding several ions", {
   mz[[1]] <- c(mz[[1]], 201)
   intn[[1]] <- c(intn[[1]], 100)
   rtime <- seq(0, by = 6, length.out = n)
-  old <- measure_file(mz, intn, rtime, pm_config(legacy = TRUE))
-  new <- measure_file(mz, intn, rtime, pm_config(legacy = FALSE))
+  new <- measure_file(mz, intn, rtime)
   expect_equal(nrow(new$zoi), 1L)
-  expect_equal(nrow(old$zoi), 1L)
-  # 19 scans on the ion's own intensity; the bin mean held the walk open to 21
+  # 19 scans, where its own centroid stays above the noise cutoff
   expect_equal(new$zoi$width_scans, 19L)
-  expect_equal(old$zoi$width_scans - 1L, 21L)
 })
 
 test_that("measure_file returns the documented structure", {

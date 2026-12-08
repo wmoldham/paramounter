@@ -1,3 +1,33 @@
+# paramounter (development version)
+
+## Breaking changes
+
+* **`legacy` is gone.** `pm_config()` no longer takes it, and the internal
+  step functions no longer take `legacy_scan_count`, `legacy_isolation`,
+  `legacy_first_match` or `legacy_walk`. The corrected behaviour, the default
+  since 0.1.0, is now the only one, and its output is unchanged: on the shipped
+  urine files and three fasting-study files, every per-zone measurement,
+  distribution and translated parameter is identical to 0.5.0's default. To
+  reproduce the original end to end, as for Table S-7 of the paper, install
+  0.5.0 (`pak::pak("wmoldham/paramounter@v0.5.0")`) and pass
+  `pm_config(legacy = TRUE)`. A `universal_parameters` saved by an earlier
+  version carries a `pm_config` with `legacy`: run `paramounter()` again.
+
+* The README's table of differences from the original is replaced by a list of
+  the improvements on the published method and the reason for each.
+
+* The tests no longer carry copies of the original's code. Each step is tested
+  against answers known by construction: hand-worked cases, synthetic peaks of
+  known m/z, width and spread, and distributions with worked-out quantiles. Each
+  behaviour of the original that the package replaced was restored in a scratch
+  copy and failed them. A new test pins the output on two of the shipped urine
+  files.
+
+* `to_xcms()` and `to_mzmine()` no longer need a `height` distribution to
+  report `peakwidth`, which only the original's wide-peak branch read. Their
+  missing-measurement error names `width_seconds` rather than
+  `width_seconds/height`.
+
 # paramounter 0.5.0
 
 ## Changed

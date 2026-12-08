@@ -18,7 +18,8 @@ settings to enter.
 \description{
 Converts a \link{universal_parameters} object into the MS-DIAL parameter values,
 following the Paramounter method. The MS1 tolerance and mass slice width are
-the maximum absolute mass tolerance, rounded up to the nearest 0.01 Da. The
+the \code{tolerance_quantile} (0.95) of the absolute mass tolerance, rounded up to
+the nearest 0.01 Da. The
 minimum peak height is the rounded-down minimum height, and the minimum peak
 width is the rounded-down minimum width in scans.
 }
@@ -30,8 +31,8 @@ in minutes (both \code{0.95} by default; see \link{pm_config}), each rounded up 
 decimals. A shift is one feature's range across the files, and that range is
 all the aligner needs: it matches each peak within the tolerance either side
 of one of the feature's own peaks, so the factor of two that \code{\link[=to_xcms]{to_xcms()}}'s
-grouping needs does not apply. Under \code{legacy = TRUE} both are the maximum
-shift, rounded to three decimals, as in the original.
+grouping needs does not apply. A maximum would be set by a single far-off
+feature, and three decimals would print 1.29 mDa as 0.001 Da.
 }
 \examples{
 \dontrun{

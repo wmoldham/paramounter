@@ -119,3 +119,34 @@ test_that("tolerance zone settings thread through to the translated parameters",
   expect_equal(v$ppm, est$max_ppm)
   expect_equal(v$peakwidth, est$peakwidth)
 })
+
+test_that("two shipped urine files give the output this package gives today", {
+  # A regression pin on real data, read through Spectra: a change that moves
+  # these numbers should be one that was meant to, and then they are updated.
+  files <- list.files(
+    system.file("extdata", package = "paramounter"),
+    pattern = "\\.mzXML$",
+    full.names = TRUE
+  )[1:2]
+  p <- paramounter(files)
+  expect_equal(
+    lengths(p@distributions),
+    c(
+      ppm = 255L, ppm_step = 255L, mz_diff = 255L, noise = 27779L,
+      width_seconds = 169L, width_scans = 12503L, sn = 12503L, height = 12503L,
+      mass_shift = 47L, rt_shift = 47L, scan_interval = 2L
+    )
+  )
+  expect_equal(stats::median(p@distributions$ppm_step), 5.03110739066764)
+  expect_equal(stats::median(p@distributions$width_seconds), 21.8466557003948)
+  v <- xcms_values(p)
+  expect_identical(v$ppm, 12)
+  # the lower bound is the 12-scan floor, 12 x 2.84 s
+  expect_identical(v$peakwidth, c(34.1, 79))
+  expect_identical(v$snthresh, 3)
+  expect_identical(v$prefilter, c(2, 298))
+  expect_equal(v$bw, 9.006)
+  expect_equal(v$binSize, 0.00533850035037631)
+  expect_equal(to_msdial(p)$value, c(0.01, 464, 0.01, 2, 0.0029, 0.1126))
+  expect_equal(to_mzmine(p)$value, c(298, 2, 298, 464, 12, 0.133, 1.317, 0.0029, 0.1126))
+})

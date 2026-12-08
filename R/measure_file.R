@@ -56,11 +56,11 @@ assemble_zoi <- function(rows) {
 #' from `flag_isolated_zoi()` marking whether it can seed cross-file shift
 #' estimation.
 #'
-#' The two modes measure `width_seconds` differently. Under `legacy` it is the
-#' original's, the span of the mass walk, which stops where the bin falls below
-#' its noise cutoff. Otherwise it is the peak's base width at 5% of its apex,
-#' from `zoi_base_width()`, and `NA` for a zone whose base was not reached.
-#' `width_scans` is the span of the walk in both.
+#' `width_seconds` is the peak's base width at 5% of its apex, from
+#' `zoi_base_width()`, and `NA` for a zone whose base was not reached. It is
+#' not the span of the mass walk, which stops where the ion falls below its noise
+#' cutoff and so covers only the part of the peak above noise. `width_scans` is
+#' the span of the walk.
 #'
 #' A base width is also `NA` when 5% of the zone's height is less than
 #' `width_noise_margin` times its bin's noise cutoff, both read on the bin's
@@ -74,7 +74,7 @@ assemble_zoi <- function(rows) {
 #'
 #' It also returns the file's mean MS1 scan interval, `mean(diff(rtime))`, the
 #' number `CentWave` divides `peakwidth` by to turn it into wavelet scales.
-#' Outside `legacy` its median across files floors [to_xcms()]'s lower bound.
+#' Its median across files floors [to_xcms()]'s lower bound.
 #'
 #' The mass-trace outlier settings, `min_points` and `fence` of
 #' `collect_zoi_masses()`, are left at their defaults and are not exposed on
@@ -110,9 +110,9 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
   check_s7(config, pm_config, "config")
 
   binned <- bin_peaks(mz, intensity, bin_width = config@bin_width)
-  # outside legacy the walk stops at a centroid too far out to be its ion; see
+  # the walk stops at a centroid too far out to be its ion; see
   # `collect_zoi_masses()`
-  max_offset <- if (config@legacy) Inf else resolved_half_gap(mz)
+  max_offset <- resolved_half_gap(mz)
   n_scans <- binned$n_scans
   # both accumulators are filled by index rather than grown with c()/append.
   # There is one noise value per bin and one row per zone, tens of thousands of
@@ -137,11 +137,7 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
     if (n_zoi == 0L) {
       next
     }
-    isolated <- flag_isolated_zoi(
-      rtime[zois$apex],
-      min_gap = config@isolation_gap,
-      legacy_isolation = config@legacy
-    )
+    isolated <- flag_isolated_zoi(rtime[zois$apex], min_gap = config@isolation_gap)
     for (z in seq_len(n_zoi)) {
       apex <- zois$apex[z]
       apex_peaks <- traces$int_list[[apex]]
@@ -156,7 +152,6 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
         noise$cutoff,
         apex,
         reference_mz,
-        legacy_walk = config@legacy,
         max_offset = max_offset
       )
       features <- zoi_features(
@@ -172,15 +167,12 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
         noise$cutoff,
         sd_range = config@mass_sd_range,
         min_masses = config@min_masses,
-        max_masses = config@max_masses,
-        legacy_scan_count = config@legacy
+        max_masses = config@max_masses
       )
       if (is.null(features)) {
         next
       }
-      width_seconds <- if (config@legacy) {
-        features$width_seconds
-      } else if (0.05 * smoothed[apex] < config@width_noise_margin * noise$cutoff) {
+      width_seconds <- if (0.05 * smoothed[apex] < config@width_noise_margin * noise$cutoff) {
         # the 5% level is too close to the noise for the base to be found: the
         # trace would sink into the floor early and give too narrow a width
         NA_real_
