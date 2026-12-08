@@ -11,6 +11,7 @@ Measures universal liquid chromatography-mass spectrometry parameters - mass tol
 Useful links:
 \itemize{
   \item \url{https://github.com/wmoldham/paramounter}
+  \item \url{https://wmoldham.github.io/paramounter/}
   \item Report bugs at \url{https://github.com/wmoldham/paramounter/issues}
 }
 
