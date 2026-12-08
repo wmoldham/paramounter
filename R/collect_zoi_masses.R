@@ -13,28 +13,25 @@
 #' applies only once more than `min_points` values have been collected and the
 #' smoothed intensity has begun rising again.
 #'
-#' Three details of the original's walk are corrected outside `legacy_walk`,
-#' and all concern what the walk lets into the mass tolerance.
+#' Three rules keep the walk on one ion, and all concern what it lets into the
+#' mass tolerance.
 #'
-#' * **The outlier is not kept.** The original appends the scan's m/z, tests it,
-#'   and breaks, so the mass that ended the walk stays among the collected
-#'   values even though the edge stops short of its scan. It belongs to the
-#'   neighbouring peak by the walk's own test, and it is the most extreme value
-#'   in the set, so it widens the standard deviation that `ppm` and `mz_diff`
-#'   are measured from. Here it is dropped before the walk stops.
-#' * **The intensity test reads the centroid taken.** The original stops on the
-#'   *mean* intensity of every centroid in the bin at that scan. A bin is
-#'   `bin_width` wide (0.05 Da), so on a crowded Orbitrap run it often holds a
-#'   second ion, and that ion's intensity moves the edge: a strong neighbour
-#'   holds the walk open past the end of the peak, and a weak one closes it
-#'   early. Here the test reads the intensity of the centroid the walk collects,
-#'   the one nearest `reference_mz`, so the edge belongs to the ion measured.
-#'   With one centroid in the bin, the usual case, the two are the same.
-#' * **A scan without the ion ends the walk.** The original takes the nearest
-#'   centroid however far it lies, so where the ion has no centroid at a scan
-#'   but another ion in the bin does, it walks on along the other ion. Here a
-#'   centroid farther from `reference_mz` than `max_offset` is taken as a scan
-#'   without the ion, and the walk stops there as it does at an empty bin.
+#' * **The outlier is not kept.** The mass that ends the walk belongs to the
+#'   neighbouring peak by the walk's own test, and as the most extreme value in
+#'   the set it would widen the standard deviation that `ppm` and `mz_diff` are
+#'   measured from. It is dropped before the walk stops.
+#' * **The intensity test reads the centroid taken.** A bin is `bin_width` wide
+#'   (0.05 Da), so on a crowded Orbitrap run it often holds a second ion. Read
+#'   on the bin's mean intensity, that ion would move the edge: a strong
+#'   neighbour holds the walk open past the end of the peak, and a weak one
+#'   closes it early. The test reads the intensity of the centroid the walk
+#'   collects, the one nearest `reference_mz`, so the edge belongs to the ion
+#'   measured. With one centroid in the bin, the usual case, the two are the same.
+#' * **A scan without the ion ends the walk.** Where the ion has no centroid at a
+#'   scan but another ion in the bin does, the nearest centroid belongs to the
+#'   other ion, and taking it would walk on along that ion. A centroid farther
+#'   from `reference_mz` than `max_offset` is taken as a scan without the ion,
+#'   and the walk stops there as it does at an empty bin.
 #'   `measure_file()` sets `max_offset` per file with `resolved_half_gap()`:
 #'   half the narrowest separation at which that file resolves two ions. A
 #'   centroid that far out is nearer any neighbour so spaced than the ion. On the
@@ -57,8 +54,7 @@
 #'   extracted-ion chromatogram). Must be finite and the same length as
 #'   `mz_list`. Used to detect the rise into an adjacent peak.
 #' @param cutoff Single non-negative noise cutoff. A scan is included while the
-#'   intensity of the centroid taken (under `legacy_walk`, the mean intensity of
-#'   the bin) is at or above this value.
+#'   intensity of the centroid taken is at or above this value.
 #' @param apex Single integer scan index of the ZOI apex (the starting point),
 #'   typically an `apex` element from `find_zoi()`.
 #' @param reference_mz Single finite reference m/z, typically the m/z of the most
@@ -67,19 +63,13 @@
 #'   only once more than this many values have been collected (default `5`).
 #' @param fence Single non-negative multiplier for the inter-quartile range in
 #'   the Tukey outlier test (default `1.5`).
-#' @param legacy_walk Single `TRUE` or `FALSE`. When `TRUE`, walk exactly as the
-#'   original does: the mass that fails the outlier test is kept, the intensity
-#'   test reads the bin's mean, and `max_offset` is ignored. The default,
-#'   `FALSE`, drops that mass, reads the intensity of the centroid taken, and
-#'   stops at a centroid farther out than `max_offset`. Kept in step with
-#'   [pm_config]'s `legacy`, which sets it in the pipeline.
 #' @param max_offset Single positive number or `Inf` (the default), the largest
 #'   distance from `reference_mz`, as a fraction of it, at which a centroid is
-#'   still taken for the ion. Read only when `legacy_walk` is `FALSE`.
+#'   still taken for the ion.
 #'
-#' @return A named list with elements `masses` (the collected m/z values,
-#'   beginning with `reference_mz`; under `legacy_walk` it ends with the outlier
-#'   when one stopped the walk), `left_edge` and `right_edge` (the leftmost
+#' @return A named list with elements `masses` (the collected m/z values, one
+#'   per included scan: `reference_mz`, then the walk leftwards, then
+#'   rightwards), `left_edge` and `right_edge` (the leftmost
 #'   and rightmost included scan indices; both equal `apex` when no neighbouring
 #'   scans are included).
 #'
@@ -93,7 +83,6 @@ collect_zoi_masses <- function(
     reference_mz,
     min_points = 5L,
     fence = 1.5,
-    legacy_walk = FALSE,
     max_offset = Inf
 ) {
   check_list(mz_list, "mz_list")
@@ -112,12 +101,11 @@ collect_zoi_masses <- function(
   check_finite_number(reference_mz, "reference_mz")
   check_nonneg_integer(min_points, "min_points")
   check_nonneg_number(fence, "fence")
-  check_flag(legacy_walk, "legacy_walk")
   if (!identical(max_offset, Inf)) {
     check_positive_number(max_offset, "max_offset")
   }
   apex <- as.integer(apex)
-  max_distance <- if (legacy_walk) Inf else max_offset * reference_mz
+  max_distance <- max_offset * reference_mz
 
   walk <- function(masses, dir) {
     ind <- apex + dir
@@ -131,8 +119,7 @@ collect_zoi_masses <- function(
         which.min(abs(candidates - reference_mz))
       }
       if (abs(candidates[taken] - reference_mz) > max_distance) break
-      level <- if (legacy_walk) mean(int_list[[ind]]) else int_list[[ind]][taken]
-      if (level < cutoff) break
+      if (int_list[[ind]][taken] < cutoff) break
       masses <- c(masses, candidates[taken])
       if (eic[ind] > eic[ind - dir] && length(masses) > min_points) {
         quart <- stats::quantile(
@@ -145,9 +132,7 @@ collect_zoi_masses <- function(
         latest <- masses[length(masses)]
         if (latest < quart[1] - fence * spread ||
             latest > quart[2] + fence * spread) {
-          if (!legacy_walk) {
-            masses <- masses[-length(masses)]
-          }
+          masses <- masses[-length(masses)]
           break
         }
       }

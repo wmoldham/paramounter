@@ -111,7 +111,7 @@ tallest_width <- function(d, config) {
   z$width_seconds[which.max(z$height)]
 }
 
-test_that("the base width does not grow with height, where the old width did", {
+test_that("the base width does not grow with height", {
   # five heights, each clearing the noise at its base. The margin is off here,
   # so every base that is reached is measured; the next test covers it.
   sigma <- 4
@@ -119,20 +119,13 @@ test_that("the base width does not grow with height, where the old width did", {
   heights <- c(1e4, 3e4, 1e5, 1e6, 1e7)
   set.seed(31)
   widths <- vapply(heights, function(h) {
-    d <- gaussian_ion(h, sigma, dt)
-    c(
-      old = tallest_width(d, pm_config(legacy = TRUE)),
-      new = tallest_width(d, pm_config(width_noise_margin = 0))
-    )
-  }, numeric(2))
+    tallest_width(gaussian_ion(h, sigma, dt), pm_config(width_noise_margin = 0))
+  }, numeric(1))
   # the same at every height, and 2 * sqrt(2 * log(20)) * sigma to within the
-  # interpolation between samples (0.4% here)
-  expect_equal(unname(widths["new", ]), rep(widths[["new", 1]], 5))
-  expect_equal(widths[["new", 1]], 2 * sqrt(2 * log(20)) * sigma * dt, tolerance = 0.01)
-  # the old width is the span above noise, so it widens as the peak rises (in
-  # steps here: the noise cutoff takes in the peak's flanks and rises too)
-  expect_true(all(diff(widths["old", ]) >= 0))
-  expect_gt(widths[["old", 5]], widths[["old", 1]] + 4 * dt)
+  # interpolation between samples (0.4% here). A span above noise would widen
+  # as the peak rises.
+  expect_equal(widths, rep(widths[1], 5))
+  expect_equal(widths[1], 2 * sqrt(2 * log(20)) * sigma * dt, tolerance = 0.01)
 })
 
 test_that("a base width is measured only where its 5% level clears the noise", {
@@ -146,9 +139,4 @@ test_that("a base width is measured only where its 5% level clears the noise", {
   # at 1e6 it is about 50 times the cutoff
   expect_equal(tallest_width(high, pm_config()), tallest_width(high, pm_config(width_noise_margin = 0)))
   expect_false(is.na(tallest_width(high, pm_config())))
-  # legacy keeps its own width and ignores the margin
-  expect_equal(
-    tallest_width(low, pm_config(legacy = TRUE, width_noise_margin = 100)),
-    tallest_width(low, pm_config(legacy = TRUE))
-  )
 })

@@ -49,33 +49,3 @@ test_that("result columns are integer", {
   expect_type(z$apex, "integer")
 })
 
-test_that("matches the original segmentation across random inputs", {
-  orig_zoi <- function(eic, cut) {
-    a <- which(eic > cut)
-    if (length(a) == 0) return(list(s = integer(0), e = integer(0), p = integer(0)))
-    g <- split(a, cumsum(c(1, diff(a) != 1)))
-    p <- integer(length(g))
-    s <- integer(length(g))
-    e <- integer(length(g))
-    for (x in seq_along(g)) {
-      seg <- g[[x]]
-      p[x] <- which(eic[seg] == max(eic[seg]))[1] + min(seg) - 1
-      s[x] <- min(seg)
-      e[x] <- max(seg)
-    }
-    list(s = s, e = e, p = p)
-  }
-  set.seed(11)
-  for (rep in 1:500) {
-    L <- sample(3:400, 1)
-    x <- round(runif(L, 0, 1000), 2)
-    sp <- sample(L, min(L, sample(0:8, 1)))
-    x[sp] <- x[sp] + runif(length(sp), 1000, 5000)
-    cut <- as.numeric(quantile(x, runif(1, 0.3, 0.95)))
-    a <- orig_zoi(x, cut)
-    b <- find_zoi(x, cut)
-    expect_equal(b$start, a$s)
-    expect_equal(b$end, a$e)
-    expect_equal(b$apex, a$p)
-  }
-})

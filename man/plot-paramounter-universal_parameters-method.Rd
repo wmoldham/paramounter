@@ -23,26 +23,24 @@ at the value its software parameter is drawn from:
 \item the minimum, for the thresholds (\code{noise}, \code{width_scans}, \code{sn}, \code{height});
 \item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
 \code{ppm_step} and \code{mz_diff}, and its \code{width_quantile} (\code{q90}) for the upper
-bound of \code{width_seconds}, or their maximum under \code{legacy = TRUE}, where
-\code{ppm} stands in for \code{ppm_step};
-\item the maximum after dropping the top \code{1 - trim}, for the instrument shifts
-(\code{mass_shift}, \code{rt_shift}), which sets \code{\link[=to_xcms]{to_xcms()}}'s anchor grouping
-(\code{q97} outside \code{legacy}, \code{max} under it, where the distribution arrives
-trimmed), and outside \code{legacy} also their \code{tolerance_quantile}, which sets
-the alignment tolerances of \code{\link[=to_msdial]{to_msdial()}} and \code{\link[=to_mzmine]{to_mzmine()}}.
+bound of \code{width_seconds};
+\item the maximum after dropping the top \code{1 - trim} (\code{q97}), for the instrument
+shifts (\code{mass_shift}, \code{rt_shift}), which sets \code{\link[=to_xcms]{to_xcms()}}'s anchor
+grouping, and also their \code{tolerance_quantile}, which sets the alignment
+tolerances of \code{\link[=to_msdial]{to_msdial()}} and \code{\link[=to_mzmine]{to_mzmine()}}.
 }
 
 \code{ppm_step}, each zone's largest step from its running mean m/z, is what the
-\code{ppm} estimate is drawn from outside \code{legacy}, so there it takes the panel of
-\code{ppm}, the zones' 2 SD, which then sets only the ppm cutoff.
+\code{ppm} estimate is drawn from, so it takes the panel of \code{ppm}, the zones'
+2 SD, which sets only the ppm cutoff.
 
 Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at
-its lower end: at \code{1 - tolerance_quantile} (\code{q5} by default), or its minimum
-under \code{legacy = TRUE}. The MS1 scan interval is marked at its median, the
+its lower end, at \code{1 - tolerance_quantile} (\code{q5} by default). The MS1 scan
+interval is marked at its median, the
 value \code{\link[=to_xcms]{to_xcms()}}'s floor on the lower bound is drawn from. Quantities with no measurements, such as the instrument
 shifts when only one file was analysed, are omitted. The parameters
-themselves are derived from the marked values, rounded (and padded, under
-\code{legacy}); the exact per-software values come from \code{\link[=to_xcms]{to_xcms()}},
+themselves are derived from the marked values, rounded; the exact
+per-software values come from \code{\link[=to_xcms]{to_xcms()}},
 \code{\link[=to_msdial]{to_msdial()}}, and \code{\link[=to_mzmine]{to_mzmine()}}.
 }
 \examples{

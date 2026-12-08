@@ -11,8 +11,7 @@ to_xcms(params, data = NULL, samples = NULL, sample_groups = NULL)
 
 \item{data}{Optional aligned \code{XcmsExperiment}, after \code{findChromPeaks()} and
 \code{adjustRtime()}. When given, \code{group} is measured on its peaks (see the
-section below). Not available under \code{config@legacy}, since the original has
-no such step.}
+section below).}
 
 \item{samples}{Optional integer indices of the pooled QC (or other replicate)
 injections in the experiment, at least 3. Pass the same indices to both calls.
@@ -39,10 +38,9 @@ one group over every injection in \code{data}.}
 }
 \value{
 A named list with \code{chrom_peaks} (a \code{CentWaveParam}), \code{group} (a
-\code{PeakDensityParam}), and \code{retention} (a \code{PeakGroupsParam}, or an
-\code{ObiwarpParam} under \code{config@legacy}), ready for \code{findChromPeaks()},
-\code{groupChromPeaks()}, and \code{adjustRtime()}; and, outside \code{config@legacy},
-\code{merge} (a \code{MergeNeighboringPeaksParam}) for \code{refineChromPeaks()}.
+\code{PeakDensityParam}), and \code{retention} (a \code{PeakGroupsParam}), ready for
+\code{findChromPeaks()}, \code{groupChromPeaks()}, and \code{adjustRtime()}; and \code{merge}
+(a \code{MergeNeighboringPeaksParam}) for \code{refineChromPeaks()}.
 }
 \description{
 Converts a \link{universal_parameters} object into the parameter objects for an
@@ -51,16 +49,14 @@ xcms workflow: a \code{CentWaveParam} for chromatographic peak detection, a
 \code{PeakDensityParam} for correspondence (grouping), and a \code{PeakGroupsParam} for
 retention-time alignment. The conversions follow the Paramounter method:
 \code{ppm} is the rounded-up 0.95 quantile of each zone's largest step from its
-running mean m/z, which is what \code{CentWave}'s region-of-interest step tests
-(under \code{legacy = TRUE}, the maximum of the zones' 2 SD); \code{noise} and the
-prefilter intensity are the rounded-down minimum noise; the prefilter peak count is the
+running mean m/z, which is what \code{CentWave}'s region-of-interest step tests;
+\code{noise} and the prefilter intensity are the rounded-down minimum noise; the
+prefilter peak count is the
 rounded-down minimum peak width in scans; \code{snthresh} is the minimum
 signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.9
 quantiles of the peaks' base widths, at 5\% of the apex (by default; see
 \link{pm_config}'s \code{tolerance_quantile} and \code{width_quantile}), with the lower
-bound raised to at least 12 MS1 scans (below). Under \code{legacy = TRUE} the range comes
-from the original's width, the span above noise, with its padding and its
-wide-peak adjustment.
+bound raised to at least 12 MS1 scans (below).
 }
 \details{
 The lower bound is at least 12 MS1 scans: twelve times the median across
@@ -82,7 +78,7 @@ did not move in positive. Where the 5th percentile already lies above the
 floor it is kept. On HILIC it does (20-28 s), and lower bounds of 12-15 s,
 10-13 scans, cut the tail off 17-29\% of negative-mode known metabolites,
 against 9\% at 19 s. The floor is \code{CentWave}'s, so MS-DIAL and MZmine keep
-the percentile. It is not applied under \code{legacy = TRUE}.
+the percentile.
 
 \code{integrate} is \code{2}: \code{CentWave} places each peak's edges on the raw trace,
 where \code{1} places them by descending the wavelet coefficients. With \code{1}, a
@@ -91,9 +87,7 @@ peaks) the largest piece of a known compound covered a median 62-67\% of its
 tail under \code{1} and all of it under \code{2}; on reversed-phase plasma lipids,
 0.89 and 1.00 in negative mode, with no more splits and the area RSD across
 pooled QCs within 1.5 points. The cost is that the edges of a tall peak run
-down to the baseline, adding a few percent of it to the area. Under
-\code{legacy = TRUE} it is \code{1}, as in part 2 of the original's printed output;
-its demo \code{XCMS.R} used \code{2}.
+down to the baseline, adding a few percent of it to the area.
 }
 \section{Merging split peaks}{
 
@@ -112,8 +106,7 @@ the hand-tuned result in features found (17,029 against 17,037) and doubled
 (240 against 275), and gave the grouping 2,524 features to measure in
 negative mode. \code{expandRt = 4} and \code{minProp = 0.75} are that study's
 settings, not measured. The merge is slow: about an hour for 220 lipid
-injections on six cores. Under \code{config@legacy} there is no \code{merge}, since
-the original has no such step.
+injections on six cores.
 }
 
 \section{Two calls, one per stage}{
@@ -127,8 +120,7 @@ what it needs is the spread one ion's peaks still have after alignment. So call
 \item \code{to_xcms(params)}, before processing. \code{group} holds \code{binSize} and \code{bw} from the
 raw-file shifts (\code{mass_shift}, \code{rt_shift}): the run \emph{before} alignment. That is
 the right input for the initial grouping that \code{PeakGroupsParam} alignment
-anchors on, and no more. Under \code{config@legacy} it reproduces the original
-(\code{binSize} the maximum mass shift, \code{bw = 5}).
+anchors on, and no more.
 \item \code{to_xcms(params, data)}, after \code{adjustRtime()}. \code{group} is then measured on
 the aligned peaks of \code{data}: one density grouping of the \code{samples} injections
 at a wide window, keeping the features that are plainly one ion (in at least
@@ -158,7 +150,6 @@ the fasting study aligned with. Obiwarp, which warps the whole profile rather
 than anchoring on peaks, made the shipped urine data worse: the median
 retention-time SD of one ion across the five injections went from 1.13 s
 unaligned to 2.01 s, where peak-group alignment brought it to 1.04 s.
-Under \code{config@legacy} it is the original's Obiwarp with \code{binSize = 1}.
 }
 
 \examples{

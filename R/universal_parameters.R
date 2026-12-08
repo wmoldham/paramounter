@@ -34,13 +34,13 @@ empty_distributions <- function() {
 #' @param distributions Named list holding one finite numeric vector per
 #'   universal quantity. Must contain exactly `ppm` and `mz_diff` (relative mass
 #'   tolerance in ppm and absolute in Da, each zone's 2 SD), `ppm_step` (each
-#'   zone's largest step from its running mean m/z, in ppm, which outside
-#'   `legacy` sets the `ppm` estimate; empty under `legacy`), `noise`,
+#'   zone's largest step from its running mean m/z, in ppm, which sets the
+#'   `ppm` estimate), `noise`,
 #'   `width_seconds` and `width_scans` (peak width in seconds and in scans),
 #'   `sn`, `height`, `mass_shift` (Da), `rt_shift` (seconds), and
 #'   `scan_interval` (each file's mean MS1 scan interval in seconds, which
-#'   outside `legacy` floors [to_xcms()]'s lower `peakwidth` bound; empty under
-#'   `legacy`). A quantity with no measurements, such as the shifts when only
+#'   floors [to_xcms()]'s lower `peakwidth` bound). A quantity with no
+#'   measurements, such as the shifts when only
 #'   one file was analysed, is an empty vector.
 #' @param files Character vector of the files the parameters were measured from.
 #' @param config The [pm_config] used for the analysis.
@@ -119,11 +119,7 @@ universal_parameters <- new_class(
 
 method(print, universal_parameters) <- function(x, ...) {
   cat("<universal_parameters>\n")
-  cat(sprintf(
-    "  files: %d   config: <pm_config> legacy = %s\n",
-    length(x@files),
-    x@config@legacy
-  ))
+  cat(sprintf("  files: %d\n", length(x@files)))
   cat("  parameters (from trimmed distributions):\n")
   s <- x@summary
   s[] <- lapply(s, function(col) if (is.numeric(col)) signif(col, 5) else col)
@@ -139,25 +135,23 @@ method(print, universal_parameters) <- function(x, ...) {
 #' * the minimum, for the thresholds (`noise`, `width_scans`, `sn`, `height`);
 #' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
 #'   `ppm_step` and `mz_diff`, and its `width_quantile` (`q90`) for the upper
-#'   bound of `width_seconds`, or their maximum under `legacy = TRUE`, where
-#'   `ppm` stands in for `ppm_step`;
-#' * the maximum after dropping the top `1 - trim`, for the instrument shifts
-#'   (`mass_shift`, `rt_shift`), which sets [to_xcms()]'s anchor grouping
-#'   (`q97` outside `legacy`, `max` under it, where the distribution arrives
-#'   trimmed), and outside `legacy` also their `tolerance_quantile`, which sets
-#'   the alignment tolerances of [to_msdial()] and [to_mzmine()].
+#'   bound of `width_seconds`;
+#' * the maximum after dropping the top `1 - trim` (`q97`), for the instrument
+#'   shifts (`mass_shift`, `rt_shift`), which sets [to_xcms()]'s anchor
+#'   grouping, and also their `tolerance_quantile`, which sets the alignment
+#'   tolerances of [to_msdial()] and [to_mzmine()].
 #'
 #' `ppm_step`, each zone's largest step from its running mean m/z, is what the
-#' `ppm` estimate is drawn from outside `legacy`, so there it takes the panel of
-#' `ppm`, the zones' 2 SD, which then sets only the ppm cutoff.
+#' `ppm` estimate is drawn from, so it takes the panel of `ppm`, the zones'
+#' 2 SD, which sets only the ppm cutoff.
 #'
 #' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
-#' its lower end: at `1 - tolerance_quantile` (`q5` by default), or its minimum
-#' under `legacy = TRUE`. The MS1 scan interval is marked at its median, the
+#' its lower end, at `1 - tolerance_quantile` (`q5` by default). The MS1 scan
+#' interval is marked at its median, the
 #' value [to_xcms()]'s floor on the lower bound is drawn from. Quantities with no measurements, such as the instrument
 #' shifts when only one file was analysed, are omitted. The parameters
-#' themselves are derived from the marked values, rounded (and padded, under
-#' `legacy`); the exact per-software values come from [to_xcms()],
+#' themselves are derived from the marked values, rounded; the exact
+#' per-software values come from [to_xcms()],
 #' [to_msdial()], and [to_mzmine()].
 #'
 #' @param x A [universal_parameters] object.
@@ -235,8 +229,8 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 #' Where `plot()` marks each distribution
 #'
 #' The value each point estimate is drawn from, as listed in the `plot()` method:
-#' the minimum of a threshold, the maximum of an instrument shift (with, outside
-#' `legacy`, its alignment tolerance), the median scan interval, and the upper
+#' the minimum of a threshold, the maximum of an instrument shift with its
+#' alignment tolerance, the median scan interval, and the upper
 #' end of a tolerance as `point_estimates()` takes it, through the same
 #' `tolerance_upper()`, with the lower peak-width bound through `width_lower()`.
 #' Separate from the plot so the marks can be tested.
@@ -251,15 +245,15 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 plot_marks <- function(x) {
   d <- x@distributions
   present <- PM_QUANTITIES[lengths(d[PM_QUANTITIES]) > 0L]
-  # outside legacy the ppm estimate is drawn from the step, not from 2 SD, so
-  # the step takes the 2 SD panel
-  if (!x@config@legacy && "ppm_step" %in% present) {
+  # the ppm estimate is drawn from the step, not from 2 SD, so the step takes
+  # the 2 SD panel
+  if ("ppm_step" %in% present) {
     present <- setdiff(present, "ppm")
   }
-  label <- function(p) if (x@config@legacy) names(p) else sprintf("q%g", 100 * p)
-  upper_label <- label(c(max = x@config@tolerance_quantile))
-  lower_label <- label(c(min = 1 - x@config@tolerance_quantile))
-  width_label <- label(c(max = x@config@width_quantile))
+  label <- function(p) sprintf("q%g", 100 * p)
+  upper_label <- label(x@config@tolerance_quantile)
+  lower_label <- label(1 - x@config@tolerance_quantile)
+  width_label <- label(x@config@width_quantile)
   marks <- lapply(present, function(q) {
     v <- d[[q]]
     upper <- function() stats::setNames(tolerance_upper(v, x@config), upper_label)
@@ -274,8 +268,8 @@ plot_marks <- function(x) {
       ),
       mass_shift = ,
       rt_shift = c(
-        if (!x@config@legacy) upper(),
-        stats::setNames(shift_anchor(v, x@config), label(c(max = x@config@trim)))
+        upper(),
+        stats::setNames(shift_anchor(v, x@config), label(x@config@trim))
       ),
       scan_interval = c(median = stats::median(v)),
       c(min = min(v))

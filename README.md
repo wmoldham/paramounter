@@ -25,7 +25,9 @@ The method was published by [Guo and Huan
 Chemistry* 94:4260. This package is an independent implementation. The
 original code is at
 [HuanLab/Paramounter](https://github.com/HuanLab/Paramounter), and Jian
-Guo and Tao Huan are credited as copyright holders.
+Guo and Tao Huan are credited as copyright holders. The method has since
+been refined on lipidomics, HILIC, and Q-TOF data; see [Improvements on
+the published method](#improvements-on-the-published-method).
 
 ## Installation
 
@@ -170,11 +172,11 @@ three times its bin’s noise cutoff (`width_noise_margin`): its trace
 sinks into the noise before its real base, so it would measure too
 narrow. The scan count is still the span of step 7.
 
-The original took the width in seconds from step 7, which stops at the
-noise cutoff. That is the part of the peak above noise, so it grows with
-the peak’s height and leaves out the base. On 74 known plasma lipids it
-was a median 2.2 times their base width; the base width measured here
-was 1.03 times. `legacy = TRUE` keeps the original’s width.
+The width is not taken from the walk of step 7, which stops at the noise
+cutoff and so spans only the part of the peak above noise: that part
+grows with the peak’s height and leaves out the base. On 74 known plasma
+lipids the width measured here came out at a median 1.03 times each
+lipid’s base width.
 
 ### Step 9. Mark peaks suitable for measuring drift
 
@@ -205,8 +207,7 @@ from that end of each threshold distribution (`noise`, `width_scans`,
 `sn`, `height`). The tolerance distributions (`ppm`, `ppm_step`,
 `mz_diff`, `width_seconds`) are left whole, because they are summarised
 at a quantile rather than at an extreme, and trimming first would
-compose with it. Under `legacy = TRUE` every distribution is trimmed, as
-in the original.
+compose with it.
 
 `width_seconds` keeps every peak of at least 5 scans whose base width
 was measured, isolated or not, and drops any wider than `isolation_gap`
@@ -263,9 +264,6 @@ alignment; the final grouping is measured on the aligned peaks instead
 | `mass_shift` | `binSize` for grouping before alignment | the largest value |
 | `rt_shift` | `bw` for grouping before alignment | the largest value |
 
-Under `legacy = TRUE` every tolerance is the maximum, as in the original
-method.
-
 A threshold is set from the minimum, so that it is low enough to retain
 the weakest genuine peak.
 
@@ -305,15 +303,6 @@ the urine data from 9 to 33.9. The HILIC percentiles, 20 and 27 seconds,
 already lie above it, which keeps their tailing peaks whole. MS-DIAL and
 MZmine keep the percentile.
 
-Under `legacy = TRUE` the bounds are the original’s: the smallest width
-rounded up plus 4 and the largest rounded up plus 5. Its special case
-for broad peaks applies too: when the largest width exceeds 35 seconds
-and peaks are tall relative to their width, the range becomes 0 to the
-largest width rounded up plus 7, halved. It is not applied by default,
-because a lower bound of zero asks `CentWave` for peaks of no width and
-the height-to-width constant it tests was calibrated on Bruker Q-TOF
-counts.
-
 ### Grouping is measured after alignment
 
 `bw` and `binSize` for the final grouping are not taken from the raw
@@ -352,26 +341,26 @@ happened.
 On the four arms of a fasting study (HILIC and reversed-phase Orbitrap,
 both polarities), the grouping measured on each arm’s 23-28 pooled QC
 injections was scored on those injections against the windows the study
-had found by sweeping, and against what 0.2.0 gave. *Well-found* counts
-features present in at least 70% of the pools; *doubled*, features
-holding two peaks from one pool in at least half the pools they appear
-in; *two ions*, doubled features whose two peaks differ consistently in
-m/z.
+had found by sweeping. *Well-found* counts features present in at least
+70% of the pools; *doubled*, features holding two peaks from one pool in
+at least half the pools they appear in; *two ions*, doubled features
+whose two peaks differ consistently in m/z. Each count is measured /
+swept.
 
-| arm | measured | swept | well-found, measured / swept / 0.2.0 | doubled | two ions |
+| arm | measured | swept | well-found | doubled | two ions |
 |----|----|----|----|----|----|
-| HILIC pos | 0.5 mDa + 8.2 ppm, 11.9 s | 3 mDa, 15 s | 3,301 / 3,258 / 3,055 | 154 / 263 | 1 / 3 |
-| HILIC neg | 0.5 mDa + 7.2 ppm, 12.1 s | 3 mDa, 15 s | 3,831 / 3,832 / 3,560 | 252 / 358 | 0 / 4 |
-| lipid pos | 0.5 mDa + 9.5 ppm, 3.8 s | 0.5 mDa + 12 ppm, 4 s | 17,035 / 17,100 / 16,620 | 342 / 397 | 3 / 6 |
-| lipid neg | 0.5 mDa + 9.7 ppm, 4.6 s | 0.5 mDa + 12 ppm, 4 s | 8,234 / 8,222 / 5,696 | 221 / 148 | 3 / 1 |
+| HILIC pos | 0.5 mDa + 8.2 ppm, 11.9 s | 3 mDa, 15 s | 3,301 / 3,258 | 154 / 263 | 1 / 3 |
+| HILIC neg | 0.5 mDa + 7.2 ppm, 12.1 s | 3 mDa, 15 s | 3,831 / 3,832 | 252 / 358 | 0 / 4 |
+| lipid pos | 0.5 mDa + 9.5 ppm, 3.8 s | 0.5 mDa + 12 ppm, 4 s | 17,035 / 17,100 | 342 / 397 | 3 / 6 |
+| lipid neg | 0.5 mDa + 9.7 ppm, 4.6 s | 0.5 mDa + 12 ppm, 4 s | 8,234 / 8,222 | 221 / 148 | 3 / 1 |
 
 The measured grouping was never more than 0.4% below the swept
 well-found count, and above it in two arms, with fewer doubled features
-over the four together; 0.2.0 lost 3-31%. The factor of six for `bw` was
-calibrated on these arms; it is the only multiple tried that held all
-four within 0.5%. Measuring took one grouping pass: 35 seconds for a
-HILIC arm (about 160,000 peaks), 1.5 and 4 minutes for the lipid arms
-(440,000 and 720,000).
+over the four together. The factor of six for `bw` was calibrated on
+these arms; it is the only multiple tried that held all four within
+0.5%. Measuring took one grouping pass: 35 seconds for a HILIC arm
+(about 160,000 peaks), 1.5 and 4 minutes for the lipid arms (440,000 and
+720,000).
 
 Alignment itself uses peak groups (`PeakGroupsParam`), anchored on
 features found in 90% of the injections or of `samples`. On the shipped
@@ -381,8 +370,10 @@ unaligned to 2.01 seconds, where peak groups brought it to 1.04.
 
 ## Usage
 
-The package ships five urine data files, which the examples below use.
-Point `list.files()` at your own directory to analyse your own data.
+The package ships five urine data files, which the examples below use:
+technical replicates acquired on a Bruker maXis impact Q-TOF in positive
+mode with reversed-phase chromatography, 633 MS1 scans each. Point
+`list.files()` at your own directory to analyse your own data.
 
 ``` r
 library(paramounter)
@@ -394,9 +385,43 @@ files <- list.files(
 )
 
 params <- paramounter(files)
-
 params@summary
-plot(params)
+#>         quantity     n          min          max         mean       median
+#> 1            ppm   617 6.747491e-01 1.548220e+01 5.332561e+00 4.694414e+00
+#> 2       ppm_step   617 5.788976e-01 1.975752e+01 5.713806e+00 4.993149e+00
+#> 3        mz_diff   617 5.727657e-05 1.451807e-02 2.081818e-03 1.470259e-03
+#> 4          noise 69643 2.980000e+02 3.306000e+03 6.319643e+02 4.640000e+02
+#> 5  width_seconds   393 6.137550e+00 2.736116e+02 3.601726e+01 2.038481e+01
+#> 6    width_scans 31474 2.000000e+00 2.500000e+01 4.336627e+00 3.000000e+00
+#> 7             sn 31452 3.003043e+00 1.256760e+05 9.569673e+01 1.248790e+01
+#> 8         height 31474 4.580000e+02 1.206633e+06 8.266738e+03 2.194000e+03
+#> 9     mass_shift     4 7.537025e-04 3.484821e-03 2.045120e-03 1.970977e-03
+#> 10      rt_shift     4 7.790000e-01 4.944000e+00 2.609750e+00 2.358000e+00
+#> 11 scan_interval     5 2.789096e+00 2.847081e+00 2.817750e+00 2.817729e+00
+```
+
+`plot(params)` draws a histogram of each distribution. The peak
+detection settings for xcms:
+
+``` r
+to_xcms(params)$chrom_peaks
+#> Object of class:  CentWaveParam 
+#>  Parameters:
+#>  - ppm: [1] 13
+#>  - peakwidth: [1] 33.9 78.0
+#>  - snthresh: [1] 3.003043
+#>  - prefilter: [1]   2 298
+#>  - mzCenterFun: [1] "wMean"
+#>  - integrate: [1] 2
+#>  - mzdiff: [1] -0.01
+#>  - fitgauss: [1] FALSE
+#>  - noise: [1] 298
+#>  - verboseColumns: [1] FALSE
+#>  - roiList: list()
+#>  - firstBaselineCheck: [1] TRUE
+#>  - roiScales: numeric(0)
+#>  - extendLengthMSW: [1] FALSE
+#>  - verboseBetaColumns: [1] FALSE
 ```
 
 `to_xcms()` returns the parameter objects an xcms workflow needs, ready
@@ -451,7 +476,7 @@ own peaks, so a window as wide as the feature’s spread is enough.
 ### Settings
 
 Every setting is held in a `pm_config` object, which is passed to
-`paramounter()`. The numeric settings follow the published method.
+`paramounter()`. These are the defaults:
 
 ``` r
 pm_config(
@@ -466,8 +491,7 @@ pm_config(
   width_quantile = 0.9,      # ...but the upper peakwidth bound from this one
   tolerance_isolated = TRUE, # measure tolerances on isolated zones only
   tolerance_min_scans = 5,   # ...and only on zones at least this many scans wide
-  width_noise_margin = 3,    # widths only where 5% of the top clears 3x the noise
-  legacy = FALSE
+  width_noise_margin = 3     # widths only where 5% of the top clears 3x the noise
 )
 ```
 
@@ -505,9 +529,8 @@ features, because the extra detections did not survive grouping. Lower
 `tolerance_quantile` if you see a large ratio here.
 
 For `mz_diff` the ratio is taken before the estimate is rounded up to
-0.01 Da. That rounding, kept from the original, would on its own put an
-Orbitrap’s estimate 10-34 times above the median. The rounded value is
-the one MS-DIAL and MZmine receive.
+0.01 Da. That rounding would on its own put an Orbitrap’s estimate 10-34
+times above the median. The rounded value is the one MS-DIAL receives.
 
 A **threshold** decides how many candidates pass. Setting it loosely
 only adds candidates, and your own quality control removes the ones that
@@ -572,7 +595,7 @@ the lower bound came within 2 seconds of the narrowest known compounds’
 on both columns in both polarities.
 
 The thresholds still use every zone, following the rule above. To
-measure on every zone, as 0.2.0 did:
+measure on every zone:
 
 ``` r
 params <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min_scans = 1))
@@ -584,146 +607,76 @@ params <- paramounter(files, pm_config(tolerance_isolated = FALSE, tolerance_min
 of the trace’s running mean m/z, the mean of the centroids before it,
 and closes the trace at the first scan without one. So `ppm` is drawn
 from each zone’s largest step from its running mean (`ppm_step`), not
-from two standard deviations of its masses, which the original measures
-and which still sets the ppm cutoff in step 10. On real traces two
-standard deviations fall short of the step, and more the longer the
-trace. On the lipid study’s negative mode they gave 4 ppm where the step
-gave 5, and at 4 the traces that wander were cut short: 5% fewer
-features repeated within 30% RSD across batches, with the known lipids
-unchanged. `check_estimates()` reads the `ppm` row against the step’s
-median.
+from two standard deviations of its masses, which set the ppm cutoff in
+step 10. On real traces two standard deviations fall short of the step,
+and more the longer the trace. On the lipid study’s negative mode they
+gave 4 ppm where the step gave 5, and at 4 the traces that wander were
+cut short: 5% fewer features repeated within 30% RSD across batches,
+with the known lipids unchanged. `check_estimates()` reads the `ppm` row
+against the step’s median.
 
 The step is measured along the walk of step 7, which stops at the noise
 cutoff, while a `CentWave` trace runs on down to `noise`. It is a lower
 bound on what a trace meets at its weak edges, so check
 `check_estimates()` when the value comes out very small.
 
-### Reproducing the original exactly
+## Improvements on the published method
 
-`legacy` controls whether the package applies its corrections to the
-original implementation or reproduces it exactly.
+The measurements, and the rules that turn them into settings, were
+tested against known compounds and repeatable features on plasma
+lipidomics and HILIC Orbitrap studies and on the shipped Q-TOF data, and
+changed where the testing showed a better choice. Each change and its
+reason:
 
-| behaviour | `legacy = FALSE` (default) | `legacy = TRUE` |
-|----|----|----|
-| peak width in seconds | the base width, at 5% of the top | the span above noise |
-| peak width in scans | counts the scans spanned | counts one scan too many |
-| a peak counts as isolated when | both neighbours are distant | only the following peak is distant |
-| matching peaks across files | takes the closest candidate | takes the first candidate in the window |
-| mass tolerances | a quantile of the distribution | the largest value measured |
-| `ppm` drawn from | the largest step from the running mean | two standard deviations |
-| `peakwidth` | the 5th and 90th percentiles, and for xcms at least 12 MS1 scans | smallest + 4 to largest + 5 seconds |
-| zones the tolerances are measured on | isolated zones of at least 5 scans, unless `tolerance_isolated` or `tolerance_min_scans` is changed; peak widths on every zone of at least 5 scans whose 5% level clears 3 times the noise | every zone |
-| very wide peaks | no special case | halves the upper bound, drops the lower bound to zero |
-| peak edges for xcms (`integrate`) | `2`, on the raw trace, which keeps tails | `1`, on the wavelet |
-| merging split peaks for xcms | `to_xcms()$merge`, for `refineChromPeaks()` | no merge |
-| grouping bandwidth for xcms, before alignment | taken from the measured drift | fixed at 5 |
-| retention time alignment for xcms | peak groups (`PeakGroupsParam`) | Obiwarp, `binSize = 1` |
-| grouping after alignment, `to_xcms(params, data)` | measured on the aligned peaks | not available |
-
-The default is `FALSE`: the corrections are applied unless you ask for
-the original. Set `legacy = TRUE` when you want to compare against
-published results, as the next section does.
-
-## Reproducing the published results
-
-The five files shipped with the package are the urine samples
-distributed with the original tool. They were acquired on a Bruker maXis
-impact Q-TOF in positive mode with reversed-phase chromatography, and
-each contains 633 MS1 scans.
-
-The call below sets `legacy = TRUE`, since the point here is to match
-the original. For a real analysis leave it at its default.
-
-``` r
-library(paramounter)
-
-files <- list.files(
-  system.file("extdata", package = "paramounter"),
-  pattern = "\\.mzXML$",
-  full.names = TRUE
-)
-
-params <- paramounter(files, pm_config(ppm_cutoff = 30, legacy = TRUE))
-params@summary
-#>         quantity     n          min          max         mean       median
-#> 1            ppm 31562 9.240483e-04 2.998456e+01 7.281215e+00 5.664132e+00
-#> 2       ppm_step     0           NA           NA           NA           NA
-#> 3        mz_diff 30615 1.186609e-07 1.006612e-02 2.160142e-03 1.466130e-03
-#> 4          noise 69643 2.980000e+02 3.306000e+03 6.319643e+02 4.640000e+02
-#> 5  width_seconds 30615 3.030000e-01 4.924200e+01 7.948537e+00 5.831000e+00
-#> 6    width_scans 30615 3.000000e+00 1.900000e+01 4.685416e+00 4.000000e+00
-#> 7             sn 30589 2.931752e+00 1.256760e+05 8.544820e+01 1.329299e+01
-#> 8         height 30615 4.320000e+02 1.206633e+06 7.956341e+03 2.072000e+03
-#> 9     mass_shift    92 3.570680e-04 7.080611e-03 2.020099e-03 1.661789e-03
-#> 10      rt_shift    92 7.790000e-01 1.814500e+01 3.548435e+00 2.839000e+00
-#> 11 scan_interval     0           NA           NA           NA           NA
-```
-
-``` r
-to_xcms(params)$chrom_peaks
-#> Object of class:  CentWaveParam 
-#>  Parameters:
-#>  - ppm: [1] 30
-#>  - peakwidth: [1]  0.0 28.5
-#>  - snthresh: [1] 3
-#>  - prefilter: [1]   3 298
-#>  - mzCenterFun: [1] "wMean"
-#>  - integrate: [1] 1
-#>  - mzdiff: [1] -0.01
-#>  - fitgauss: [1] FALSE
-#>  - noise: [1] 298
-#>  - verboseColumns: [1] FALSE
-#>  - roiList: list()
-#>  - firstBaselineCheck: [1] TRUE
-#>  - roiScales: numeric(0)
-#>  - extendLengthMSW: [1] FALSE
-#>  - verboseBetaColumns: [1] FALSE
-```
-
-Eleven of the twelve values published for this dataset are reproduced
-exactly.
-
-| parameter   | published | paramounter |
-|-------------|-----------|-------------|
-| `ppm`       | 30        | 30          |
-| `peakwidth` | 0, 28.5   | 0, 28.5     |
-| `mzdiff`    | −0.01     | −0.01       |
-| `snthresh`  | 3         | 3           |
-| `integrate` | 1         | 1           |
-| `prefilter` | 3, 298    | 3, 298      |
-| `noise`     | 298       | 298         |
-| `bw`        | 5         | 5           |
-| `minfrac`   | 0.5       | 0.5         |
-| `minsamp`   | 1         | 1           |
-| `max`       | 100       | 100         |
-| `mzwid`     | 0.006     | 0.007       |
-
-The ppm cutoff is supplied directly in the call above rather than
-determined from the data. The original implementation requires the user
-to read this number from a plot and type it into the second half of the
-analysis. The published value of 30 was obtained that way. Left to
-determine the cutoff itself, this package calculates 32.4 and reports a
-`ppm` of 33.
-
-The remaining difference concerns `mzwid`, the mass window used to group
-peaks between samples. It is set from the largest instrument mass drift
-measured in step 12. One of the 95 matched peaks is paired incorrectly.
-A peak at m/z 481.12942 in the first file is matched to a peak at
-481.118316 in the fifth, 11 mDa away, although a peak at 481.128420 lies
-1 mDa away in the same window. The original takes the first candidate
-found in the matching window rather than the closest, which is what
-`legacy = TRUE` reproduces here. The incorrect pairing raises the
-measured drift from 0.0058 to 0.0071.
-
-Correcting the matching rule on its own would give exactly the published
-0.006, but the default `legacy = FALSE` does not recover it: that
-setting also changes which peaks qualify as isolated in step 9, which
-rebuilds the set of measured peaks and lands back at 0.0071. So no
-single setting reproduces all twelve values at once. Eleven of twelve
-under `legacy = TRUE` is the honest ceiling, and the reason for the
-twelfth is understood. Why the original authors’ own run avoided the
-mis-pairing is not recoverable: it depends on the order of peaks within
-the matching window, which their published output does not record.
+- **Each mass trace follows one ion.** Step 7 reads the intensity of the
+  centroid it takes rather than the bin’s mean, stops at the first scan
+  without the ion, and drops the mass that ends the trace. A trace never
+  runs on along a second ion in the same bin, so every mass it records
+  belongs to the ion it started on.
+- **Peak width is the width at the base.** A span above the noise cutoff
+  grows with the peak’s height; the width at 5% of the top does not, and
+  it covers the part of the peak a peak picker has to integrate. See
+  [step 8](#step-8-measure-the-peak).
+- **Three bookkeeping errors are fixed.** A peak counts as isolated only
+  when the peaks on both sides of it are distant, peaks are matched
+  across files to the closest candidate in the window, and a peak’s scan
+  count is the number of scans it spans.
+- **Tolerances are measured on peaks.** On Orbitrap data most zones are
+  blips of two or three scans, which set the tolerances whichever
+  quantile is read. Tolerances are measured on isolated zones of at
+  least 5 scans, and peak widths on zones whose base stands clear of the
+  noise. See [Tolerances are measured on peak-like
+  zones](#tolerances-are-measured-on-peak-like-zones).
+- **Tolerances are read at a quantile, thresholds at the minimum.** A
+  tolerance set by the worst-measured peak in a file widens it for every
+  peak, and a peak built too wide cannot be repaired later. A threshold
+  set low only lets in extra candidates, which quality control removes.
+  So `ppm`, the upper `peakwidth` bound, and the alignment tolerances
+  for MS-DIAL and MZmine come from a quantile, and only the thresholds
+  are trimmed. See [Converting to software
+  parameters](#converting-to-software-parameters).
+- **`ppm` is the quantity `CentWave` tests**: each trace’s largest step
+  from its running mean, not two standard deviations of its masses,
+  which fall short on long traces. See [`ppm` is what `CentWave`
+  tests](#ppm-is-what-centwave-tests).
+- **`peakwidth` runs from the 5th to the 90th percentile of the base
+  widths**, and for xcms starts at no fewer than 12 MS1 scans, below
+  which `CentWave`’s extra small wavelets only split peaks. See
+  [Converting to software
+  parameters](#converting-to-software-parameters).
+- **xcms finds peak edges on the raw trace** (`integrate = 2`). On the
+  wavelet, `CentWave` cut the tails off tailing peaks: known HILIC
+  metabolites kept a median 62-67% of their tail, against all of it on
+  the raw trace, with no more split peaks and pooled-QC area RSD within
+  1.5 points.
+- **Split peaks are merged** with `to_xcms()$merge` before grouping. See
+  [Usage](#usage).
+- **Retention times are aligned on peak groups**, anchored on a grouping
+  at the measured drift between files. On the shipped urine data Obiwarp
+  made the retention times of one ion less consistent across injections,
+  and peak groups made them more so.
+- **The final grouping is measured on the aligned peaks.** See [Grouping
+  is measured after alignment](#grouping-is-measured-after-alignment).
 
 ## Citation
 

@@ -22,8 +22,7 @@ pm_config(
   tolerance_isolated = TRUE,
   tolerance_min_scans = 5L,
   width_noise_margin = 3,
-  width_quantile = 0.9,
-  legacy = FALSE
+  width_quantile = 0.9
 )
 }
 \arguments{
@@ -42,10 +41,10 @@ rather than noise (default \code{3}).}
 
 \item{mass_sd_range}{Single positive number. The mass tolerance reported for a
 zone, \code{ppm} and \code{mz_diff}, is this many standard deviations of its
-collected masses (default \code{2}). \code{ppm} sets the ppm cutoff, and under
-\code{legacy = TRUE} the \code{ppm} estimate; otherwise that estimate is drawn from
-each zone's largest step from its running mean m/z (\code{ppm_step}), the
-quantity \code{CentWave} tests, which this setting does not scale.}
+collected masses (default \code{2}). \code{ppm} sets the ppm cutoff; the \code{ppm}
+estimate is drawn from each zone's largest step from its running mean m/z
+(\code{ppm_step}), the quantity \code{CentWave} tests, which this setting does not
+scale.}
 
 \item{ppm_cutoff}{Single positive number. Zones whose relative mass tolerance
 reaches this value are discarded as noise. \code{NULL}, the default, takes the
@@ -60,8 +59,8 @@ a zone must contain to be measured (defaults \code{2} and \code{199}).}
 
 \item{isolation_gap}{Single non-negative number. The retention-time
 separation, in seconds, a zone needs from its neighbours to count as
-isolated (default \code{300}, five minutes). Outside \code{legacy} it also caps the
-peak widths \code{peakwidth} is drawn from: on real data, zones wider than this
+isolated (default \code{300}, five minutes). It also caps the peak widths
+\code{peakwidth} is drawn from: on real data, zones wider than this
 were mostly baseline plateaus of 5-30 minutes rather than peaks.}
 
 \item{match_mz_tol, match_rt_tol}{Single positive numbers. The half-windows for
@@ -71,13 +70,13 @@ matching zones across files: m/z in Da, retention time in seconds (defaults
 \item{trim}{Single number in \verb{(0, 1]}. The fraction of each \emph{threshold}
 distribution kept — \code{noise}, \code{width_scans}, \code{sn} and \code{height}. The rest is
 dropped from one end, whichever is opposite the statistic that quantity is
-summarised by (default \code{0.97}). Under \code{legacy = TRUE} this applies to every
-distribution, as in the original.}
+summarised by (default \code{0.97}). The tolerance distributions are not
+trimmed: their quantile already sets the tail aside.}
 
 \item{tolerance_quantile}{Single number in \verb{(0, 1]}. The position taken from
 each \emph{tolerance} distribution, \code{ppm_step} and \code{mz_diff} (default \code{0.95}).
 The lower peak-width bound is taken at \code{1 - tolerance_quantile}, the upper
-at \code{width_quantile}. Ignored under \code{legacy = TRUE}.
+at \code{width_quantile}.
 
 The split matters because the two kinds of parameter fail differently. A
 loose threshold only lets more candidates through, and downstream filtering
@@ -95,14 +94,13 @@ taking \code{0.95} of what remains lands at \code{0.9215}, not \code{0.95}.}
 \emph{tolerance} distributions \code{ppm}, \code{ppm_step} and \code{mz_diff} are measured only
 on isolated zones, those with no neighbour in the same mass bin within
 \code{isolation_gap} (default \code{TRUE}; \code{FALSE} measures every zone). Peak widths
-do not use it; see \code{width_noise_margin}. Ignored under \code{legacy = TRUE}.}
+do not use it; see \code{width_noise_margin}.}
 
 \item{tolerance_min_scans}{Single positive integer. The \emph{tolerance}
 distributions are measured only on zones at least this many scans wide
 (default \code{5L}; \code{1L} measures every zone). The same minimum applies to the zones matched
 across files for the instrument shifts (\code{mass_shift}, \code{rt_shift}), which
-are tolerances too and are always measured on isolated zones. Ignored under
-\code{legacy = TRUE}.
+are tolerances too and are always measured on isolated zones.
 
 The two settings answer the same problem and are meant to be used together.
 On some data most measured zones are not chromatographic peaks at all: on a
@@ -116,7 +114,7 @@ isolated zones at least 5 scans wide, the same file gave a 95th-percentile
 isolated set still had a 95th-percentile \code{ppm} of 30 - because an isolated
 2-scan blip is still a blip.
 
-That is why both are on by default since 0.3.0. On a reversed-phase Orbitrap
+That is why both are on by default. On a reversed-phase Orbitrap
 lipidomics run the default zones were also blips (median 3 scans), giving
 \code{ppm} 8-10 where known plasma lipids scatter at most about 3 ppm, and a
 negative-mode \code{peakwidth} of 5-13 s against real base widths of 24-64 s. The
@@ -137,7 +135,7 @@ keep this minimum.}
 times its bin's noise cutoff (default \code{3}; \code{0} measures every zone whose
 base is reached). Every zone of at least \code{tolerance_min_scans} scans whose
 width was measured, isolated or not, then enters the distribution
-\code{peakwidth} is drawn from. Ignored under \code{legacy = TRUE}.
+\code{peakwidth} is drawn from.
 
 Too near the noise, a small peak's trace drops into the floor before its
 real base and its width comes out too narrow. On polar Orbitrap data a
@@ -152,8 +150,7 @@ percentile of their base widths) on reversed-phase lipids and HILIC polar
 metabolites, both polarities: 6, 4, 27 and 18 s against 5, 4, 29 and 20.}
 
 \item{width_quantile}{Single number in \verb{(0, 1]}. The quantile of the base
-widths the upper peak-width bound is drawn at (default \code{0.9}). Ignored under
-\code{legacy = TRUE}.
+widths the upper peak-width bound is drawn at (default \code{0.9}).
 
 It sits below \code{tolerance_quantile} because the top of the width
 distribution is not the widest peaks. A fifth of the measured zones hold
@@ -167,27 +164,21 @@ their own base only at the 95th. What the bound does set is runtime:
 \code{CentWave} transforms every mass trace at more wavelet scales, and pads it
 further, the higher it is. The 95th percentile ran 1.4-1.7 times as long
 as the 90th and found more duplicate peaks.}
-
-\item{legacy}{Single \code{TRUE} or \code{FALSE}. When \code{FALSE} (the default) the
-pipeline applies its corrections to the original method. When \code{TRUE} it
-reproduces the original end to end, setting the scan-count, isolation,
-first-match, and grouping-bandwidth behaviour together. Use it to compare
-against published values. The README tabulates what each one changes.}
 }
 \value{
 A \code{pm_config} object.
 }
 \description{
 Bundles every setting that controls parameter estimation into one validated
-object, which the analysis threads through to each step. The numeric settings
-default to the published Paramounter values, so \code{pm_config()} returns the
-standard configuration. The exception is \code{legacy}, which defaults to \code{FALSE}:
-the package applies its corrections to the original method unless you ask it
-not to.
+object, which the analysis threads through to each step. The measurement
+settings default to the published Paramounter values. The settings that
+choose which zones a tolerance is measured on, and where in each distribution
+a parameter is drawn from, were set on lipidomics, HILIC and Q-TOF data; each
+argument below gives the evidence.
 }
 \examples{
 pm_config()
-pm_config(bin_width = 0.02, smooth_half_window = 4L, legacy = TRUE)
+pm_config(bin_width = 0.02, smooth_half_window = 4L)
 pm_config(ppm_cutoff = 20) # fixed ppm cutoff instead of automatic
 
 }

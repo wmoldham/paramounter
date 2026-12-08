@@ -31,16 +31,16 @@ ESTIMATE_MAP <- list(
 #' estimate` for the lower end. A ratio near 1 means the estimate is typical of
 #' the data. A large ratio means it is not.
 #'
-#' The `ppm` row reads `ppm_step` outside `legacy`, each zone's largest step
-#' from its running mean m/z, because that is what the estimate is drawn from;
-#' its `median` is the step's, not the 2 SD's. Under `legacy` it reads `ppm`.
+#' The `ppm` row reads `ppm_step`, each zone's largest step from its running
+#' mean m/z, because that is what the estimate is drawn from; its `median` is
+#' the step's, not the 2 SD's.
 #'
-#' `mz_diff` is the one exception. Its estimate is rounded up to 0.01 Da, the
-#' original's MS-DIAL rule, and on an Orbitrap that rounding alone puts it 10-34
+#' `mz_diff` is the one exception. Its estimate is rounded up to 0.01 Da for
+#' MS-DIAL, and on an Orbitrap that rounding alone puts it 10-34
 #' times above the median, whatever the data. So its ratio is computed from the
-#' value before rounding (the `tolerance_quantile`, or the maximum under
-#' `legacy`), while `estimate` still shows the rounded value MS-DIAL and MZmine
-#' receive. Lowering `tolerance_quantile` lowers that ratio but rarely the
+#' value before rounding, the `tolerance_quantile`, while `estimate` still
+#' shows the rounded value MS-DIAL receives. Lowering `tolerance_quantile`
+#' lowers that ratio but rarely the
 #' rounded estimate.
 #'
 #' Read the `kind` column before acting on a large ratio, because the two kinds
@@ -77,11 +77,9 @@ check_estimates <- function(params) {
   check_s7(params, universal_parameters, "params")
   est <- point_estimates(params)
   d <- params@distributions
-  # outside legacy the ppm estimate is drawn from the step, so it is read
-  # against the step's median
-  if (!params@config@legacy) {
-    d$ppm <- d$ppm_step
-  }
+  # the ppm estimate is drawn from the step, so it is read against the step's
+  # median
+  d$ppm <- d$ppm_step
   quantity <- names(ESTIMATE_MAP)[lengths(d[names(ESTIMATE_MAP)]) > 0L]
   spec <- ESTIMATE_MAP[quantity]
   kind <- vapply(spec, `[[`, character(1), "kind", USE.NAMES = FALSE)

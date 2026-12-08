@@ -124,8 +124,8 @@ grouping_spread <- function(
 #' **The m/z window is twice the spread.** `do_groupChromPeaks_density()` slices
 #' m/z into windows `binSize + ppm x m/z` wide, stepped by half that. A feature is
 #' certain to fall whole inside one window only when its range is at most half the
-#' window, so the window must be twice the range. Setting the two equal, as 0.2.0
-#' did, leaves an ion at that range a zero chance of landing whole.
+#' window, so the window must be twice the range. Setting the two equal leaves an
+#' ion at that range a zero chance of landing whole.
 #'
 #' **ppm or Da.** On Orbitrap data an ion's m/z spread grows with m/z, so a fixed
 #' `binSize` is too wide at low m/z and too narrow at high m/z; on every arm of the

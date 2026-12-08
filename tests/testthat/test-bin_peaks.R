@@ -31,7 +31,7 @@ test_that("scans with no peaks give no bins", {
   expect_equal(b$n_scans, 2L)
 })
 
-test_that("the highest peak on the top edge is excluded, as in the original", {
+test_that("a peak above the last full bin is dropped", {
   b <- bin_peaks(list(c(100.00, 100.15)), list(c(5, 9)))
   expect_length(b$bins, 1L)
   expect_equal(b$bins[[1]]$mz, 100.00)

@@ -16,7 +16,7 @@
 #' `block_size = 1` evaluates the threshold at every value from the second
 #' onwards, since a standard deviation needs at least two, which is close to the
 #' definition given in the Paramounter paper. The default of `10` evaluates every
-#' tenth value, matching the original implementation.
+#' tenth value.
 #'
 #' Only positive intensities are considered.
 #'

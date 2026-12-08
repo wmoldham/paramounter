@@ -1,7 +1,7 @@
 # test-check_estimates.R
 
-# a measured run has the step beside 2 SD outside legacy; tests that need the
-# two apart set `ppm_step` themselves
+# a measured run has the step beside 2 SD; tests that need the two apart set
+# `ppm_step` themselves
 full_dists <- function(...) {
   d <- utils::modifyList(empty_distributions(), list(...))
   if (length(d$ppm_step) == 0L) d$ppm_step <- d$ppm
@@ -62,7 +62,7 @@ test_that("ratio measures distance from the bulk in the right direction", {
   }
 })
 
-test_that("the ppm row reads the step outside legacy and 2 SD under it", {
+test_that("the ppm row reads the step, not 2 SD", {
   set.seed(7)
   d <- full_dists(
     ppm = runif(200, 1, 4), ppm_step = runif(200, 2, 9),
@@ -70,22 +70,16 @@ test_that("the ppm row reads the step outside legacy and 2 SD under it", {
     width_scans = sample(3:40, 200, TRUE), sn = runif(200, 3, 50),
     height = runif(200, 1e4, 1e6)
   )
-  row <- function(legacy) {
-    chk <- check_estimates(make_params(d, legacy = legacy))
-    chk[chk$quantity == "ppm", ]
-  }
-  step <- row(FALSE)
+  chk <- check_estimates(make_params(d))
+  step <- chk[chk$quantity == "ppm", ]
   expect_equal(step$estimate, ceiling(stats::quantile(d$ppm_step, 0.95, names = FALSE)))
   expect_equal(step$median, stats::median(d$ppm_step))
   expect_equal(step$ratio, step$estimate / step$median)
-  sd2 <- row(TRUE)
-  expect_equal(sd2$estimate, ceiling(max(d$ppm)))
-  expect_equal(sd2$median, stats::median(d$ppm))
   # the step is reported in the ppm row, never in a row of its own
   expect_false("ppm_step" %in% check_estimates(make_params(d))$quantity)
 })
 
-test_that("a heavy tail shows up as a large ratio, and legacy makes it worse", {
+test_that("a heavy tail shows up as a large ratio, and the maximum makes it worse", {
   set.seed(3)
   rest <- list(
     noise = runif(500, 100, 5000), width_seconds = runif(500, 3, 25),
@@ -96,20 +90,20 @@ test_that("a heavy tail shows up as a large ratio, and legacy makes it worse", {
   # the Orbitrap shape: a tight bulk around 2 ppm with a long upper tail
   heavy <- do.call(full_dists, c(list(ppm = stats::rlnorm(500, log(2), 1.2)), rest))
 
-  r <- function(d, legacy) {
-    chk <- check_estimates(make_params(d, legacy = legacy))
+  r <- function(d, ...) {
+    chk <- check_estimates(make_params(d, ...))
     chk$ratio[chk$quantity == "ppm"]
   }
 
   # a tight distribution puts the estimate right next to the bulk
-  expect_lt(r(tight, FALSE), 2)
+  expect_lt(r(tight), 2)
 
   # a heavy tail pushes it away, which is the signal the user needs to see
-  expect_gt(r(heavy, FALSE), 3)
+  expect_gt(r(heavy), 3)
 
-  # and the legacy estimator, which takes the maximum, is pushed much further --
-  # this is the whole reason tolerance_quantile exists
-  expect_gt(r(heavy, TRUE), r(heavy, FALSE))
+  # and the maximum is pushed much further -- the reason tolerance_quantile
+  # exists
+  expect_gt(r(heavy, tolerance_quantile = 1), r(heavy))
 })
 
 test_that("the mz_diff ratio is read before the 0.01 Da rounding", {
@@ -120,19 +114,14 @@ test_that("the mz_diff ratio is read before the 0.01 Da rounding", {
     height = runif(300, 1e4, 1e6),
     width_scans = sample(3:40, 300, TRUE)
   )
-  for (legacy in c(FALSE, TRUE)) {
-    p <- make_params(d, legacy = legacy)
+  for (q in c(0.95, 1)) {
+    p <- make_params(d, tolerance_quantile = q)
     chk <- check_estimates(p)
     row <- chk[chk$quantity == "mz_diff", ]
-    upper <- if (legacy) {
-      max(d$mz_diff)
-    } else {
-      stats::quantile(d$mz_diff, 0.95, names = FALSE)
-    }
     # the estimate is still the rounded value MS-DIAL receives
-    expect_equal(row$estimate, 0.01, info = legacy)
-    expect_equal(row$estimate, msdial_table(p)$value[1], info = legacy)
-    expect_equal(row$ratio, upper / stats::median(d$mz_diff), info = legacy)
+    expect_equal(row$estimate, 0.01, info = q)
+    expect_equal(row$estimate, msdial_table(p)$value[1], info = q)
+    expect_equal(row$ratio, stats::quantile(d$mz_diff, q, names = FALSE) / stats::median(d$mz_diff), info = q)
     expect_lt(row$ratio, row$estimate / row$median)
   }
 })

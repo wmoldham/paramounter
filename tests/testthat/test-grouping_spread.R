@@ -1,7 +1,7 @@
 # test-grouping_spread.R
 
-# This is new method rather than a port of the original, so the ground truth is
-# synthetic: ions with a known m/z and retention-time scatter across injections.
+# The ground truth is synthetic: ions with a known m/z and retention-time
+# scatter across injections.
 
 # One peak per ion per injection. `sd_ppm` scales with m/z (Orbitrap-like);
 # `sd_da` is constant in Da (the alternative form). Ions are kept far apart in m/z,
@@ -146,14 +146,12 @@ test_that("grouping_spread and grouping_values validate their inputs", {
   expect_warning(grouping_values(few), "only 50")
 })
 
-test_that("to_xcms refuses data under legacy and anything but an XcmsExperiment", {
+test_that("to_xcms refuses data that is not an XcmsExperiment", {
   d <- utils::modifyList(empty_distributions(), list(
     ppm = runif(20, 1, 8), ppm_step = runif(20, 1, 8), noise = runif(20, 100, 5000), width_seconds = runif(20, 5, 30),
     width_scans = sample(3:20, 20, TRUE), sn = runif(20, 3, 50), height = runif(20, 1e4, 1e6),
     mass_shift = runif(5, 0.001, 0.01), rt_shift = runif(5, 1, 30)
   ))
-  legacy <- universal_parameters(distributions = d, files = c("a", "b"), config = pm_config(legacy = TRUE))
-  expect_error(to_xcms(legacy, data = list()), "not available under `legacy = TRUE`")
-  corrected <- universal_parameters(distributions = d, files = c("a", "b"))
-  expect_error(to_xcms(corrected, data = list()), "must be an `XcmsExperiment`")
+  up <- universal_parameters(distributions = d, files = c("a", "b"))
+  expect_error(to_xcms(up, data = list()), "must be an `XcmsExperiment`")
 })

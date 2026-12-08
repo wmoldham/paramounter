@@ -4,10 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A port of HuanLab/Paramounter (Guo et al. 2022, *Anal. Chem.* 94:4260) into a clean,
-tested, modern R package. It measures universal LC-MS parameters (mass tolerance, noise,
-peak width, S/N, peak height, instrument mass/RT shift) directly from centroided MS data
-files, then translates them into settings for xcms (primary), MS-DIAL, and MZmine.
+A modern R implementation of the Paramounter method (HuanLab/Paramounter; Guo et al.
+2022, *Anal. Chem.* 94:4260), refined since on lipidomics, HILIC and Q-TOF data. It
+measures universal LC-MS parameters (mass tolerance, noise, peak width, S/N, peak
+height, instrument mass/RT shift) directly from centroided MS data files, then translates them into settings for xcms (primary), MS-DIAL, and MZmine.
 Original authors Jian Guo and Tao Huan are credited as copyright holders in
 `DESCRIPTION`.
 
@@ -16,8 +16,8 @@ xcms/`Spectra`, not legacy MSnbase/xcmsSet.
 
 ### Reference material
 
-The verbatim original scripts are the ground truth for reproduction and live in
-`reference/` — gitignored and `.Rbuildignore`d, so they are local-only:
+The original scripts are kept for reference in `reference/` — gitignored and
+`.Rbuildignore`d, so they are local-only:
 
 - `Paramounter_part1 (V2).R` — ppm-cutoff determination
 - `Paramounter_part2 (V2).R` — the measurement loop, aggregation, and point estimates
@@ -36,65 +36,22 @@ from the same repository's `Demo Data.zip`: five technical replicates of a urine
 on a **Bruker maXis impact Q-TOF, ESI RP(+), centroided, 7473 scans per file**. Reach
 them with `system.file("extdata", package = "paramounter")`.
 
-They are the reproduction target. Table S-7 of the SI publishes the Paramounter → xcms
-values for exactly this dataset (its "Urine in Bruker Q-TOF RP(+) DDA mode" row):
+Runtime is ~4.2 s per file, ~21 s for all five urine files, measured end to end
+through `paramounter()`; a lipid pool file takes ~85 s.
 
-| ppm | peakwidth | mzdiff | snthresh | integrate | prefilter | noise | bw | minfrac | mzwid | minsamp | max |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 30 | 0, 28.5 | -0.01 | 3 | 1 | 3, 298 | 298 | 5 | 0.5 | 0.006 | 1 | 100 |
+### The original's behaviour
 
-### Reproduction status (2026-07-26)
-
-`paramounter(files, pm_config(ppm_cutoff = 30))` then `to_xcms()` reproduces **11 of 12**
-published values exactly: `peakwidth 0, 28.5`, `snthresh 3`, `prefilter 3, 298`,
-`noise 298`, `bw 5`, `mzdiff -0.01`, `integrate 1`, `minfrac 0.5`, `minsamp 1`,
-`max 100`, and `ppm 30`. Note this now needs `legacy = TRUE` passed explicitly, since
-the default flipped to the corrected behaviour.
-
-Runtime is ~4.2 s per file, ~21 s for all five, measured end to end through
-`paramounter()`. (It was ~8.9 s per file before the measurement loop was optimised; an
-earlier note here claiming ~19 s per file was stale.) The base width costs little: on
-2026-12-04, a slow day on this machine, the five files took 50 s by default against
-45 s under legacy, and one lipid pool file 86 s against 85 s. With the noise margin, which skips
-the width walk for zones too near the noise, the five files took 44 s by default
-against 46 s under legacy the same day.
-
-The one gap is grouping `mzwid`/`binSize`: 0.00708 vs the published 0.006.
-
-**Diagnosed.** A verbatim port of part 2's matching block (lines 259–332) run on the same
-clean-ZOI input returns results *bit-identical* to
-`match_zoi_across_files(legacy_first_match = TRUE)` — 95 features, `mass_shift`
-differences exactly 0. The port is faithful; there is no bug to fix. The ppm cutoff is
-not the lever either: sweeping it over 29–30.5 leaves the clean set unchanged at 95
-features and `mzwid` at 0.00708.
-
-The cause is the first-match rule itself. Exactly **one feature of 95** is mis-paired:
-anchor m/z 481.12942 matches file 5's 481.118316 (11 mDa away) when 481.128420 (1 mDa)
-sat in the same ±0.015 Da window. That inflated value changes which values survive the
-97% trim, lifting the trimmed maximum from 0.00579 to 0.00708. Correcting the matching
-rule *alone* gives 0.00579 → 0.006, exactly the published value.
-
-Note this is **not** what `legacy = FALSE` does: that flag also switches isolation to
-both-sides, which rebuilds the clean set and lands back at 0.00708 (with `prefilter` 2
-and `bw` 7.3). So no supported setting reproduces all 12 values at once — 11 of 12 under
-`legacy = TRUE` is the honest ceiling, and why the twelfth differs is now understood.
-Why the authors' own run avoided the mis-pairing is not recoverable: it depends on their
-within-window zone ordering, which their published output does not record.
-
-**Why `ppm_cutoff` must be passed explicitly to reproduce.** In the original this is a
-*human-entered* number: part 1 plots the ppm distribution with a dashed line at the
-`ppm_quantile` position and prints "find the cutoff line ... and run part 2 using the ppm
-cutoff"; part 2 then hardcodes it (`ppmCut <- 40`). The published 30 is that dashline
-rounded down by eye. Our automatic path computes the dashline faithfully — here ~32.4 —
-so `ppm_cutoff = NULL` yields `ppm 33`, not 30. Neither is wrong; the original just has a
-human in the loop that the port cannot reproduce.
+The package does not reproduce the original and does not aim to. The `v0.5.0` tag
+does, with `pm_config(ppm_cutoff = 30, legacy = TRUE)`: 11 of the 12 xcms values
+Table S-7 of the SI publishes for the urine files. That is history; do not bring it
+back into the package, its tests, or the README.
 
 ## Commands
 
 Everything runs through `Rscript -e` from the package root.
 
 ```r
-devtools::test()                                   # full suite (~13k assertions, a few minutes)
+devtools::test()                                   # full suite (~4.5k assertions, a few minutes)
 devtools::test(filter = "zoi_features")            # one test file (matches tests/testthat/test-<filter>.R)
 devtools::load_all()                               # attach for interactive poking
 devtools::document()                               # regenerate NAMESPACE, man/, and DESCRIPTION Collate
@@ -123,30 +80,41 @@ couple of minutes.
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
 `skip_if_not_installed()` guards. A green baseline is currently
-**16,293 passing, 0 failures, 1 skip**. Bioconductor dependencies
+**4,488 passing, 0 failures, 1 skip**. Bioconductor dependencies
 (S7, Spectra, xcms) install via BiocManager; when bioconductor.org returns 504s, the
 reliable mirror is `https://ftp.gwdg.de/pub/misc/bioconductor`.
 
-## The verification convention
+## Testing
 
-**This is how work gets done here.** Every non-trivial computational function was
-verified by running the new implementation against a **verbatim port of the original
-code** across thousands of synthetic inputs, *before* being accepted. When adding or
-changing computational code, keep this up: write a verbatim port of the relevant
-original, generate synthetic inputs, compare, and only then finalize.
+**The tests show the method works on its own terms.** Each step is tested on inputs
+whose right answer is known by construction: hand-worked cases, synthetic peaks of
+known m/z, width and spread, and distributions whose quantiles the comment works out.
+Where a step has many interacting conditions, as the mass-trace walk does, a
+randomised test states the rule as properties every input must satisfy (each scan
+walked passes the stop conditions; the scan past each edge fails one) and counts that
+the fixture reaches every case.
 
-Reproduction is **tolerance-based, not bit-identical** — the new code should land within
-per-parameter tolerances. **Intentional divergence is allowed** where the original is
-wrong or suboptimal, and is documented each time (in the roxygen block, and behind
-`legacy = FALSE` when it changes numbers).
+No test compares the package against a second implementation, the original
+included. Agreement with another implementation shows the two are consistent, not
+that the rule is right, and it makes every change twice. The original's code was
+removed from the tests on 2026-12-07; each of its replaced behaviours (the walk on
+the bin mean, the kept outlier, forward-only isolation, first-match pairing, the
+extra scan, tolerances at the maximum) was put back in a scratch copy and failed
+the new tests.
 
-This covers pure logic. The two Bioconductor-facing pieces — reading files via `Spectra`
-and constructing xcms S4 objects — cannot be verified this way and are checked by
-actually running them.
+When a rule changes, change the known answer and show in the comment where the new
+number comes from. To check a new test guards a rule, break the rule in a scratch
+copy and watch the test fail.
 
-In practice the verbatim ports live at the top of the corresponding test file (typically
-`orig_*` functions); `tests/testthat/test-measure_file.R` is the fullest example. That
-comparison, not the assertion count, is the correctness contract.
+What the tests cannot show is that a rule is *better*: that comes from known
+compounds and repeatable features on real studies, data that cannot ship and runs
+that take hours. That evidence lives in the roxygen block, NEWS, and the README's
+"Improvements on the published method" list.
+
+`test-paramounter.R` pins the output on two shipped urine files, read through
+`Spectra`: a regression guard, not a claim of correctness. When a change is meant to
+move those numbers, update them and say why in NEWS. The other Bioconductor-facing
+piece, building xcms objects, is checked by running it.
 
 ## Architecture
 
@@ -160,8 +128,8 @@ hands the results to `aggregate_files()`.
   best single file to read to understand the method. For each file it runs
   `bin_peaks()` → per bin `assemble_bin_traces()` → `smooth_intensity()` →
   `estimate_noise()` → `find_zoi()` → `flag_isolated_zoi()` → per zone
-  `collect_zoi_masses()` → `zoi_features()`, then, outside legacy,
-  `zoi_base_width()` for the zone's width in seconds, where 5% of the height clears
+  `collect_zoi_masses()` → `zoi_features()`, then `zoi_base_width()` for the
+  zone's width in seconds, where 5% of the height clears
   `width_noise_margin` times the noise cutoff. Returns per-bin noise values,
   a data frame with one row per measured zone, and the file's mean scan interval.
 - **`aggregate_files()`** (`R/aggregate_files.R`, not exported) pools across files:
@@ -199,8 +167,7 @@ The cutoff is applied once, in `aggregate_files()`.
 
 `to_xcms()`, `to_msdial()`, `to_mzmine()` all read from `point_estimates()`
 (`R/point_estimates.R`), the single place where distributions collapse to point values
-(max ppm, min noise, the peak-width bounds and, under legacy, their wide-peak
-adjustment, …). Change a
+(max ppm, min noise, the peak-width bounds, …). Change a
 conversion rule there and all three translators follow.
 
 Each translator splits into a `*_values()` / `*_table()` internal that is pure numerics
@@ -219,7 +186,7 @@ peaks instead, through a second call to the same translator:
 | detection | raw files, `paramounter()` | ppm, peakwidth, noise, snthresh, prefilter |
 | merging split peaks | fixed settings, detection `ppm` | `merge`: `MergeNeighboringPeaksParam(expandRt = 4, minProp = 0.75)` |
 | alignment anchors | raw files, `paramounter()` | `group` from `to_xcms(params)`: raw `mass_shift`, `rt_shift` |
-| alignment | fixed settings | `retention`: `PeakGroupsParam` (Obiwarp under legacy), `samples` as subset |
+| alignment | fixed settings | `retention`: `PeakGroupsParam`, `samples` as subset |
 | final grouping | aligned peaks, `to_xcms(params, data)` | `group`: `binSize`/`ppm`, `bw` |
 
 `to_xcms(params, data)` calls `measure_grouping()` (same file), which runs
@@ -231,8 +198,8 @@ of two in the m/z window is xcms's half-stepped slicing (`breaks_ppm(by = binSiz
 ppm = ppm/2)`), not a fit. `bw` uses the median because the 95th percentile of the RT SD
 followed the seed bandwidth on the 5-injection urine data, while the median did not. The
 `bw` factor was calibrated once on the fasting study's four arms; that data and the
-calibration live in `reference/fasting/` (local only). This is new method rather than a
-port, so `test-grouping_spread.R` checks it against synthetic peaks with known spread.
+calibration live in `reference/fasting/` (local only). `test-grouping_spread.R` checks
+it against synthetic peaks with known spread.
 
 xcms's own order is `findChromPeaks` -> `adjustRtime` -> `groupChromPeaks`.
 `adjustRtime(PeakGroupsParam)` drops the anchor features, so grouping runs again
@@ -261,65 +228,27 @@ Functions validate their arguments up front and error rather than silently coerc
 
 ## Key design decisions
 
-### The `legacy` flag
+### No `legacy` flag
 
-There is **one master flag**, `pm_config@legacy` (default `FALSE`), and setting it `TRUE`
-reproduces the original end-to-end rather than switching a single behaviour. It drives
-these, most reached through their own named parameter at the call site:
+Until 0.5.0 a master flag, `pm_config@legacy`, reproduced the original end to end,
+and the step functions carried their own `legacy_*` switches. It was removed on
+2026-12-07: the corrected path had been the default since 0.1.0, every legacy
+branch doubled the code a change had to keep in step, and its one remaining use,
+reproducing Table S-7, is served by the `v0.5.0` tag. The removal was checked to
+leave the default output identical on the urine files and three fasting files.
 
-| Effect | Where | `legacy = TRUE` | `legacy = FALSE` |
-|---|---|---|---|
-| `width_scans` off-by-one | `zoi_features(legacy_scan_count=)` | `+2` | `+1` |
-| Clean-ZOI isolation rule | `flag_isolated_zoi(legacy_isolation=)` | forward-only | both-sides |
-| Cross-file matching | `match_zoi_across_files(legacy_first_match=)` | first match | nearest match |
-| Mass that ends the walk (Tukey outlier) | `collect_zoi_masses(legacy_walk=)` | kept in `masses` | dropped |
-| Walk's intensity test | `collect_zoi_masses(legacy_walk=)` | mean of the bin's centroids | the centroid taken (nearest `reference_mz`) |
-| Walk at a scan without its ion | `collect_zoi_masses(legacy_walk=, max_offset=)`, `resolved_half_gap()` | takes the nearest centroid however far | stops beyond half the file's narrowest resolved gap (1st percentile of in-scan centroid gaps / 2) |
-| xcms grouping `bw` | `to_xcms()` | hardcoded `5` | data-driven `max(rt_shift)` |
-| Tolerance estimates | `point_estimates()` | trim then `max()` | quantile of untrimmed |
-| Wide-peak branch | `point_estimates()` | `hi > 35 && ratio > 515` | no branch |
-| Peak width in seconds | `measure_file()` | span of the mass walk, above noise | `zoi_base_width()`: base width at 5% of the apex, `NA` where the base is not reached |
-| `peakwidth` bounds | `point_estimates()`, `width_lower()` | `ceiling(min) + 4`, `ceiling(max) + 5` | quantiles at `1 - tolerance_quantile` and `width_quantile` (0.9), rounded outwards |
-| xcms lower `peakwidth` floor | `xcms_values()`, `measure_file()`'s `scan_interval` | none; `scan_interval` empty | at least 12 × the median per-file mean MS1 scan interval, rounded up to 0.1 s |
-| Tolerance zones | `aggregate_files()` | every zone | `ppm`, `ppm_step`, `mz_diff`: isolated, >= `tolerance_min_scans` (default 5). Widths: >= `tolerance_min_scans`, isolated or not, measured and <= `isolation_gap` |
-| Width measurability | `measure_file()` | no such rule | base width `NA` where 5% of height < `width_noise_margin` (default 3) × the bin's noise cutoff |
-| centWave `integrate` | `xcms_values()` | `1`, edges on the wavelet | `2`, edges on the raw trace (keeps tails) |
-| Retention alignment | `to_xcms()$retention` | `ObiwarpParam(binSize = 1)` | `PeakGroupsParam` |
-| Post-alignment grouping | `to_xcms(params, data)` | error: no such step in the original | measured on aligned peaks |
-| Split-peak merge | `to_xcms()$merge` | none: the original has no merge | `MergeNeighboringPeaksParam`, detection `ppm` |
-| MS-DIAL / MZmine alignment tolerances | `point_estimates()` `align_*_shift`, `parameter_table()` | `max()` of the shifts, 3 decimals | `tolerance_quantile` of the whole shifts, no factor of two, rounded up to 4 decimals |
-| Shift distributions | `aggregate_files()`, `shift_anchor()` | trimmed top 3% | whole; the anchor grouping trims where it reads, so its `max` is unchanged |
-| What the `ppm` estimate is drawn from | `zoi_features()`'s `ppm_step`, `aggregate_files()`, `point_estimates()`, `check_estimates()` | `ppm`, each zone's 2 SD; `ppm_step` empty | `ppm_step`, each zone's largest step from its running mean m/z, what centWave's ROI tests. `ppm` stays 2 SD and sets the cutoff |
-
-`legacy = FALSE` gives the corrected/improved behaviour throughout. When touching any of
-these paths, keep the legacy branch intact — it is what the verbatim-port comparisons
-are checked against. New intentional divergences belong behind this flag, not in the
-shared path.
-
-Two asymmetries in that table worth knowing:
-
-- The first six rows have their own **exported sub-parameter** (the three walk rows
-  share `legacy_walk`), so each can be toggled independently of `pm_config`. The
-  rest do not — `xcms_values()` reads `params@config@legacy` directly, so `bw` can
-  only be switched through the config, and `measure_file()` picks the width the
-  same way: `zoi_base_width()` takes no legacy argument, it is simply not called
-  under legacy.
-- Because the sub-parameters carry their own defaults, they must be kept **in step with**
-  `pm_config@legacy`'s default. A mismatch would mean `zoi_features()` called directly
-  behaves differently from the same function reached through `paramounter()`.
+Do not reintroduce a flag for a new change. Make the change, record the evidence in
+the roxygen block and NEWS, add an entry to the README's improvements list, and update
+the tests' known answers.
 
 ### Other decisions
 
 - **ppm cutoff**: `ppm_cutoff = NULL` means auto — computed from the pooled ppm
   distribution at `ppm_quantile` (default `0.95`), reproducing part 1 of the original.
-  A number sets it manually. Note this is the one place the original has a human in the
-  loop, so reproducing published values needs the number passed explicitly — see
-  **Reproduction status**.
+  A number sets it manually.
 - **Point estimates live in the translation layer**, not in `universal_parameters`,
   which stays software-agnostic. The ceiling/floor rounding, the peak-width
-  quantiles (and under legacy the `+4`/`+5`/`+7` conditional with its 5%-trimmed-mean
-  height:width ratio), the
-  `max(3, ·)` S/N floor, and unit conversions are all in `point_estimates()`, shared by
+  quantiles, the `max(3, ·)` S/N floor, and unit conversions are all in `point_estimates()`, shared by
   the three translators.
 - **Tolerances and thresholds are not the same kind of parameter.** This is the rule
   for when drawing an estimate from the end of a distribution is safe, and it came out
@@ -333,7 +262,7 @@ Two asymmetries in that table worth knowing:
 
   A tolerance must also be the quantity the software tests. centWave's ROI step adds
   a centroid to a trace only if it lies within `ppm` of the mean m/z of those before
-  it, so outside legacy `ppm` is drawn from `ppm_step`, each zone's largest step from
+  it, so `ppm` is drawn from `ppm_step`, each zone's largest step from
   its running mean, not from its 2 SD (proposal 10 (a1), 2026-12-06). 2 SD falls
   short, and more the longer the trace: on fasting lipid neg it gave 4 where the
   step gave 5, and at 4 centWave cut the wandering traces short, 295 fewer features
@@ -372,19 +301,18 @@ Two asymmetries in that table worth knowing:
   `point_estimates()` rounds it up to 0.01 Da (the original's MS-DIAL rule), which
   alone put it 10-34× the median on the fasting Orbitraps, so its ratio reads the value
   before rounding while `estimate` keeps the rounded one. The `ppm` row reads its median
-  from `ppm_step` outside legacy, the distribution the estimate is drawn from.
+  from `ppm_step`, the distribution the estimate is drawn from.
 
-  Note two quirks that are faithful to the original and deliberately kept: `noise` and
+  Note one quirk that is faithful to the original and deliberately kept: `noise` and
   `width_scans` are trimmed on the tail that is never read, so their `min()` is a raw
-  global extreme; and the `ratio > 515` guard compares intensity-per-second against a
-  constant calibrated on Bruker Q-TOF counts, so it does not transfer between instrument
-  classes. The first is inert in practice (an 11-fold `noise` increase cost 8% of peaks
-  and 3% of features). The second is why the wide-peak branch is gone from the default
-  path rather than re-tuned.
+  global extreme. It is inert in practice (an 11-fold `noise` increase cost 8% of peaks
+  and 3% of features). The original's wide-peak branch is gone rather than re-tuned:
+  its `ratio > 515` guard compares intensity-per-second against a constant calibrated
+  on Bruker Q-TOF counts, so it does not transfer between instrument classes.
 - **Resolved original inconsistencies**: the demo `XCMS.R` used `integrate = 2` and
   `snthresh = 1.065`, but part 2's computed output uses `integrate = 1` and floors S/N
   at 3. We follow part 2 — the tool's actual output — not the demo script, except
-  that `integrate` is `2` outside legacy (2026-12-05): under `1` `CentWave` cut the
+  that `integrate` is `2` (2026-12-05): under `1` `CentWave` cut the
   tails off tailing peaks (HILIC known compounds kept a median 62-67% of the tail,
   against 100% under `2`; negative-mode lipids 0.89 against 1.00), with no more splits
   and pooled-QC area RSD within 1.5 points.
@@ -474,7 +402,8 @@ remains:
 - **A vignette.** The README already walks the demo-data workflow step by step with live
   output; a vignette would duplicate it and double the maintenance surface. If long-form
   docs are wanted, write an article on something the README does *not* cover — the
-  `legacy` flag's effects, or the `mzwid` diagnosis as a methods note.
+  evidence behind each difference from the original, or the `mzwid` diagnosis as a
+  methods note.
 - **Dropping the argument checks from the internal step functions.** An
   over-engineering audit (2026-12-04) counted ~300 lines of checks in functions only
   the pipeline calls, each fed by the step before. They stay: they are the house rule

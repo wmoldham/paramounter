@@ -22,14 +22,13 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
       noise = "min_noise",
       width_scans = "min_peak_scan",
       sn = "min_sn",
-      "width_seconds/height" = "peakwidth"
+      width_seconds = "peakwidth"
     ),
     "xcms"
   )
-  legacy <- params@config@legacy
   peakwidth <- est$peakwidth
   interval <- params@distributions$scan_interval
-  if (!legacy && length(interval) > 0L) {
+  if (length(interval) > 0L) {
     # CentWave's smallest wavelet scale is round(lower / scan interval / 2), and
     # below 6 it splits peaks; 12 scans, rounded up to 0.1 s (the 1e-9 keeps a
     # value on the grid from being pushed up a step by floating-point error)
@@ -46,7 +45,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
     }
     peakwidth[1] <- max(peakwidth[1], lower)
   }
-  bw <- if (!legacy && !is.na(est$max_rt_shift)) est$max_rt_shift else 5
+  bw <- if (!is.na(est$max_rt_shift)) est$max_rt_shift else 5
   binSize <- if (!is.na(est$max_mass_shift)) est$max_mass_shift else 0.012
   ppm <- 0
   if (!is.null(grouping)) {
@@ -64,14 +63,13 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
     prefilter = c(est$min_peak_scan, est$min_noise),
     mzdiff = -0.01,
     noise = est$min_noise,
-    integrate = if (legacy) 1L else 2L,
+    integrate = 2L,
     bw = bw,
     binSize = binSize,
     group_ppm = ppm,
     minFraction = 0.5,
     minSamples = 1L,
     maxFeatures = 100L,
-    obiwarp_binSize = 1,
     sample_groups = sample_groups
   )
 }
@@ -84,16 +82,14 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' `PeakDensityParam` for correspondence (grouping), and a `PeakGroupsParam` for
 #' retention-time alignment. The conversions follow the Paramounter method:
 #' `ppm` is the rounded-up 0.95 quantile of each zone's largest step from its
-#' running mean m/z, which is what `CentWave`'s region-of-interest step tests
-#' (under `legacy = TRUE`, the maximum of the zones' 2 SD); `noise` and the
-#' prefilter intensity are the rounded-down minimum noise; the prefilter peak count is the
+#' running mean m/z, which is what `CentWave`'s region-of-interest step tests;
+#' `noise` and the prefilter intensity are the rounded-down minimum noise; the
+#' prefilter peak count is the
 #' rounded-down minimum peak width in scans; `snthresh` is the minimum
 #' signal-to-noise floored at 3; and the peak-width range is the 0.05 and 0.9
 #' quantiles of the peaks' base widths, at 5% of the apex (by default; see
 #' [pm_config]'s `tolerance_quantile` and `width_quantile`), with the lower
-#' bound raised to at least 12 MS1 scans (below). Under `legacy = TRUE` the range comes
-#' from the original's width, the span above noise, with its padding and its
-#' wide-peak adjustment.
+#' bound raised to at least 12 MS1 scans (below).
 #'
 #' The lower bound is at least 12 MS1 scans: twelve times the median across
 #' files of each file's mean scan interval, rounded up to 0.1 s. `CentWave`
@@ -114,7 +110,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' floor it is kept. On HILIC it does (20-28 s), and lower bounds of 12-15 s,
 #' 10-13 scans, cut the tail off 17-29% of negative-mode known metabolites,
 #' against 9% at 19 s. The floor is `CentWave`'s, so MS-DIAL and MZmine keep
-#' the percentile. It is not applied under `legacy = TRUE`.
+#' the percentile.
 #'
 #' `integrate` is `2`: `CentWave` places each peak's edges on the raw trace,
 #' where `1` places them by descending the wavelet coefficients. With `1`, a
@@ -123,9 +119,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' tail under `1` and all of it under `2`; on reversed-phase plasma lipids,
 #' 0.89 and 1.00 in negative mode, with no more splits and the area RSD across
 #' pooled QCs within 1.5 points. The cost is that the edges of a tall peak run
-#' down to the baseline, adding a few percent of it to the area. Under
-#' `legacy = TRUE` it is `1`, as in part 2 of the original's printed output;
-#' its demo `XCMS.R` used `2`.
+#' down to the baseline, adding a few percent of it to the area.
 #'
 #' @section Merging split peaks:
 #' `merge` is for `refineChromPeaks()`, straight after `findChromPeaks()`. At the
@@ -143,8 +137,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' (240 against 275), and gave the grouping 2,524 features to measure in
 #' negative mode. `expandRt = 4` and `minProp = 0.75` are that study's
 #' settings, not measured. The merge is slow: about an hour for 220 lipid
-#' injections on six cores. Under `config@legacy` there is no `merge`, since
-#' the original has no such step.
+#' injections on six cores.
 #'
 #' @section Two calls, one per stage:
 #' Detection works on each raw file alone, so its settings come from the raw
@@ -156,8 +149,7 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' * `to_xcms(params)`, before processing. `group` holds `binSize` and `bw` from the
 #'   raw-file shifts (`mass_shift`, `rt_shift`): the run *before* alignment. That is
 #'   the right input for the initial grouping that `PeakGroupsParam` alignment
-#'   anchors on, and no more. Under `config@legacy` it reproduces the original
-#'   (`binSize` the maximum mass shift, `bw = 5`).
+#'   anchors on, and no more.
 #' * `to_xcms(params, data)`, after `adjustRtime()`. `group` is then measured on
 #'   the aligned peaks of `data`: one density grouping of the `samples` injections
 #'   at a wide window, keeping the features that are plainly one ion (in at least
@@ -184,13 +176,11 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #' than anchoring on peaks, made the shipped urine data worse: the median
 #' retention-time SD of one ion across the five injections went from 1.13 s
 #' unaligned to 2.01 s, where peak-group alignment brought it to 1.04 s.
-#' Under `config@legacy` it is the original's Obiwarp with `binSize = 1`.
 #'
 #' @param params A [universal_parameters] object from [paramounter()].
 #' @param data Optional aligned `XcmsExperiment`, after `findChromPeaks()` and
 #'   `adjustRtime()`. When given, `group` is measured on its peaks (see the
-#'   section below). Not available under `config@legacy`, since the original has
-#'   no such step.
+#'   section below).
 #' @param samples Optional integer indices of the pooled QC (or other replicate)
 #'   injections in the experiment, at least 3. Pass the same indices to both calls.
 #'   In the first they become the `PeakGroupsParam` alignment subset; in the second
@@ -214,10 +204,9 @@ xcms_values <- function(params, sample_groups = NULL, grouping = NULL) {
 #'   one group over every injection in `data`.
 #'
 #' @return A named list with `chrom_peaks` (a `CentWaveParam`), `group` (a
-#'   `PeakDensityParam`), and `retention` (a `PeakGroupsParam`, or an
-#'   `ObiwarpParam` under `config@legacy`), ready for `findChromPeaks()`,
-#'   `groupChromPeaks()`, and `adjustRtime()`; and, outside `config@legacy`,
-#'   `merge` (a `MergeNeighboringPeaksParam`) for `refineChromPeaks()`.
+#'   `PeakDensityParam`), and `retention` (a `PeakGroupsParam`), ready for
+#'   `findChromPeaks()`, `groupChromPeaks()`, and `adjustRtime()`; and `merge`
+#'   (a `MergeNeighboringPeaksParam`) for `refineChromPeaks()`.
 #'
 #' @examples
 #' \dontrun{
@@ -273,7 +262,7 @@ to_xcms <- function(params, data = NULL, samples = NULL, sample_groups = NULL) {
   }
 
   v <- xcms_values(params, sample_groups, grouping)
-  xp <- list(
+  list(
     chrom_peaks = xcms::CentWaveParam(
       ppm = v$ppm,
       peakwidth = v$peakwidth,
@@ -292,25 +281,17 @@ to_xcms <- function(params, data = NULL, samples = NULL, sample_groups = NULL) {
       minSamples = v$minSamples,
       maxFeatures = v$maxFeatures
     ),
-    retention = if (params@config@legacy) {
-      xcms::ObiwarpParam(binSize = v$obiwarp_binSize)
-    } else {
-      xcms::PeakGroupsParam(
-        minFraction = 0.9,
-        extraPeaks = 1L,
-        smooth = "loess",
-        span = 0.4,
-        family = "gaussian",
-        subset = if (is.null(samples)) integer() else as.integer(unique(samples)),
-        subsetAdjust = "average"
-      )
-    }
+    retention = xcms::PeakGroupsParam(
+      minFraction = 0.9,
+      extraPeaks = 1L,
+      smooth = "loess",
+      span = 0.4,
+      family = "gaussian",
+      subset = if (is.null(samples)) integer() else as.integer(unique(samples)),
+      subsetAdjust = "average"
+    ),
+    merge = xcms::MergeNeighboringPeaksParam(expandRt = 4, ppm = v$ppm, minProp = 0.75)
   )
-  # the original has no merge
-  if (!params@config@legacy) {
-    xp$merge <- xcms::MergeNeighboringPeaksParam(expandRt = 4, ppm = v$ppm, minProp = 0.75)
-  }
-  xp
 }
 
 #' Measure grouping values on an aligned xcms object
@@ -332,13 +313,6 @@ to_xcms <- function(params, data = NULL, samples = NULL, sample_groups = NULL) {
 #' @noRd
 measure_grouping <- function(params, data, samples = NULL) {
   config <- params@config
-  if (config@legacy) {
-    stop(
-      "`data` is not available under `legacy = TRUE`: the original has no ",
-      "post-alignment step.",
-      call. = FALSE
-    )
-  }
   if (!inherits(data, "XcmsExperiment") || !xcms::hasChromPeaks(data)) {
     stop(
       "`data` must be an `XcmsExperiment` with chromatographic peaks ",

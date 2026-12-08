@@ -1,7 +1,7 @@
 # test-plot.R
 
-# a measured run has the step beside 2 SD outside legacy; tests that need the
-# two apart set `ppm_step` themselves
+# a measured run has the step beside 2 SD; tests that need the two apart set
+# `ppm_step` themselves
 full_dists <- function(...) {
   d <- utils::modifyList(empty_distributions(), list(...))
   if (length(d$ppm_step) == 0L) d$ppm_step <- d$ppm
@@ -48,8 +48,7 @@ test_that("the marks are the values the estimates are drawn from", {
   )
   up <- universal_parameters(distributions = d, files = c("a", "b"))
   m <- plot_marks(up)
-  # outside legacy the step, which the ppm estimate is drawn from, takes the
-  # panel of 2 SD
+  # the step, which the ppm estimate is drawn from, takes the panel of 2 SD
   expect_named(m, c("ppm_step", "noise", "width_seconds", "mass_shift", "scan_interval"))
   # the median, which xcms's floor on the lower peak width is drawn from
   expect_identical(m$scan_interval, c(median = 0.5))
@@ -73,16 +72,7 @@ test_that("the marks are the values the estimates are drawn from", {
   expect_equal(point_estimates(up)$align_mass_shift, m$mass_shift[[1]])
   # the ppm estimate is the marked value rounded up, not the maximum
   expect_equal(point_estimates(up)$max_ppm, ceiling(m$ppm_step[[1]]))
-
-  leg <- universal_parameters(
-    distributions = d,
-    files = c("a", "b"),
-    config = pm_config(legacy = TRUE)
-  )
-  # under legacy the step is never measured; here, given, it is still not drawn
-  expect_named(plot_marks(leg), c("ppm", "ppm_step", "noise", "width_seconds", "mass_shift", "scan_interval"))
-  expect_equal(plot_marks(leg)$ppm, c(max = max(d$ppm)))
-  expect_equal(point_estimates(leg)$max_ppm, ceiling(max(d$ppm)))
-  expect_equal(plot_marks(leg)$mass_shift, c(max = max(d$mass_shift)))
-  expect_equal(plot_marks(leg)$width_seconds, c(min = min(d$width_seconds), max = max(d$width_seconds)))
+  # without the step, 2 SD keeps its panel
+  no_step <- universal_parameters(distributions = utils::modifyList(d, list(ppm_step = numeric(0))), files = c("a", "b"))
+  expect_equal(plot_marks(no_step)$ppm, c(q95 = q95(d$ppm)))
 })

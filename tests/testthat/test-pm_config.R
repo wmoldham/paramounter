@@ -15,13 +15,11 @@ test_that("defaults match the published method", {
   expect_equal(d@match_mz_tol, 0.015)
   expect_equal(d@match_rt_tol, 30)
   expect_equal(d@trim, 0.97)
-  expect_false(d@legacy)
 })
 
 test_that("custom values are stored", {
-  c1 <- pm_config(bin_width = 0.02, legacy = TRUE, ppm_cutoff = 20, smooth_half_window = 4L)
+  c1 <- pm_config(bin_width = 0.02, ppm_cutoff = 20, smooth_half_window = 4L)
   expect_equal(c1@bin_width, 0.02)
-  expect_true(c1@legacy)
   expect_equal(c1@ppm_cutoff, 20)
   expect_equal(c1@smooth_half_window, 4L)
 })
@@ -54,11 +52,6 @@ test_that("proportion settings must lie in (0, 1]", {
   expect_error(pm_config(trim = 1.5), "0, 1")
   expect_silent(pm_config(trim = 1))
   expect_silent(pm_config(ppm_quantile = 1))
-})
-
-test_that("legacy must be a flag", {
-  expect_error(pm_config(legacy = NA), "TRUE or FALSE")
-  expect_error(pm_config(legacy = 1), "TRUE or FALSE")
 })
 
 test_that("min_masses must not exceed max_masses", {

@@ -12,8 +12,12 @@
 #'
 #' The window is always centred on the anchor file, never on a running consensus
 #' or the previous file, so all files are compared against the same reference.
-#' Supply the zones in the order they were detected. Row order changes the result
-#' only when `legacy_first_match` is `TRUE`.
+#' The *nearest* candidate is taken, minimising the window-normalised distance
+#' `sqrt((dmz / mz_tol)^2 + (drt / rt_tol)^2)`; row order only breaks an exact
+#' tie. Taking the first candidate in the window instead can pair an anchor with
+#' a far candidate while a nearer one sits in the same window: on the shipped
+#' urine data that mis-paired one feature of 95, which alone lifted the largest
+#' mass shift from 0.0058 to 0.0071 Da.
 #'
 #' A feature that is absent from any one file is dropped, so pass only files that
 #' actually contain clean zones; an empty file causes every feature to be
@@ -29,13 +33,6 @@
 #'   the anchor's, inclusive.
 #' @param rt_tol Single positive retention-time half-window, in the same units
 #'   as `rt` (default `30`). Applied inclusively, like `mz_tol`.
-#' @param legacy_first_match Single `TRUE` or `FALSE`. When `FALSE` (the
-#'   default) the *nearest* candidate is taken, minimising the window-normalised
-#'   distance `sqrt((dmz / mz_tol)^2 + (drt / rt_tol)^2)`. When `TRUE` it
-#'   reproduces the original, which takes the *first* candidate in the window by
-#'   row order; that can pair an anchor with a far candidate while a nearer one
-#'   sits in the same window. [paramounter()] sets this from [pm_config]'s
-#'   `legacy`.
 #'
 #' @return A named list with two numeric matrices, `mz` and `rt`, each with one
 #'   row per matched feature and one column per file (in the order of
@@ -47,8 +44,7 @@
 match_zoi_across_files <- function(
     zoi_list,
     mz_tol = 0.015,
-    rt_tol = 30,
-    legacy_first_match = FALSE
+    rt_tol = 30
 ) {
   if (!is.list(zoi_list) || is.data.frame(zoi_list)) {
     stop(
@@ -75,7 +71,6 @@ match_zoi_across_files <- function(
   }
   check_positive_number(mz_tol, "mz_tol")
   check_positive_number(rt_tol, "rt_tol")
-  check_flag(legacy_first_match, "legacy_first_match")
 
   n_files <- length(zoi_list)
   anchor <- zoi_list[[1]]
@@ -99,15 +94,11 @@ match_zoi_across_files <- function(
         if (length(in_window) == 0L) {
           alive[i] <- FALSE
         } else {
-          if (legacy_first_match) {
-            pick <- in_window[1]
-          } else {
-            distance <- sqrt(
-              (abs(fk$mz[in_window] - anchor_mz) / mz_tol)^2 +
-                (abs(fk$rt[in_window] - anchor_rt) / rt_tol)^2
-            )
-            pick <- in_window[which.min(distance)]
-          }
+          distance <- sqrt(
+            (abs(fk$mz[in_window] - anchor_mz) / mz_tol)^2 +
+              (abs(fk$rt[in_window] - anchor_rt) / rt_tol)^2
+          )
+          pick <- in_window[which.min(distance)]
           matched_mz[i, k] <- fk$mz[pick]
           matched_rt[i, k] <- fk$rt[pick]
         }

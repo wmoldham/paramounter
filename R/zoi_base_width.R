@@ -3,10 +3,10 @@
 #' Measure a zone's peak width at a fraction of its apex
 #'
 #' The width `centWave` wants in its `peakwidth` is the whole chromatographic
-#' peak, base to base. The width the original measures is not that: it is the
-#' span of the mass walk out from the apex (`collect_zoi_masses()`), which stops
-#' where the bin falls below its noise cutoff. That is the part of the peak above
-#' noise, so it grows with the peak's height, and on a reversed-phase Orbitrap
+#' peak, base to base. The span of the mass walk out from the apex
+#' (`collect_zoi_masses()`) is not that: it stops where the ion falls below its
+#' noise cutoff, so it covers the part of the peak above noise and grows with the
+#' peak's height. On a reversed-phase Orbitrap
 #' run it left the upper `peakwidth` bound (30-33 s) below the widest real peaks
 #' (55-64 s at the base). This measures the peak itself.
 #'
@@ -35,17 +35,17 @@
 #' the zone, on either side, the base was not reached and the width is `NA`. That
 #' happens for a peak less than `1 / fraction` times its noise cutoff, whose base
 #' lies in the noise, and for a peak abutting a neighbour in the same bin. Cut at
-#' the zone's edge instead, either would measure the span above noise again,
-#' which is the fault this replaces: on the fasting lipid pool3 files three in
+#' the zone's edge instead, either would measure the span above noise again: on
+#' the fasting lipid pool3 files three in
 #' four peak-like zones were of this kind, and with them in, the 95th percentile
-#' of the widths stayed at the old span's 26-36 s. Left to run on, the walk would
+#' of the widths stayed at the span's 26-36 s. Left to run on, the walk would
 #' cross the noise or climb into the neighbour. A second ion in the bin that
 #' coelutes inside the zone, above `fraction` of the apex, is not separated: the
 #' width runs on through it, as the zone itself does.
 #'
-#' Used outside `legacy` only. The original's width, the span of the mass walk,
-#' still feeds `width_scans`, which sets the scan count of `centWave`'s prefilter
-#' and MS-DIAL's minimum peak width.
+#' The span of the mass walk still feeds `width_scans`, the scan count of
+#' `centWave`'s prefilter and MS-DIAL's
+#' minimum peak width.
 #'
 #' Reaching the base is not enough on its own: a small peak's trace can fall to
 #' `fraction` of its apex early by sinking into the noise. So `measure_file()`
