@@ -26,8 +26,7 @@ Authors:
 
 Other contributors:
 \itemize{
-  \item Jian Guo [copyright holder]
-  \item Tao Huan [copyright holder]
+  \item HuanLab (original Paramounter code and the demo data in inst/extdata; see inst/COPYRIGHTS) [copyright holder]
 }
 
 }

@@ -20,21 +20,21 @@
 #' `(apex_intensity - noise_mean) / noise_sd`; when `noise_sd` is zero it is
 #' infinite.
 #'
-#' `ppm_step` is the zone's largest step from the running mean, the quantity
-#' `CentWave`'s region-of-interest step tests, and the one the `ppm` estimate
-#' is drawn from (`point_estimates()`); `ppm` itself is the
-#' 2 SD, which sets the ppm cutoff. `CentWave` (xcms `src/mzROI.c`)
-#' adds a centroid to a trace only if it lies within `ppm`, of its own m/z, of
-#' the trace's running mean m/z, the mean of the centroids before it, and closes
-#' the trace at the first scan without one. So a mass trace stays whole only if
-#' every centroid, in scan order, lies that close to the mean of those before
-#' it: `max(abs(m[k] - mean(m[1:(k - 1)])) / m[k]) * 1e6` over `k >= 2`. On
-#' real traces two standard deviations understate it, and more so the longer
-#' the trace. On the fasting study's negative-mode plasma lipids (Orbitrap) the
-#' step's 95th percentile was 4.0 ppm at every trace length, while that of 2 SD
-#' fell from 3.77 under 10 masses to 2.62 at 30 or more. Drawn from 2 SD, `ppm`
-#' was 4 where the traces needed 5, and `CentWave` cut short the traces that
-#' wander, keeping under 0.8 of their area in 13% of the pools.
+#' `CentWave`'s region-of-interest step (xcms `src/mzROI.c`) adds a centroid
+#' to a trace only if the centroid lies within `ppm`, of its own m/z, of the
+#' trace's running mean m/z, the mean of the centroids before it, and closes
+#' the trace at the first scan without one. A mass trace therefore stays whole
+#' only if every centroid, in scan order, lies that close to the mean of those
+#' before it. `ppm_step` is the largest such distance on the zone,
+#' `max(abs(m[k] - mean(m[1:(k - 1)])) / m[k]) * 1e6` over `k >= 2`, and the
+#' `ppm` estimate is drawn from it (`point_estimates()`). The zone's `ppm` is
+#' its 2 SD, which sets the ppm cutoff. On real traces two standard deviations
+#' understate the step, and more so the longer the trace. On the urine demo
+#' files the 95th percentile of the step is 12.2 ppm and that of 2 SD is
+#' 11.0 ppm. On Orbitrap lipidomics data the step's 95th percentile held steady
+#' across trace lengths, while that of 2 SD fell as the traces grew longer.
+#' Drawn from 2 SD, `ppm` fell short of what the traces needed, and `CentWave`
+#' cut short the traces that wander, integrating only part of their area.
 #'
 #' The step needs the masses in scan order. `collect_zoi_masses()` returns the
 #' apex mass, then the walk leftwards, then rightwards, so they are put back in

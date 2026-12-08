@@ -76,3 +76,17 @@ test_that("the marks are the values the estimates are drawn from", {
   no_step <- universal_parameters(distributions = utils::modifyList(d, list(ppm_step = numeric(0))), files = c("a", "b"))
   expect_equal(plot_marks(no_step)$ppm, c(q95 = q95(d$ppm)))
 })
+
+test_that("mark labels slide back inside the panel", {
+  # a pair ending and starting at their lines: the upper label starts at 9.5
+  # and is 2 wide, so it ends at 11.5, 1.5 past the panel's edge at 10, and
+  # both move left by 1.5 so they keep their spacing
+  expect_equal(fit_labels(c(8, 9.5), c(1, 0), c(2, 2), c(0, 10)), c(6.5, 8))
+  # the lower label of a pair, ending at 1 and 2 wide, starts 1 before the
+  # left edge: both move right by 1
+  expect_equal(fit_labels(c(1, 3), c(1, 0), c(2, 2), c(0, 10)), c(2, 4))
+  # a centred label at the left edge moves right by half its width
+  expect_equal(fit_labels(0, 0.5, 2, c(0, 10)), 1)
+  # labels inside the panel stay where they are
+  expect_equal(fit_labels(c(4, 5), c(1, 0), c(2, 2), c(0, 10)), c(4, 5))
+})

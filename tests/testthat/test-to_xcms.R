@@ -48,8 +48,8 @@ test_that("xcms's lower peak width is at least 12 MS1 scans", {
   }
   q05 <- point_estimates(make(numeric(0)))$peakwidth[1]
   expect_identical(q05, 4)
-  # the median file's interval, 12 scans, rounded up to 0.1 s: lipid neg's 0.374 s
-  expect_identical(xcms_values(make(c(0.35, 0.374, 0.39)))$peakwidth[1], 4.5)
+  # 12 scans of the median file's interval, 0.37 s, is 4.44 s, rounded up to 0.1 s
+  expect_identical(xcms_values(make(c(0.35, 0.37, 0.39)))$peakwidth[1], 4.5)
   # on the grid already, not pushed a step up by floating-point error
   expect_identical(xcms_values(make(rep(0.5, 3)))$peakwidth[1], 6)
   # above the floor the percentile stands: 12 x 0.25 s is 3 s
@@ -127,10 +127,10 @@ test_that("sample_groups may describe more files than were measured", {
                   width_scans = sample(3:20, 20, TRUE), sn = runif(20, 3, 50), height = runif(20, 1e4, 1e6),
                   mass_shift = runif(5, 0.001, 0.01), rt_shift = runif(5, 1, 30))
   up <- universal_parameters(distributions = d, files = c("a", "b"))
-  groups <- rep(c("QC", "sample"), length.out = 216)
+  groups <- rep(c("QC", "sample"), length.out = 200)
   xp <- to_xcms(up, sample_groups = groups)
   expect_identical(xp$group@sampleGroups, groups)
-  expect_length(xp$group@sampleGroups, 216L)
+  expect_length(xp$group@sampleGroups, 200L)
 })
 
 test_that("to_xcms stops when samples reach past the measured files without sample_groups", {
@@ -156,14 +156,14 @@ test_that("to_xcms builds the xcms parameter objects", {
   expect_named(xp, c("chrom_peaks", "group", "retention", "merge"))
   expect_s4_class(xp$chrom_peaks, "CentWaveParam")
   expect_s4_class(xp$group, "PeakDensityParam")
-  # peak-group alignment, as the fasting study aligned; no subset without samples
+  # peak-group alignment, with no alignment subset when samples is not given
   expect_s4_class(xp$retention, "PeakGroupsParam")
   expect_identical(xp$retention@minFraction, 0.9)
   expect_identical(xp$retention@span, 0.4)
   expect_length(xp$retention@subset, 0L)
   # ppm is the tolerance quantile rather than the maximum
   expect_equal(xp$chrom_peaks@ppm, ceiling(stats::quantile(d$ppm, 0.95, names = FALSE)))
-  # the merge joins split peaks at the detection ppm, with the fasting arms' settings
+  # the merge joins split peaks at the detection ppm, with fixed expandRt and minProp
   expect_s4_class(xp$merge, "MergeNeighboringPeaksParam")
   expect_identical(xp$merge@ppm, xp$chrom_peaks@ppm)
   expect_identical(xp$merge@expandRt, 4)

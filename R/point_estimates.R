@@ -10,59 +10,61 @@
 #' 0.9 by default), rounded outwards.
 #'
 #' A quantile is robust to a few unusually wide zones and to the single narrowest
-#' one, so neither sets a bound alone. Both ends were checked with `CentWave` on
-#' fasting-study plasma lipids (reversed-phase Orbitrap, both polarities):
+#' zone, so no single zone sets a bound. We checked both ends with `CentWave` on
+#' Orbitrap lipidomics data in both polarities.
 #'
-#' * The upper bound does not need to reach the widest peak, and past it gains
-#'   nothing. From 33-35 s to 64 or 90 s, past the widest known lipids (fatty
-#'   acids 77-81 s wide at the base), the share of every known lipid's area in
-#'   its largest peak was unchanged, while peaks rose 10-80% and runtime up to
-#'   2.7 times. `CentWave` places a peak's edges by descending its wavelet
-#'   coefficients, so a scale near the peak's own spread suffices. Taken from
-#'   every peak whose base is measurable (see [pm_config]'s
-#'   `width_noise_margin`), the 95th percentile on those lipids is 73 and 94 s,
-#'   at the costly end of that range, so the bound is drawn lower, at
+#' * The upper bound does not need to reach the widest peak, and raising it
+#'   past the widest peak gains nothing. When we raised the bound well past the
+#'   widest known compounds, the share of each known compound's area in its
+#'   largest peak did not change, while the number of peaks and the runtime
+#'   both rose. `CentWave` detects a peak with the wavelet whose scale best
+#'   matches it and finds the peak's edges separately, so the bound need only
+#'   reach a scale near the peak's own spread. The 95th
+#'   percentile of the base widths, taken from every peak whose base is
+#'   measurable (see [pm_config]'s `width_noise_margin`), fell among the
+#'   costly bounds we tried, so we draw the upper bound lower, at
 #'   `width_quantile`; [pm_config] gives the evidence.
-#' * The lower bound is the one that matters, and it errs low. At 4 s rather
-#'   than 6 s, the narrowest negative-mode lipids (4-5 s at the base) were
-#'   integrated to 83-95% of their area instead of 54-60%. The cost was that
-#'   wide negative-mode peaks split into 2-4 pieces, which kept 93-97% of their
-#'   area between them; merging neighbouring peaks recovers a split, while an
-#'   under-integrated narrow peak cannot be recovered at all. So the lower bound
-#'   behaves like a threshold, and is taken from far enough down the
-#'   distribution to keep the narrowest real peaks.
+#' * The lower bound matters more, and we let it err low. Lowering the lower
+#'   bound integrated more of the narrowest peaks' area. The cost was that wide
+#'   peaks split into pieces, which between them kept nearly all of each peak's
+#'   area. Merging neighbouring peaks recovers a split, while
+#'   nothing recovers the area missed on an under-integrated narrow peak. The
+#'   lower bound therefore behaves like a threshold, and we take it from far
+#'   enough down the distribution to keep the narrowest real peaks.
 #'
-#' The tolerance quantities — `ppm`, `mz_diff`, and the upper peak-width bound —
-#' are summarised at a quantile rather than at their maximum: `tolerance_quantile`,
-#' and `width_quantile` for the peak width. Their distributions arrive untrimmed
-#' for exactly this reason, so the quantile is taken from the measured values.
-#' A maximum would be set by the single worst-measured zone, and a tolerance that
-#' wide degrades every peak built with it.
+#' We summarise the tolerances `ppm` and `mz_diff` at `tolerance_quantile`, and
+#' the upper peak-width bound at `width_quantile`, rather than at their
+#' maximum. A maximum would be set by the single worst-measured zone, and a
+#' tolerance that wide degrades every peak built with it. The tolerance
+#' distributions arrive untrimmed, so each quantile is taken from the measured
+#' values rather than from values already cut once.
 #'
-#' `max_ppm` is drawn from `ppm_step`, each zone's largest step from its running
-#' mean m/z, which is what `CentWave`'s region-of-interest step tests (see
-#' `zoi_features()`). Two standard deviations of the zones' masses (`ppm`) fall
-#' short of it: on the fasting study's negative-mode plasma lipids the 2 SD gave
-#' 4 where the step gave 5, and at 4 `CentWave` cut short the traces that
-#' wander: 5% fewer features repeated within 30% RSD
-#' across batches, with the known lipids unchanged.
+#' `CentWave`'s region-of-interest step adds a centroid to a mass trace only if
+#' the centroid lies within `ppm` of the mean m/z of the centroids already in
+#' the trace (see `zoi_features()`). We therefore draw `max_ppm` from
+#' `ppm_step`, the largest such distance measured on each zone. Two standard
+#' deviations of the zones' masses (`ppm`) fall short of `ppm_step`. On the
+#' urine demo files the 95th percentile of the 2 SD is 11.0 ppm and that of
+#' the step is 12.2 ppm. On Orbitrap lipidomics data a `ppm` drawn from the
+#' 2 SD made `CentWave` cut
+#' short the traces that wander, and fewer features repeated across pooled QC
+#' injections, while the known compounds did not change.
 #'
 #' The instrument shifts give two estimates each. `max_mass_shift` and
 #' `max_rt_shift` are the maximum, which [to_xcms()] uses only for the grouping
 #' its `PeakGroupsParam` alignment anchors on. `align_mass_shift` and
 #' `align_rt_shift` are the alignment tolerances of MS-DIAL and MZmine, drawn
-#' like the other tolerances: the `tolerance_quantile` of the shift. A maximum
-#' moves with the number of features
-#' matched: on the
-#' fasting lipid pools one feature of 73 set a 4.58 mDa `binSize` alone. The
-#' shift is each feature's range across the files, max minus min, and both
-#' tools need no more than that range. Each matches a peak within plus or minus
-#' its tolerance of one anchor value, itself one of the feature's peaks
-#' (MS-DIAL: normally the reference file's; MZmine's join aligner: the base
-#' list's), and every member of a feature lies within its range of any other.
-#' So unlike xcms's half-stepped slices, there is no factor of two. Neither
-#' corrects retention times before aligning by default, so the raw,
-#' pre-alignment shift is the right one.
+#' like the other tolerances at the `tolerance_quantile` of the shift. A
+#' maximum moves with the number of features matched, and on Orbitrap
+#' lipidomics data a single feature set the maximum mass shift alone. The shift
+#' is each feature's range across the files, max minus min, and neither tool
+#' needs more than that range. Each matches a peak within plus or minus its
+#' tolerance of one anchor value, itself one of the feature's peaks (for
+#' MS-DIAL normally the reference file's peak, for MZmine's join aligner the
+#' base list's), and every member of a feature lies within its range of any
+#' other. Unlike xcms's half-stepped slices, these aligners therefore need no
+#' factor of two. Neither corrects retention times before aligning by default,
+#' so the raw, pre-alignment shift is the right one.
 #'
 #' The shift distributions arrive untrimmed, so the alignment tolerances are the
 #' `tolerance_quantile` of the full spread; trimming first would pull the 0.95
@@ -87,7 +89,8 @@ point_estimates <- function(params) {
   } else {
     c(NA_real_, NA_real_)
   }
-  # what centWave's ROI tests rather than 2 SD; see zoi_features()
+  # each zone's largest distance from its running mean m/z, which centWave's
+  # ROI step holds within ppm, rather than 2 SD; see zoi_features()
   ppm <- d$ppm_step
   list(
     max_ppm = if (present(ppm)) ceiling(upper(ppm)) else NA_real_,
@@ -188,11 +191,12 @@ require_estimates <- function(est, required, software) {
 #' `align_rt_shift`, are appended only when the instrument shifts were measured,
 #' which needs two or more files.
 #'
-#' Values are rounded to three decimals. That
-#' suits every value but the alignment tolerances: a mass tolerance of 1.29 mDa
-#' rounds to 0.001 Da, losing a quarter of itself. So the two are rounded up to
-#' four decimals instead (0.0013 Da), which keeps them at or above the measured
-#' value, the direction every other tolerance is rounded in.
+#' Values are rounded to three decimals, which suits every value but the
+#' alignment tolerances. The urine demo files' alignment mass tolerance of
+#' 3.37 mDa rounds to 0.003 Da, losing a tenth of itself. The two alignment
+#' tolerances are therefore rounded up to four decimals instead (0.0034 Da),
+#' which keeps them at or above the measured value, the direction every other
+#' tolerance is rounded in.
 #'
 #' @param parameter,value Parallel vectors: `parameter` character, `value`
 #'   numeric.

@@ -1,23 +1,15 @@
 url: https://wmoldham.github.io/paramounter/
 template:
   bootstrap: 5
-  includes:
-    # GitHub draws the README's mermaid flowchart itself; pkgdown does not, so
-    # hand each such block to mermaid as plain text. Pandoc wraps it in <code>
-    # either way (highlighted in older versions, bare in newer ones), and
-    # mermaid cannot parse the markup.
-    in_header: |
-      <script type="module">
-        import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-        document.querySelectorAll("pre.mermaid").forEach((pre) => {
-          const diagram = document.createElement("pre");
-          diagram.className = "mermaid";
-          diagram.textContent = pre.textContent;
-          (pre.closest("div.sourceCode") || pre).replaceWith(diagram);
-        });
-        mermaid.initialize({ startOnLoad: false, theme: "neutral" });
-        await mermaid.run({ querySelector: "pre.mermaid" });
-      </script>
+
+articles:
+  - title: Articles
+    navbar: ~
+    contents:
+      - articles/method
+      - articles/parameters
+      - articles/xcms
+      - articles/improvements
 
 reference:
   - title: Measure

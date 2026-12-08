@@ -87,7 +87,7 @@ test_that("a heavy tail shows up as a large ratio, and the maximum makes it wors
     height = runif(500, 1e4, 1e6)
   )
   tight <- do.call(full_dists, c(list(ppm = runif(500, 1.8, 2.2)), rest))
-  # the Orbitrap shape: a tight bulk around 2 ppm with a long upper tail
+  # a tight bulk around 2 ppm with a long upper tail
   heavy <- do.call(full_dists, c(list(ppm = stats::rlnorm(500, log(2), 1.2)), rest))
 
   r <- function(d, ...) {
@@ -108,7 +108,7 @@ test_that("a heavy tail shows up as a large ratio, and the maximum makes it wors
 
 test_that("the mz_diff ratio is read before the 0.01 Da rounding", {
   set.seed(6)
-  # an Orbitrap spread, 0.2-3 mDa, which the rounding lifts to 0.01 Da
+  # a spread of 0.2-3 mDa, which the rounding lifts to 0.01 Da
   d <- full_dists(
     mz_diff = stats::rlnorm(300, log(5e-4), 0.6),
     height = runif(300, 1e4, 1e6),

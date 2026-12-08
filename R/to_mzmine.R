@@ -43,8 +43,9 @@ mzmine_table <- function(params) {
 #' group intensity threshold are the rounded-down minimum noise. The minimum
 #' group size is the rounded-down minimum width in scans, and the minimum highest
 #' intensity the rounded-down minimum height. The m/z tolerance is the `ppm`
-#' [to_xcms()] uses, and the peak-duration range is the
-#' peak-width bounds [to_xcms()] uses, in minutes.
+#' [to_xcms()] uses, and the peak-duration range is the peak-width bounds in
+#' minutes, without the floor of 12 MS1 scans that [to_xcms()] puts under the
+#' lower bound.
 #'
 #' When the instrument shifts are available, which needs two or more files, the
 #' alignment m/z tolerance is the `tolerance_quantile` of the mass shift in Da
@@ -54,7 +55,8 @@ mzmine_table <- function(params) {
 #' all the aligner needs: it matches each peak within the tolerance either side
 #' of one of the feature's own peaks, so the factor of two that [to_xcms()]'s
 #' grouping needs does not apply. A maximum would be set by a single far-off
-#' feature, and three decimals would print 1.29 mDa as 0.001 Da.
+#' feature. Four decimals keep the urine demo files' alignment mass tolerance
+#' of 3.37 mDa as 0.0034 Da, where three would print 0.003 Da.
 #'
 #' @param params A [universal_parameters] object from [paramounter()].
 #' @param file Optional path; when given, the table is also written there as CSV.

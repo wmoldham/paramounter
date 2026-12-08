@@ -4,21 +4,21 @@
 #'
 #' The width `centWave` wants in its `peakwidth` is the whole chromatographic
 #' peak, base to base. The span of the mass walk out from the apex
-#' (`collect_zoi_masses()`) is not that: it stops where the ion falls below its
-#' noise cutoff, so it covers the part of the peak above noise and grows with the
-#' peak's height. On a reversed-phase Orbitrap
-#' run it left the upper `peakwidth` bound (30-33 s) below the widest real peaks
-#' (55-64 s at the base). This measures the peak itself.
+#' (`collect_zoi_masses()`) is narrower. The walk stops where the ion falls
+#' below its noise cutoff, so its span covers the part of the peak above noise
+#' and grows with the peak's height. On Orbitrap lipidomics data the span left
+#' the upper `peakwidth` bound well below the widest real peaks.
+#' `zoi_base_width()` measures the peak itself.
 #'
-#' The trace is the zone's target ion: at each scan of the zone, the most
-#' intense centroid in the bin, which is the target wherever it stands above the
-#' rest of the bin. Its apex value is the intensity of the centroid that gave the
-#' zone its `reference_mz`. Two other traces were rejected. The bin's mean
-#' intensity, which zone detection uses, is pulled down at every scan where a
-#' noise centroid shares the bin, so it jumps from scan to scan. The centroid
-#' nearest `reference_mz` is a noise centroid wherever one falls closer than the
-#' ion's own mass scatter, about one scan in ten on a synthetic peak with one
-#' noise centroid per scan, and the walk stops there. The trace is smoothed as
+#' The trace follows the zone's target ion. At each scan of the zone it takes
+#' the most intense centroid in the bin, which is the target wherever it stands
+#' above the rest of the bin. Its apex value is the intensity of the centroid
+#' that gave the zone its `reference_mz`. Two other traces were rejected. The
+#' bin's mean intensity, which zone detection uses, is pulled down at every scan
+#' where a noise centroid shares the bin, so it jumps from scan to scan. The
+#' centroid nearest `reference_mz` is a noise centroid wherever one falls closer
+#' than the ion's own mass scatter, about one scan in ten on a synthetic peak
+#' with one noise centroid per scan, and the walk stops there. The trace is smoothed as
 #' the bin's chromatogram is, then walked out from the apex on each side to the
 #' first scan below `fraction` of the apex's value. The edge is placed by linear
 #' interpolation between that scan and the one inside it, so the width does not
@@ -29,19 +29,19 @@
 #' The walk is bounded by the zone's own indices, from `find_zoi()`. An edge may
 #' fall between the zone's last scan and the one beyond it, since the zone ends
 #' where the bin crosses its noise cutoff, not where the peak crosses `fraction`
-#' of its apex; without that, a peak whose first scan below `fraction` lies just
-#' outside its zone would lose the interpolation and measure a whole scan short.
-#' Where the trace has still not fallen to `fraction` of the apex one scan beyond
-#' the zone, on either side, the base was not reached and the width is `NA`. That
-#' happens for a peak less than `1 / fraction` times its noise cutoff, whose base
-#' lies in the noise, and for a peak abutting a neighbour in the same bin. Cut at
-#' the zone's edge instead, either would measure the span above noise again: on
-#' the fasting lipid pool3 files three in
-#' four peak-like zones were of this kind, and with them in, the 95th percentile
-#' of the widths stayed at the span's 26-36 s. Left to run on, the walk would
-#' cross the noise or climb into the neighbour. A second ion in the bin that
-#' coelutes inside the zone, above `fraction` of the apex, is not separated: the
-#' width runs on through it, as the zone itself does.
+#' of its apex. Without the extra scan, a peak whose first scan below `fraction`
+#' lies just outside its zone would lose the interpolation and measure a whole
+#' scan short. Where the trace has still not fallen to `fraction` of the apex
+#' one scan beyond the zone, on either side, the base was not reached and the
+#' width is `NA`. The base is not reached for a peak less than `1 / fraction`
+#' times its noise cutoff, whose base lies in the noise, and for a peak abutting
+#' a neighbour in the same bin. Cut at the zone's edge instead, either kind of
+#' peak would measure the span above noise again. On Orbitrap lipidomics data
+#' most peak-like zones were of these kinds, and with them in, the 95th
+#' percentile of the widths stayed where the span had put it. Left to run on,
+#' the walk would cross the noise or climb into the neighbour. A second ion in
+#' the bin that coelutes inside the zone, above `fraction` of the apex, is not
+#' separated, and the width runs on through it, as the zone itself does.
 #'
 #' The span of the mass walk still feeds `width_scans`, the scan count of
 #' `centWave`'s prefilter and MS-DIAL's

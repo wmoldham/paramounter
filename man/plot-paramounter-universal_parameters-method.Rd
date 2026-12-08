@@ -30,9 +30,9 @@ grouping, and also their \code{tolerance_quantile}, which sets the alignment
 tolerances of \code{\link[=to_msdial]{to_msdial()}} and \code{\link[=to_mzmine]{to_mzmine()}}.
 }
 
-\code{ppm_step}, each zone's largest step from its running mean m/z, is what the
-\code{ppm} estimate is drawn from, so it takes the panel of \code{ppm}, the zones'
-2 SD, which sets only the ppm cutoff.
+The \code{ppm} estimate is drawn from \code{ppm_step}, each zone's largest step from
+its running mean m/z, so the panel shows \code{ppm_step} in place of \code{ppm}, the
+zones' 2 SD, which sets only the ppm cutoff.
 
 Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at
 its lower end, at \code{1 - tolerance_quantile} (\code{q5} by default). The MS1 scan
