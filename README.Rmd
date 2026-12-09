@@ -110,8 +110,8 @@ spread of its masses, its width at the base, its height, and its signal-to-noise
 ratio. We pool these measurements across files, discard candidates whose masses
 scatter too widely to come from one ion, and match ions across files to measure
 how far the instrument drifts between injections.
-[The method step by step](`r site`method.html) follows one ion of the urine data
-through each step, with a figure for each.
+[The method step by step](`r site`method.html) illustrates each step with a
+figure from the urine data.
 
 ## From measurements to settings
 
@@ -153,7 +153,7 @@ each of these choices.
 ## Further reading
 
 - [The method step by step](`r site`method.html): each rule of the measurement,
-  illustrated with one ion of the urine data.
+  illustrated with the urine data.
 - [From measurements to settings](`r site`parameters.html): how each
   distribution becomes a software parameter, and the evidence for each choice.
 - [Processing a study with xcms](`r site`xcms.html): the complete xcms workflow,

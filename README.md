@@ -128,8 +128,7 @@ these measurements across files, discard candidates whose masses scatter
 too widely to come from one ion, and match ions across files to measure
 how far the instrument drifts between injections. [The method step by
 step](https://wmoldham.github.io/paramounter/articles/method.html)
-follows one ion of the urine data through each step, with a figure for
-each.
+illustrates each step with a figure from the urine data.
 
 ## From measurements to settings
 
@@ -173,8 +172,7 @@ gives the evidence for each of these choices.
 
 - [The method step by
   step](https://wmoldham.github.io/paramounter/articles/method.html):
-  each rule of the measurement, illustrated with one ion of the urine
-  data.
+  each rule of the measurement, illustrated with the urine data.
 - [From measurements to
   settings](https://wmoldham.github.io/paramounter/articles/parameters.html):
   how each distribution becomes a software parameter, and the evidence

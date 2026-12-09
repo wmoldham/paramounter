@@ -20,25 +20,32 @@ files <- list.files(
 )
 ```
 
-```{r example, include = FALSE}
-# The example ion: isolated, nearly Gaussian, and present in all five injections.
-target_mz <- 536.1588
-target_rt <- 1232
+```{r data, include = FALSE}
+# Each file read once. paramounter(files) is measure_file() on each file, then
+# aggregate_files(), so params below equals paramounter(files).
+ds <- lapply(files, read_ms_data)
+binned <- lapply(ds, function(d) paramounter:::bin_peaks(d$mz, d$intensity))
+max_offset <- vapply(ds, function(d) paramounter:::resolved_half_gap(d$mz), numeric(1))
+per_file <- lapply(ds, function(d) paramounter:::measure_file(d$mz, d$intensity, d$rtime))
+params <- paramounter:::aggregate_files(per_file, files)
+pooled <- do.call(rbind, lapply(per_file, `[[`, "zoi"))
+n_zones <- nrow(per_file[[1]]$zoi)
 
-# The example ion's zone in one file, through the package's own internal steps,
-# as measure_file() calls them
-example_zone <- function(file) {
-  d <- read_ms_data(file)
-  binned <- paramounter:::bin_peaks(d$mz, d$intensity)
+ppm_of <- function(m, ref) (m - ref) / ref * 1e6
+
+# The zone in file f nearest the given m/z and retention time, through the
+# internal steps as measure_file() calls them
+zone <- function(f, mz, rt_target) {
+  d <- ds[[f]]
   bin <- Filter(
-    function(b) b$mz_low <= target_mz && target_mz < b$mz_high,
-    binned$bins
+    function(b) b$mz_low <= mz && mz < b$mz_high,
+    binned[[f]]$bins
   )[[1]]
-  traces <- paramounter:::assemble_bin_traces(bin, binned$n_scans)
+  traces <- paramounter:::assemble_bin_traces(bin, binned[[f]]$n_scans)
   eic <- paramounter:::smooth_intensity(traces$eic, 0L)
   noise <- paramounter:::estimate_noise(eic)
   zois <- paramounter:::find_zoi(eic, noise$cutoff)
-  z <- which.min(abs(d$rtime[zois$apex] - target_rt))
+  z <- which.min(abs(d$rtime[zois$apex] - rt_target))
   apex <- zois$apex[z]
   ref <- traces$mz_list[[apex]][which.max(traces$int_list[[apex]])]
   walk <- paramounter:::collect_zoi_masses(
@@ -48,10 +55,14 @@ example_zone <- function(file) {
     noise$cutoff,
     apex,
     ref,
-    max_offset = paramounter:::resolved_half_gap(d$mz)
+    max_offset = max_offset[f]
   )
+  # collect_zoi_masses() returns the apex mass, the walk leftward, then
+  # rightward; in_order puts them in scan order
+  n_left <- apex - walk$left_edge
   list(
-    d = d,
+    f = f,
+    rt = d$rtime,
     bin = bin,
     traces = traces,
     eic = eic,
@@ -60,21 +71,68 @@ example_zone <- function(file) {
     z = z,
     apex = apex,
     ref = ref,
-    walk = walk
+    walk = walk,
+    n_left = n_left,
+    scans = walk$left_edge:walk$right_edge,
+    in_order = c(
+      rev(walk$masses[1L + seq_len(n_left)]),
+      walk$masses[1L],
+      walk$masses[-seq_len(1L + n_left)]
+    )
   )
 }
-exs <- lapply(files, example_zone)
+
+# Every centroid of a zone's bin at the given scans, flagged when the walk took it
+cents <- function(zn, view) {
+  view <- view[view >= 1 & view <= length(zn$rt)]
+  out <- do.call(rbind, lapply(view, function(s) {
+    m <- zn$traces$mz_list[[s]]
+    if (length(m)) {
+      data.frame(scan = s, rt = zn$rt[s], mz = m, i = zn$traces$int_list[[s]])
+    }
+  }))
+  k <- match(out$scan, zn$scans)
+  out$taken <- !is.na(k) & out$mz == zn$in_order[k]
+  out$ppm <- ppm_of(out$mz, zn$ref)
+  out
+}
+
+# The centroid the walk considers at scan s, the one nearest the reference m/z
+nearest <- function(zn, s) {
+  m <- zn$traces$mz_list[[s]]
+  if (length(m) == 0L) {
+    return(NULL)
+  }
+  j <- which.min(abs(m - zn$ref))
+  list(
+    rt = zn$rt[s],
+    mz = m[j],
+    i = zn$traces$int_list[[s]][j],
+    ppm = ppm_of(m[j], zn$ref)
+  )
+}
+
+# The example ion: isolated, nearly Gaussian, and present in all five injections
+exs <- lapply(seq_along(files), function(f) zone(f, 536.1588, 1232))
 ex <- exs[[1]]
-rt <- ex$d$rtime
-params <- paramounter(files)
-n_zones <- nrow(paramounter:::measure_file(ex$d$mz, ex$d$intensity, rt)$zoi)
+rt <- ex$rt
+stopifnot(ex$walk$right_edge - ex$walk$left_edge + 1 == length(ex$walk$masses))
 
 # Figure 1: the example bin and three either side. The bins start at the file's
 # lowest m/z, so their edges fall wherever that puts them.
 edges <- ex$bin$mz_low + 0.05 * (-3:4)
 zoom_range <- range(edges)
 
-# Figure 2: the noise search, recomputed to draw the mean + 3 SD at each block
+# Figure 3: smoothing at three half-windows, each with its own noise cutoff
+half_windows <- c(0L, 2L, 5L)
+smoothed <- lapply(half_windows, function(h) {
+  s <- paramounter:::smooth_intensity(ex$traces$eic, h)
+  list(eic = s, noise = paramounter:::estimate_noise(s))
+})
+smooth_view <- which(rt >= 1195 & rt <= 1315)
+stopifnot(smoothed[[2]]$noise$cutoff < smoothed[[1]]$noise$cutoff)
+
+# Figure 4: the noise search, recomputed to draw the mean + 3 SD at each block
 s <- sort(ex$eic[ex$eic > 0])
 n <- length(s)
 checks <- seq.int(10L, n, by = 10L)
@@ -82,31 +140,50 @@ mu <- cumsum(s)[checks] / checks
 sdev <- sqrt(pmax((cumsum(s^2)[checks] - cumsum(s)[checks]^2 / checks) / (checks - 1), 0))
 k <- max(which(s == ex$noise$cutoff))
 
-# Figure 3: the walk. collect_zoi_masses() returns the apex mass, then the walk
-# leftward, then rightward.
-w <- ex$walk
-n_left <- ex$apex - w$left_edge
-scans <- w$left_edge:w$right_edge
-taken <- c(rev(w$masses[1L + seq_len(n_left)]), w$masses[1L], w$masses[-seq_len(1L + n_left)])
-ppm <- function(m) (m - ex$ref) / ex$ref * 1e6
-view <- (w$left_edge - 4):(w$right_edge + 4)
-around <- do.call(rbind, lapply(view, function(s) {
-  m <- ex$traces$mz_list[[s]]
-  if (length(m)) data.frame(rt = rt[s], mz = m, i = ex$traces$int_list[[s]])
-}))
-outside <- around[!(around$rt %in% rt[scans]), ]
-running <- cumsum(taken) / seq_along(taken)
-steps <- abs(taken[-1] - running[-length(running)]) / taken[-1] * 1e6
-ks <- which.max(steps) + 1
-step_ppm <- paramounter:::roi_step(w$masses, n_left, length(scans))
-sd_ppm <- 2 * sd(w$masses) / ex$ref * 1e6
-taken_int <- vapply(
-  scans,
-  function(s) ex$traces$int_list[[s]][which.min(abs(ex$traces$mz_list[[s]] - ex$ref))],
-  numeric(1)
+# Figures 6, 8 and 10: the walk of the example ion
+view <- (ex$walk$left_edge - 4):(ex$walk$right_edge + 4)
+ex_c <- cents(ex, view)
+ex_stops <- list(
+  nearest(ex, ex$walk$left_edge - 1),
+  nearest(ex, ex$walk$right_edge + 1)
 )
+# both sides of the example ion end below the noise cutoff
+stopifnot(vapply(ex_stops, function(x) x$i < ex$noise$cutoff, logical(1)))
+running <- cumsum(ex$in_order) / seq_along(ex$in_order)
+steps <- abs(ex$in_order[-1] - running[-length(running)]) / ex$in_order[-1] * 1e6
+ks <- which.max(steps) + 1
+step_ppm <- paramounter:::roi_step(ex$walk$masses, ex$n_left, length(ex$scans))
+sd_ppm <- 2 * sd(ex$walk$masses) / ex$ref * 1e6
 
-# Figure 4: the base width, with its edges interpolated as zoi_base_width() does
+# Figure 7: a walk that ends at an empty scan on the left and at another ion on
+# the right
+r1 <- zone(1, 182.0753, 130)
+r1_left <- nearest(r1, r1$walk$left_edge - 1)
+r1_right <- nearest(r1, r1$walk$right_edge + 1)
+r1_limit <- max_offset[1] * 1e6
+stopifnot(is.null(r1_left), abs(r1_right$ppm) > r1_limit)
+r1_c <- cents(r1, (r1$walk$left_edge - 6):(r1$walk$right_edge + 6))
+
+# Figure 9: a walk that ends at the start of a neighboring peak, in the fifth
+# file. The test reads the masses recorded on the left, the new one included.
+r3 <- zone(5, 293.1369, 479)
+r3_stop <- r3$walk$left_edge - 1
+r3_new <- nearest(r3, r3_stop)
+r3_masses <- c(r3$walk$masses[seq_len(1L + r3$n_left)], r3_new$mz)
+r3_q <- stats::quantile(r3_masses, c(0.25, 0.75), names = FALSE)
+r3_fence <- r3_q + c(-1.5, 1.5) * diff(r3_q)
+stopifnot(
+  abs(r3_new$ppm) <= max_offset[5] * 1e6,
+  r3_new$i >= r3$noise$cutoff,
+  r3$eic[r3_stop] > r3$eic[r3_stop + 1],
+  r3_new$mz > r3_fence[2]
+)
+r3_view <- (r3$walk$left_edge - 16):(r3$walk$right_edge + 4)
+r3_c <- cents(r3, r3_view)
+r3_earlier <- r3_c[r3_c$scan < r3_stop & r3_c$scan >= r3_stop - 12, ]
+r3_earlier_ppm <- stats::median(r3_earlier$ppm)
+
+# Figure 11: the base width, with its edges interpolated as zoi_base_width() does
 top <- vapply(view, function(s) {
   v <- ex$traces$int_list[[s]]
   if (length(v)) max(v) else 0
@@ -120,16 +197,39 @@ b <- min(which(top < level & seq_along(view) > i))
 lo <- t[a] + (level - top[a]) / (top[a + 1] - top[a]) * (t[a + 1] - t[a])
 hi <- t[b] - (level - top[b]) / (top[b - 1] - top[b]) * (t[b] - t[b - 1])
 width <- paramounter:::zoi_base_width(ex$traces$int_list, ex$zois$start[ex$z], ex$zois$end[ex$z], ex$apex, rt)
-span <- rt[c(w$left_edge, w$right_edge)]
+span <- rt[c(ex$walk$left_edge, ex$walk$right_edge)]
 sn <- (height - ex$noise$noise_mean) / ex$noise$noise_sd
 
-# Figure 6: the example ion in every file
-apex_rt <- vapply(exs, function(e) e$d$rtime[e$apex], numeric(1))
+# Figure 12: a bin with one isolated zone and three that are not
+iso_zone <- zone(1, 332.30, 355)
+iso_flag <- paramounter:::flag_isolated_zoi(rt[iso_zone$zois$apex])
+stopifnot(length(iso_flag) == 4, sum(iso_flag) == 1)
+iso_apex <- iso_zone$zois$apex
+iso_mz <- vapply(iso_apex, function(a) {
+  iso_zone$traces$mz_list[[a]][which.max(iso_zone$traces$int_list[[a]])]
+}, numeric(1))
+
+# Figures 13 and 14: the ppm cutoff, and a zone whose masses lie beyond it
+cutoff <- paramounter:::compute_ppm_cutoff(pooled$ppm, 0.97, 0.95)
+kept <- pooled[pooled$ppm < cutoff, ]
+tol <- kept[kept$isolated & kept$width_scans >= 5, ]
+sc <- zone(1, 132.9724, 1467)
+sc_ppm <- 2 * sd(sc$walk$masses) / sc$ref * 1e6
+stopifnot(sc_ppm >= cutoff)
+
+# Figure 15: trimming the signal-to-noise ratios
+# trim_distribution() drops non-finite values, from bins whose noise has no spread
+sn_raw <- sort(kept$sn[is.finite(kept$sn)])
+sn_trimmed <- params@distributions$sn
+
+# Figure 16: the example ion in every file
+apex_rt <- vapply(exs, function(e) e$rt[e$apex], numeric(1))
 apex_mz <- vapply(exs, function(e) e$ref, numeric(1))
 
 blue <- "#257de0"
 orange <- "#f47230"
 grey <- "#b3b3b3"
+pale <- "#eef5fd"
 ink <- "#191919"
 ink2 <- "#666666"
 fmt <- function(x, digits = 0) formatC(x, format = "f", digits = digits, big.mark = ",")
@@ -151,6 +251,11 @@ y_axis <- function(at, label = "intensity") {
   axis(2, at = at, labels = fmt(at))
   mtext(label, side = 2, line = 3.6, las = 0, cex = 0.9, col = ink)
 }
+note <- function(x, y, label, pos = 4, col = ink) text(x, y, label, pos = pos, cex = 0.75, col = col)
+# a label just above a horizontal line, at the left edge of the plot
+line_label <- function(y, label, col = ink) {
+  text(par("usr")[1], y, label, adj = c(-0.03, -0.5), cex = 0.75, col = col)
+}
 centroids <- function(d, lo, hi) {
   do.call(rbind, lapply(seq_along(d$mz), function(s) {
     m <- d$mz[[s]]
@@ -168,21 +273,29 @@ shade <- function(i) {
 paramounter measures each parameter on individual chromatographic peaks, which it
 finds without running a peak picker. For each step of the measurement, this
 article gives the rule the step applies, the reason for the rule, and the settings
-in `pm_config()` that control it. The figures follow one ion through the steps, the
-ion at m/z `r fmt(ex$ref, 4)` and `r fmt(rt[ex$apex] / 60, 1)` minutes in the
-first of the five urine files included with the package. These files are technical
-replicates of one urine sample, acquired by reversed-phase chromatography with
-positive-mode electrospray on a Bruker maXis impact Q-TOF. The step functions are
-internal to the package, and we name each one in code font so that the reader can
-find its rule in the source code.
+in `pm_config()` that control it. Most figures follow one ion through the steps,
+the ion at m/z `r fmt(ex$ref, 4)` and `r fmt(rt[ex$apex] / 60, 1)` minutes in the
+first of the five urine files included with the package. Where that ion cannot
+show a rule, the figure takes another zone of the urine files. These files are
+technical replicates of one urine sample, acquired by reversed-phase
+chromatography with positive-mode electrospray on a Bruker maXis impact Q-TOF. The
+step functions are internal to the package, and we name each one in code font so
+that the reader can find its rule in the source code.
 
 ## Reading the data
 
+A mass spectrometer records a series of scans, and each scan is a mass spectrum.
+paramounter reads centroided data, in which each peak of a mass spectrum is
+reduced to a single point, its centroid. A centroid carries the m/z at the centre
+of the mass spectral peak and the intensity of that peak. An ion that elutes over
+several seconds therefore leaves one centroid in each scan, all at nearly the same
+m/z.
+
 `read_ms_data()` reads one data file and returns the m/z values and intensities of
-every MS1 scan, together with the retention time of each scan. `paramounter()`
-reads each file in turn. A file acquired with polarity switching holds two runs
-interleaved scan by scan, and `read_ms_data()` stops with an error when it reads
-such a file whole. We measure each polarity separately.
+the centroids of every MS1 scan, together with the retention time of each scan.
+`paramounter()` reads each file in turn. A file acquired with polarity switching
+holds two runs interleaved scan by scan, and `read_ms_data()` stops with an error
+when it reads such a file whole. We measure each polarity separately.
 
 ```{r polarity, echo = TRUE, eval = FALSE}
 pos <- paramounter(files, reader = function(f) read_ms_data(f, polarity = 1))
@@ -200,7 +313,7 @@ signal separate cleanly.
 
 ```{r fig-bins, fig.alt = "Scatter plots of centroid m/z against retention time, showing narrow bands of ions and the 0.05 Da bins around the example ion."}
 style(mfrow = c(1, 2), mar = c(3.6, 5, 2.2, 1), mgp = c(3.6, 0.5, 0))
-wide <- centroids(ex$d, 530, 541)
+wide <- centroids(ds[[1]], 530, 541)
 wide <- wide[order(wide$i), ]
 plot(
   wide$rt / 60,
@@ -215,7 +328,7 @@ plot(
 title(xlab = "retention time (min)", line = 2.4)
 rect(-1, zoom_range[1], 31, zoom_range[2], border = ink)
 panel_label("A")
-zoom <- centroids(ex$d, zoom_range[1], zoom_range[2])
+zoom <- centroids(ds[[1]], zoom_range[1], zoom_range[2])
 zoom <- zoom[order(zoom$i), ]
 plot(
   NA,
@@ -226,7 +339,7 @@ plot(
   ylab = "m/z"
 )
 title(xlab = "retention time (min)", line = 2.4)
-rect(-5, ex$bin$mz_low, 35, ex$bin$mz_high, col = "#eef5fd", border = NA)
+rect(-5, ex$bin$mz_low, 35, ex$bin$mz_high, col = pale, border = NA)
 abline(h = edges, lty = 2, col = grey)
 points(zoom$rt / 60, zoom$mz, pch = 16, cex = 0.45, col = shade(zoom$i))
 panel_label("B")
@@ -243,17 +356,93 @@ the lowest m/z in the file. The shaded bin, m/z `r fmt(ex$bin$mz_low, 3)` to
 
 ## Step 2. Build the chromatogram of the bin {#step-2}
 
-`assemble_bin_traces()` returns, for each scan, the mean intensity of the bin's
-centroids. This series is an extracted-ion chromatogram, with an intensity of zero
-at scans without a centroid in the bin (Figure 2B). The function also keeps every
-centroid of the bin at each scan, which step 6 needs to follow one ion through the
-bin.
+`assemble_bin_traces()` computes, at each scan, the mean intensity of the
+centroids in the bin. This series is the extracted-ion chromatogram of the bin
+(Figure 2). Its intensity is zero at every scan without a centroid in the bin. The
+function also keeps every centroid of the bin at each scan, which step 6 needs to
+follow one ion through the bin.
+
+```{r fig-eic, fig.alt = "The chromatogram of the example bin across the whole run on a logarithmic scale, with the example peak near 20.5 minutes."}
+style(mar = c(3.6, 5, 1, 1))
+y <- ex$eic
+y[y <= 0] <- NA
+plot(
+  rt / 60,
+  y,
+  type = "h",
+  log = "y",
+  yaxt = "n",
+  col = ink2,
+  ylim = c(100, 2e5),
+  xlab = "retention time (min)",
+  ylab = ""
+)
+y_axis(10^(2:5), label = "mean intensity in bin")
+note(rt[ex$apex] / 60, ex$eic[ex$apex], "example ion")
+```
+
+**Figure 2. The chromatogram of the example bin.** At each scan of the first urine
+file, the mean intensity of the centroids in the bin, on a logarithmic scale. The
+bin holds at least one centroid at `r fmt(sum(ex$eic > 0))` of the
+`r fmt(length(rt))` scans. Scans without a centroid have an intensity of zero and
+are not drawn.
 
 ## Step 3. Smooth the chromatogram {#step-3}
 
-`smooth_intensity()` applies a weighted moving average to the chromatogram. The
-default half-window (`smooth_half_window = 0`) leaves the chromatogram unchanged.
-A larger half-window suits noisy data.
+`smooth_intensity()` replaces each intensity of the chromatogram with a weighted
+mean of the intensities within a half-window of scans on either side
+(`smooth_half_window`). The weights fall linearly from the centre, so that a
+half-window of 2 weights five scans 1, 2, 3, 2 and 1. Smoothing lowers and widens
+each peak, and it spreads each noise spike over the empty scans around it
+(Figure 3). The noise cutoff of step 4 is read from the smoothed chromatogram, so
+smoothing moves the noise cutoff as well. The noise centroids of the example bin
+are sparse, and smoothing spread each of them into several small intensities. The
+noise cutoff of the bin therefore fell from `r fmt(smoothed[[1]]$noise$cutoff)`
+without smoothing to `r fmt(smoothed[[2]]$noise$cutoff)` at a half-window of 2,
+and the zone of the example ion reached much further into the tail of its peak.
+As in the published method, the default half-window is 0, which leaves the
+chromatogram unchanged. A larger half-window suits data whose chromatograms hold
+noise at every scan.
+
+```{r fig-smooth, fig.height = 5.2, fig.alt = "The chromatogram around the example peak at three smoothing half-windows, each with its noise cutoff."}
+style(mfrow = c(3, 1), mar = c(0.8, 5, 0.8, 1), oma = c(2.8, 1.4, 0, 0))
+for (j in seq_along(half_windows)) {
+  sm <- smoothed[[j]]
+  y <- sm$eic[smooth_view]
+  y[y <= 0] <- NA
+  plot(
+    rt[smooth_view],
+    y,
+    type = "h",
+    log = "y",
+    yaxt = "n",
+    xaxt = if (j == length(half_windows)) "s" else "n",
+    col = blue,
+    ylim = c(30, 2e5),
+    xlab = "",
+    ylab = ""
+  )
+  axis(2, at = c(100, 1000, 10000, 1e5), labels = fmt(c(100, 1000, 10000, 1e5)))
+  abline(h = sm$noise$cutoff, lty = 2, col = ink)
+  mtext(
+    sprintf("half-window %d, noise cutoff %s", half_windows[j], fmt(sm$noise$cutoff)),
+    side = 3,
+    line = -1.2,
+    adj = 0.02,
+    cex = 0.7,
+    col = ink
+  )
+}
+mtext("retention time (s)", side = 1, outer = TRUE, line = 1.6, cex = 0.9, col = ink)
+mtext("mean intensity in bin", side = 2, outer = TRUE, line = 0, las = 0, cex = 0.9, col = ink)
+```
+
+**Figure 3. Smoothing the chromatogram.** The chromatogram of the example bin
+around the example peak, on a logarithmic scale, smoothed with a half-window of 0
+(top, the default), 2 and 5 scans. The dashed line in each panel is the noise
+cutoff that step 4 reads from that chromatogram. Smoothing lowered the apex of the
+peak from `r fmt(max(smoothed[[1]]$eic[smooth_view]))` to
+`r fmt(max(smoothed[[3]]$eic[smooth_view]))` at a half-window of 5.
 
 ## Step 4. Set the noise cutoff of the bin {#step-4}
 
@@ -262,7 +451,7 @@ to highest and examines them in blocks of ten (`noise_block_size`). At the end o
 each block, it computes the mean and standard deviation of all intensities up to
 that point. The search stops at the first block whose next intensity exceeds the
 mean by more than three standard deviations (`noise_sd_factor`). The last
-intensity of that block is the noise cutoff of the bin (Figure 2A). When no block
+intensity of that block is the noise cutoff of the bin (Figure 4). When no block
 meets this condition, the noise cutoff is the last intensity of the last full
 block, and when a bin holds ten or fewer non-zero intensities, the noise cutoff is
 the largest of them. The function also returns the mean and standard deviation of
@@ -272,22 +461,15 @@ signal-to-noise ratio.
 Each bin receives its own noise cutoff, so a noisy region of the mass range does
 not raise the noise cutoff of other bins.
 
-## Step 5. Find the zones of interest {#step-5}
-
-`find_zoi()` finds every run of consecutive scans whose intensity exceeds the
-noise cutoff, and the highest scan of each run. Each run is a candidate
-chromatographic peak, which we call a zone of interest, and its highest scan is
-its apex (Figure 2B).
-
-```{r fig-noise, fig.alt = "Sorted intensities of one bin with the noise cutoff, and the chromatogram of the bin with two zones of interest above the cutoff."}
-style(mfrow = c(1, 2), mar = c(3.6, 5, 2.2, 1))
+```{r fig-noise, fig.alt = "Sorted intensities of the example bin with the mean plus three standard deviations at every tenth value and the noise cutoff."}
+style(mar = c(3.6, 5, 1, 1))
 plot(
   seq_len(n),
   s,
   log = "y",
   yaxt = "n",
   pch = 16,
-  cex = 0.5,
+  cex = 0.6,
   col = ifelse(seq_len(n) <= k, grey, blue),
   xlab = "rank of non-zero intensity",
   ylab = ""
@@ -296,7 +478,25 @@ y_axis(c(300, 1000, 3000, 10000, 30000))
 lines(checks, mu + 3 * sdev, col = orange, lwd = 1.5)
 points(checks, mu + 3 * sdev, pch = 16, cex = 0.6, col = orange)
 abline(h = ex$noise$cutoff, lty = 2, col = ink)
-panel_label("A")
+line_label(ex$noise$cutoff, sprintf("noise cutoff %s", fmt(ex$noise$cutoff)))
+```
+
+**Figure 4. Setting the noise cutoff of the example bin.** The `r n` non-zero
+intensities of the chromatogram in Figure 2, in ascending order. At every tenth
+intensity, the orange line marks the mean plus three standard deviations of the
+intensities up to that point. The next intensity first rises above this line at
+rank `r k + 1`, so the intensity at rank `r k`, `r fmt(ex$noise$cutoff)`, becomes
+the noise cutoff (dashed line). Grey points are noise and blue points are signal.
+
+## Step 5. Find the zones of interest {#step-5}
+
+`find_zoi()` finds every run of consecutive scans whose intensity exceeds the
+noise cutoff, and the highest scan of each run. Each run is a candidate
+chromatographic peak, which we call a zone of interest, and its highest scan is
+its apex (Figure 5).
+
+```{r fig-zones, fig.alt = "The chromatogram of the example bin with the noise cutoff and the two zones of interest above it."}
+style(mar = c(3.6, 5, 1, 1))
 y <- ex$eic
 y[y <= 0] <- NA
 plot(
@@ -316,96 +516,183 @@ for (j in seq_along(ex$zois$apex)) {
   segments(rt[idx] / 60, 100, rt[idx] / 60, y[idx], col = blue)
 }
 abline(h = ex$noise$cutoff, lty = 2, col = ink)
-panel_label("B")
+line_label(ex$noise$cutoff, "noise cutoff")
 ```
 
-**Figure 2. Setting the noise cutoff of a bin.** (A) The `r n` non-zero
-intensities of the example bin in ascending order. At every tenth intensity, the
-orange line marks the mean plus three standard deviations of the intensities up to
-that point. The next intensity first rises above this line at rank
-`r k + 1`, so the intensity at rank `r k`, `r fmt(ex$noise$cutoff)`, becomes the
-noise cutoff (dashed line). (B) The chromatogram of the bin across the run, on a
-logarithmic scale. Two zones of interest (blue) rise above the noise cutoff, a
-narrow zone at `r fmt(rt[ex$zois$apex[-ex$z]] / 60, 1)` minutes and the example
-ion at `r fmt(rt[ex$apex] / 60, 1)` minutes.
+**Figure 5. The zones of interest of the example bin.** The chromatogram of
+Figure 2 with its noise cutoff (dashed line). Two zones of interest (blue) rise
+above the noise cutoff, a narrow zone at
+`r fmt(rt[ex$zois$apex[-ex$z]] / 60, 1)` minutes and the example ion at
+`r fmt(rt[ex$apex] / 60, 1)` minutes.
 
 ## Step 6. Follow the mass trace of each zone {#step-6}
 
-`collect_zoi_masses()` starts at the apex of the zone and takes, as the reference
-m/z, the most intense centroid in the bin at that scan. It then walks outward one
-scan at a time, first to the left and then to the right. At each scan it takes the
-centroid closest to the reference m/z and records its m/z. The walk stops at the
-first scan that meets any of three conditions.
+A zone of interest is a run of scans in the chromatogram of a bin, and the bin may
+hold the centroids of several ions and of noise. `collect_zoi_masses()` follows one
+ion through the zone, walking from scan to scan and recording the m/z of the ion's
+centroid at each scan. We call the centroids it takes the mass trace of the zone.
 
-1. The ion is absent. Either the bin holds no centroid at that scan, or the
-   closest centroid lies farther from the reference m/z than half the narrowest
-   separation at which the file resolves two ions, and so belongs to another ion.
-   We take that separation as the 1st percentile of the relative gaps between
-   neighboring centroids within one scan of the file.
-2. The intensity of the centroid taken falls below the noise cutoff. The test reads
-   the centroid taken rather than the mean of the bin, so that a second ion in the
-   bin cannot hold the walk open or close it early.
-3. The mass is an outlier. When more than five masses have been recorded and
-   the chromatogram rises at the current scan as the walk moves away from the
-   apex, a mass outside Tukey's fences (1.5 times the interquartile range beyond
-   the quartiles of the masses recorded so far) marks the start of a neighboring
-   peak. The outlying mass is dropped before the walk stops, because it belongs to
-   the neighboring peak.
+The walk starts at the apex of the zone. There it takes the most intense centroid
+in the bin as the ion, and the m/z of that centroid becomes the reference m/z. The
+walk then moves one scan at a time to the left of the apex, and then one scan at a
+time to the right. At each scan it takes the centroid closest to the reference m/z
+and records its m/z (Figure 6).
 
-The function returns the recorded masses and the first and last scan of the walk.
-These masses are repeated measurements of one ion, and their spread measures the
-mass precision of the instrument for that ion, the scan-to-scan variation in the
-m/z it reports (Figure 3).
-
-```{r fig-walk, fig.height = 4.6, fig.alt = "The m/z deviation and intensity of each centroid along the mass trace of the example ion, with the running mean, two standard deviations, and the largest step."}
-style(mfrow = c(2, 1), mar = c(1.2, 5, 2.2, 1), oma = c(2.6, 0, 0, 0))
+```{r fig-walk, fig.alt = "The m/z of each centroid in the example bin around the example peak, in ppm from the reference m/z, with the centroids the walk took in blue."}
+style(mar = c(3.6, 5, 1, 1))
 plot(
   NA,
   xlim = range(rt[view]),
   ylim = c(-15, 15),
-  xlab = "",
-  ylab = "ppm from apex m/z"
+  xlab = "retention time (s)",
+  ylab = "ppm from reference m/z"
 )
-centre <- ppm(mean(taken))
-rect(rt[scans[1]], centre - sd_ppm, rt[scans[length(scans)]], centre + sd_ppm, col = "#eef5fd", border = NA)
-points(outside$rt, ppm(outside$mz), pch = 16, cex = 0.6, col = grey)
-lines(rt[scans], ppm(running), type = "s", col = orange, lwd = 1.5)
-lines(rt[scans], ppm(taken), col = blue)
-points(rt[scans], ppm(taken), pch = 16, cex = 0.7, col = blue)
-segments(rt[scans[ks]], ppm(running[ks - 1]), rt[scans[ks]], ppm(taken[ks]), lwd = 2.5, col = ink)
-text(rt[scans[ks]], ppm(taken[ks]), sprintf("largest step %.1f ppm", step_ppm), pos = 1, cex = 0.75, col = ink)
-text(mean(rt[scans]), centre + sd_ppm, sprintf("mean ± 2 SD (%.1f ppm)", sd_ppm), pos = 3, offset = 0.3, cex = 0.75, col = ink2)
-panel_label("A")
+abline(h = 0, col = grey)
+points(ex_c$rt[!ex_c$taken], ex_c$ppm[!ex_c$taken], pch = 16, cex = 0.7, col = grey)
+points(ex_c$rt[ex_c$taken], ex_c$ppm[ex_c$taken], pch = 16, cex = 0.8, col = blue)
+points(rt[ex$apex], 0, cex = 1.8, col = ink)
+note(rt[ex$apex], 0, "apex", pos = 3)
+```
+
+**Figure 6. The mass trace of the example ion.** The m/z of each centroid in the
+bin around the example peak, in parts per million (ppm) from the reference m/z,
+`r fmt(ex$ref, 4)`, the m/z of the most intense centroid at the apex (circled).
+The walk took one centroid at each of `r length(ex$scans)` scans (blue). Grey
+centroids lie outside the walk.
+
+The walk stops at the first scan that meets any of three conditions, and it
+records nothing at that scan. The function returns the recorded masses together
+with the first and last scan of the walk.
+
+### The ion has no centroid in the scan
+
+The walk stops when the bin holds no centroid at the scan, or when the closest
+centroid lies so far from the reference m/z that it must belong to another ion
+(Figure 7). An instrument records two ions as two centroids only when their m/z
+values lie far enough apart for it to resolve them. Within one scan, neighboring
+centroids are therefore rarely closer than a minimum spacing, which we take as the
+1st percentile of the gaps between neighboring centroids within a scan of the file,
+`r fmt(2 * r1_limit)` ppm in the first urine file. A centroid more than half that
+spacing, `r fmt(r1_limit)` ppm, from the reference
+m/z lies closer to a possible neighboring ion than to the ion followed, so the
+walk treats it as another ion.
+
+```{r fig-absent, fig.alt = "A mass trace whose walk stops at an empty scan on the left and at a distant centroid of another ion on the right."}
+style(mar = c(3.6, 5, 1, 1))
+lims <- range(r1_c$rt)
+plot(
+  NA,
+  xlim = lims,
+  ylim = c(-75, 30),
+  xlab = "retention time (s)",
+  ylab = "ppm from reference m/z"
+)
+rect(lims[1] - 10, -r1_limit, lims[2] + 10, r1_limit, col = pale, border = NA)
+abline(h = 0, col = grey)
+points(r1_c$rt[!r1_c$taken], r1_c$ppm[!r1_c$taken], pch = 16, cex = 0.7, col = grey)
+points(r1_c$rt[r1_c$taken], r1_c$ppm[r1_c$taken], pch = 16, cex = 0.8, col = blue)
+left_stop <- rt[r1$walk$left_edge - 1]
+abline(v = left_stop, lty = 3, col = orange, lwd = 1.5)
+note(left_stop, -60, "no centroid\nin the bin", pos = 2)
+points(r1_right$rt, r1_right$ppm, cex = 1.8, lwd = 1.5, col = orange)
+note(r1_right$rt, r1_right$ppm, sprintf("closest centroid,\n%.0f ppm", r1_right$ppm), pos = 2)
+text(lims[2], r1_limit, sprintf("±%.0f ppm", r1_limit), adj = c(1, 1.4), cex = 0.75, col = ink2)
+```
+
+**Figure 7. A walk that ends where its ion has no centroid.** The mass trace of the
+zone at m/z `r fmt(r1$ref, 4)` and `r fmt(rt[r1$apex])` s in the first urine
+file, drawn as in Figure 6. The shaded band spans `r fmt(r1_limit)` ppm either side
+of the reference m/z. On the left, the walk stopped at
+`r fmt(left_stop)` s, where the bin holds no centroid (dotted line). On the right,
+it stopped at `r fmt(r1_right$rt)` s, where the closest centroid (circled) lies
+`r fmt(abs(r1_right$ppm))` ppm below the reference m/z. The centroids that follow
+at that m/z belong to a second ion in the bin.
+
+### The ion falls below the noise cutoff
+
+The walk stops when the intensity of the centroid it would take falls below the
+noise cutoff of the bin (Figure 8). The test reads the intensity of that centroid
+rather than the mean intensity of the bin, so that a second ion in the bin cannot
+hold the walk open past the end of the peak or close it early.
+
+```{r fig-cutoff, fig.alt = "The intensity of each centroid of the example ion's mass trace, with the noise cutoff and the two scans where the walk stopped."}
+style(mar = c(3.6, 5, 1, 1))
 plot(
   NA,
   xlim = range(rt[view]),
-  ylim = c(300, 1.5e5),
+  ylim = c(200, 1.5e5),
   log = "y",
   yaxt = "n",
-  xlab = "",
+  xlab = "retention time (s)",
   ylab = ""
 )
 y_axis(c(300, 1000, 3000, 10000, 30000, 1e5))
 abline(h = ex$noise$cutoff, lty = 2, col = ink)
-points(outside$rt, outside$i, pch = 16, cex = 0.6, col = grey)
-lines(rt[scans], taken_int, col = blue)
-points(rt[scans], taken_int, pch = 16, cex = 0.7, col = blue)
+points(ex_c$rt[!ex_c$taken], ex_c$i[!ex_c$taken], pch = 16, cex = 0.7, col = grey)
+lines(ex_c$rt[ex_c$taken], ex_c$i[ex_c$taken], col = blue)
+points(ex_c$rt[ex_c$taken], ex_c$i[ex_c$taken], pch = 16, cex = 0.8, col = blue)
+for (x in ex_stops) points(x$rt, x$i, cex = 1.8, lwd = 1.5, col = orange)
+line_label(ex$noise$cutoff, "noise cutoff")
+```
+
+**Figure 8. A walk that ends below the noise cutoff.** The intensity of each
+centroid of the example ion's mass trace, on a logarithmic scale. On each side,
+the walk stopped at the first scan whose closest centroid (circled) lies below the
+noise cutoff of the bin, `r fmt(ex$noise$cutoff)` (dashed line).
+
+### A neighboring peak begins
+
+As the walk moves away from the apex, the chromatogram normally falls. When it
+rises again, the walk may be entering a neighboring peak, possibly of another ion
+with a nearby m/z. The walk then tests the new mass against the masses recorded so
+far, provided that at least five have been recorded. The new mass is an outlier
+when it lies outside Tukey's fences, more than 1.5 times the interquartile range
+below the first quartile or above the third quartile of the masses, the new one
+included. At an outlier the walk stops (Figure 9). It does not record the outlying
+mass, because that mass belongs to the neighboring peak and would widen the spread
+measured in step 7.
+
+```{r fig-outlier, fig.height = 4.8, fig.alt = "A mass trace and its chromatogram, where the walk stops as the chromatogram rises into an earlier peak and the mass moves outside Tukey's fences."}
+style(mfrow = c(2, 1), mar = c(1.2, 5, 2, 1), oma = c(2.6, 0, 0, 0))
+lims <- range(rt[r3_view])
+fence_ppm <- ppm_of(r3_fence, r3$ref)
+plot(NA, xlim = lims, ylim = c(-15, 40), xlab = "", ylab = "ppm from reference m/z")
+rect(rt[r3_stop], fence_ppm[1], rt[r3$apex], fence_ppm[2], col = pale, border = NA)
+abline(h = 0, col = grey)
+points(r3_c$rt[!r3_c$taken], r3_c$ppm[!r3_c$taken], pch = 16, cex = 0.7, col = grey)
+points(r3_c$rt[r3_c$taken], r3_c$ppm[r3_c$taken], pch = 16, cex = 0.8, col = blue)
+points(r3_new$rt, r3_new$ppm, cex = 1.8, lwd = 1.5, col = orange)
+note(r3_new$rt, r3_new$ppm, "outlier", pos = 2)
+note(rt[r3$apex], fence_ppm[2], "Tukey's fences", pos = 3, col = ink2)
+panel_label("A")
+y <- r3$eic[r3_view]
+plot(rt[r3_view], y, type = "n", xlim = lims, yaxt = "n", ylim = c(0, 1.1 * max(y)), xlab = "", ylab = "")
+y_axis(pretty(c(0, max(y)), 3), label = "mean intensity in bin")
+lines(rt[r3_view], y, col = ink2)
+points(rt[r3$scans], r3$eic[r3$scans], pch = 16, cex = 0.8, col = blue)
+points(rt[r3_stop], r3$eic[r3_stop], cex = 1.8, lwd = 1.5, col = orange)
+abline(h = r3$noise$cutoff, lty = 2, col = ink)
 panel_label("B")
 mtext("retention time (s)", side = 1, outer = TRUE, line = 1.4, cex = 0.9, col = ink)
 ```
 
-**Figure 3. Following the mass trace of the example ion.** (A) The m/z of each
-centroid in the bin, in parts per million from the m/z at the apex. Blue points are
-the `r length(scans)` centroids the walk recorded, and grey points lie outside the
-walk. The orange line is the running mean of the recorded masses, and the shaded
-band spans their mean ± two standard deviations, `r fmt(sd_ppm, 1)` ppm. The
-black bar marks the largest step from the running mean, `r fmt(step_ppm, 1)` ppm.
-(B) The intensities of the same centroids. On both sides, the walk stopped at the
-first scan below the noise cutoff (dashed line).
+**Figure 9. A walk that ends where a neighboring peak begins.** The zone at m/z
+`r fmt(r3$ref, 4)` and `r fmt(rt[r3$apex])` s in the fifth urine file. (A) The
+mass trace, drawn as in Figure 6. The shaded band spans Tukey's fences of the masses
+recorded on the left of the apex. (B) The chromatogram of the bin, with the scans
+of the walk in blue. Walking left from the apex, the chromatogram falls to
+`r fmt(r3$eic[r3_stop + 1])` at `r fmt(rt[r3_stop + 1])` s and rises again at
+`r fmt(rt[r3_stop])` s into an earlier peak, whose centroids lie about
+`r fmt(r3_earlier_ppm)` ppm above the reference m/z. The centroid at
+`r fmt(rt[r3_stop])` s (circled) lies `r fmt(r3_new$ppm, 1)` ppm above the
+reference m/z, outside the fences, and the walk stopped there.
 
 ## Step 7. Measure the zone {#step-7}
 
-`zoi_features()` reduces the output of step 6 to seven measurements.
+The masses recorded in step 6 are repeated measurements of one ion, and their
+spread measures the mass precision of the instrument for that ion, the
+scan-to-scan variation in the m/z it reports. `zoi_features()` reduces the output
+of step 6 to seven measurements.
 
 | measurement | calculation |
 |---|---|
@@ -421,17 +708,51 @@ A zone is discarded if its walk recorded fewer than 2 or more than 199 masses
 (`min_masses`, `max_masses`). This filter removes single-scan spikes and runs that
 have merged with a neighboring peak.
 
-The two measures of mass spread serve different purposes. `ppm` sets the ppm
-cutoff of step 9, as in the published method. `ppm_step` sets the xcms `ppm`.
-centWave adds a centroid to a mass trace only if the centroid lies within `ppm` of
-the mean m/z of the centroids already in the trace, and `ppm_step` measures that
-same distance on each zone.
+The two measures of mass spread serve different purposes (Figure 10). `ppm` sets
+the ppm cutoff of step 9, as in the published method. `ppm_step` sets the xcms
+`ppm`. centWave adds a centroid to a mass trace only if the centroid lies within
+`ppm` of the mean m/z of the centroids already in the trace, and `ppm_step`
+measures that same distance on each zone.
 [From measurements to settings](parameters.html#running-mean) explains the choice.
+
+```{r fig-spread, fig.alt = "The masses of the example ion in scan order with their running mean, two standard deviations, and the largest step from the running mean."}
+style(mar = c(3.6, 5, 1, 1))
+plot(
+  NA,
+  xlim = range(rt[ex$scans]) + c(-1, 1),
+  ylim = c(-8, 8),
+  xlab = "retention time (s)",
+  ylab = "ppm from reference m/z"
+)
+centre <- ppm_of(mean(ex$in_order), ex$ref)
+rect(min(rt) , centre - sd_ppm, max(rt), centre + sd_ppm, col = pale, border = NA)
+lines(rt[ex$scans], ppm_of(running, ex$ref), type = "s", col = orange, lwd = 1.5)
+lines(rt[ex$scans], ppm_of(ex$in_order, ex$ref), col = blue)
+points(rt[ex$scans], ppm_of(ex$in_order, ex$ref), pch = 16, cex = 0.8, col = blue)
+segments(
+  rt[ex$scans[ks]],
+  ppm_of(running[ks - 1], ex$ref),
+  rt[ex$scans[ks]],
+  ppm_of(ex$in_order[ks], ex$ref),
+  lwd = 2.5,
+  col = ink
+)
+note(rt[ex$scans[ks]], ppm_of(ex$in_order[ks], ex$ref), sprintf("largest step, %.1f ppm", step_ppm), pos = 2)
+line_label(centre + sd_ppm, "mean ± 2 standard deviations", col = ink2)
+```
+
+**Figure 10. The mass spread of the example ion.** The `r length(ex$scans)`
+masses of the mass trace in Figure 6, in scan order (blue). The shaded band spans
+two standard deviations either side of their mean, so `ppm` is half its width,
+`r fmt(sd_ppm, 1)` ppm. The orange line is the running mean, the mean of the
+masses up to each scan. The black bar marks the largest distance of a mass from
+the running mean of the masses before it, which is `ppm_step`,
+`r fmt(step_ppm, 1)` ppm.
 
 `zoi_base_width()` measures the width on the most intense centroid in the bin at
 each scan. It walks out from the apex to the first scan below 5% of the apex
 intensity on each side and interpolates each edge between that scan and the scan
-inside it (Figure 4). A Gaussian peak measures 4.9 standard deviations at this
+inside it (Figure 11). A Gaussian peak measures 4.9 standard deviations at this
 level, regardless of its height. The walk stays within the zone of interest plus
 one scan on either side. A peak that has not fallen to 5% of its apex by then,
 because its base lies in the noise or runs into a neighboring peak, receives no
@@ -468,74 +789,200 @@ text(mean(span), -0.08 * height, sprintf("above the noise cutoff, %.0f s", diff(
 text(t[i], top[i], sprintf("height %s", fmt(height)), pos = 4, cex = 0.8, col = ink)
 ```
 
-**Figure 4. Measuring the example peak.** The intensity of the most intense
-centroid in the bin at each scan. At 5% of the peak height (dashed line), the base
-width is `r fmt(width, 1)` s (orange). The walk of step 6 ends at the noise cutoff
-(dotted line) and spans `r fmt(diff(span))` s. The peak height is
-`r fmt(height)`, and the signal-to-noise ratio is
-(`r fmt(height)` − `r fmt(ex$noise$noise_mean)`) / `r fmt(ex$noise$noise_sd)` =
-`r fmt(sn)`.
+**Figure 11. The width, height and signal-to-noise ratio of the example peak.**
+The intensity of the most intense centroid in the bin at each scan. At 5% of the
+peak height (dashed line), the base width is `r fmt(width, 1)` s (orange). The
+walk of step 6 ends at the noise cutoff (dotted line) and spans
+`r fmt(diff(span))` s. The peak height is `r fmt(height)`, and the
+signal-to-noise ratio is (`r fmt(height)` − `r fmt(ex$noise$noise_mean)`) /
+`r fmt(ex$noise$noise_sd)` = `r fmt(sn)`.
 
 ## Step 8. Flag isolated zones {#step-8}
 
 `flag_isolated_zoi()` marks a zone as isolated when no other zone in the same bin
-has its apex within 300 seconds (`isolation_gap`) on either side. Only isolated
+has its apex within 300 seconds (`isolation_gap`) on either side (Figure 12). The
+test counts every zone in the bin, whichever ion it belongs to. Only isolated
 zones are matched across files in step 11, because a zone with neighbors cannot be
 matched reliably. By default, the mass tolerances are also measured on isolated
 zones only (`tolerance_isolated`), as described in
 [From measurements to settings](parameters.html#tolerances-are-measured-on-peak-like-zones).
 
-## Step 9. Pool the zones and remove scattered mass traces {#step-9}
+```{r fig-isolated, fig.alt = "The chromatogram of a bin with four zones of interest, each with a bar spanning 300 seconds either side of its apex; one zone is isolated."}
+style(mar = c(3.6, 5, 1, 1))
+y <- iso_zone$eic
+peak_h <- y[iso_apex]
+plot(
+  rt / 60,
+  y,
+  type = "h",
+  col = grey,
+  yaxt = "n",
+  ylim = c(0, 1.35 * max(peak_h)),
+  xlab = "retention time (min)",
+  ylab = ""
+)
+y_axis(pretty(c(0, max(peak_h)), 3), label = "mean intensity in bin")
+for (j in seq_along(iso_apex)) {
+  col <- if (iso_flag[j]) blue else orange
+  bar <- peak_h[j] + 0.12 * max(peak_h)
+  arrows((rt[iso_apex[j]] - 300) / 60, bar, (rt[iso_apex[j]] + 300) / 60, bar, code = 3, angle = 90, length = 0.03, col = col, lwd = 1.5)
+  points(rt[iso_apex[j]] / 60, peak_h[j], pch = 16, col = col)
+}
+abline(h = iso_zone$noise$cutoff, lty = 2, col = ink)
+line_label(iso_zone$noise$cutoff, "noise cutoff")
+```
 
-Steps 2 to 8 repeat for every bin in every file and yield several thousand zones
-per file (`r fmt(n_zones)` in the first urine file). `aggregate_files()` pools the
-zones of all files and discards zones whose mass trace is too scattered to come
-from one ion. These zones are noise, and they would inflate the mass tolerance.
-Zones whose `ppm` reaches the ppm cutoff are discarded. Following the published
-method, the ppm cutoff is the 95th percentile (`ppm_quantile`) of the lowest 97%
-(`trim`) of the pooled `ppm` values, which is the 92nd percentile of all of them.
-`ppm_cutoff` sets the cutoff directly instead.
+**Figure 12. Isolated and non-isolated zones.** The chromatogram of the bin at m/z
+`r fmt(iso_zone$bin$mz_low, 3)` to `r fmt(iso_zone$bin$mz_high, 3)` in the first
+urine file, with its noise cutoff (dashed line) and the apexes of its four zones of
+interest. Each bar spans 300 s either side of an apex. The zone at
+`r fmt(rt[iso_apex[iso_flag]] / 60, 1)` minutes has no other apex within its bar
+and is isolated (blue). The three zones between
+`r fmt(min(rt[iso_apex[!iso_flag]]) / 60, 1)` and
+`r fmt(max(rt[iso_apex[!iso_flag]]) / 60, 1)` minutes each lie within 300 s of
+another and are not isolated (orange). Their reference m/z values,
+`r paste(fmt(iso_mz, 4), collapse = ", ")`, show that the bin holds several ions.
 
-The mass tolerance distributions (`ppm`, `ppm_step`, and `mz_diff`) then keep only
-the zones that are chromatographic peaks, the isolated zones at least five scans
-wide (`tolerance_min_scans`). On Orbitrap data, most zones are noise spikes a few
-scans wide, and these spikes would set the mass tolerances. The base widths come
-from every zone at least five scans wide whose base width was measured, isolated or
-not. Widths longer than `isolation_gap` are discarded, because they are baseline
-plateaus lasting many minutes rather than peaks. The threshold distributions keep
-every zone below the ppm cutoff, and the `noise` distribution holds the noise
-cutoff of every bin.
+## Step 9. Pool the zones and discard scattered mass traces {#step-9}
+
+Steps 2 to 8 repeat for every bin in every file. They yielded
+`r fmt(n_zones)` zones in the first urine file and `r fmt(nrow(pooled))` in the
+five files together. These counts already exclude the zones that step 7 discarded
+because their walk recorded fewer than 2 or more than 199 masses.
+`aggregate_files()` pools the zones of all files and then discards every zone
+whose mass trace is too scattered to come from one ion.
+
+The scatter of a mass trace is its `ppm`, twice the standard deviation of its
+masses relative to its reference m/z (step 7). The masses of one ion lie within a
+few ppm of each other, and the `ppm` of the example ion is
+`r fmt(sd_ppm, 1)`. The walk accepts any centroid within
+`r fmt(r1_limit)` ppm of the reference m/z, so a zone whose centroids come from
+noise or from several ions records masses spread across much of that range, and
+its `ppm` is large (Figure 13). Such zones would inflate the mass tolerances.
+
+```{r fig-scatter, fig.alt = "The mass traces of the example ion and of a zone discarded for scatter, in ppm from each reference m/z."}
+style(mar = c(3.6, 5, 1, 1))
+x_ex <- ex$scans - ex$apex
+x_sc <- sc$scans - sc$apex
+plot(
+  NA,
+  xlim = range(c(x_ex, x_sc)),
+  ylim = c(-25, 25),
+  xlab = "scans from apex",
+  ylab = "ppm from reference m/z"
+)
+abline(h = 0, col = grey)
+lines(x_sc, ppm_of(sc$in_order, sc$ref), col = orange)
+points(x_sc, ppm_of(sc$in_order, sc$ref), pch = 16, cex = 0.8, col = orange)
+lines(x_ex, ppm_of(ex$in_order, ex$ref), col = blue)
+points(x_ex, ppm_of(ex$in_order, ex$ref), pch = 16, cex = 0.8, col = blue)
+legend(
+  "topright",
+  legend = c(
+    sprintf("example ion, ppm %.1f", sd_ppm),
+    sprintf("discarded zone, ppm %.1f", sc_ppm)
+  ),
+  col = c(blue, orange),
+  pch = 16,
+  lwd = 1,
+  bty = "n",
+  cex = 0.75
+)
+```
+
+**Figure 13. A scattered mass trace.** The masses of the
+example ion (blue) and of the zone at m/z `r fmt(sc$ref, 4)` and
+`r fmt(rt[sc$apex] / 60, 1)` minutes in the first urine file (orange), each in ppm
+from its own reference m/z and plotted against the number of scans from its apex.
+The `ppm` of the orange zone, `r fmt(sc_ppm, 1)`, lies above the ppm cutoff, and
+the zone was discarded.
+
+`aggregate_files()` derives the ppm cutoff from the pooled `ppm` values, as the
+published method does. It sorts them, keeps the lowest 97% (`trim`), and takes the
+95th percentile of those (`ppm_quantile`), which is the 92nd percentile of all
+pooled values. On the five urine files the ppm cutoff is `r fmt(cutoff, 1)` ppm.
+Every zone whose `ppm` equals or exceeds the cutoff is discarded,
+`r fmt(nrow(pooled) - nrow(kept))` of the `r fmt(nrow(pooled))` zones
+(Figure 14). `ppm_cutoff` sets the cutoff directly instead.
+
+```{r fig-cutoff-ppm, fig.alt = "Histogram of the ppm of every zone from the five urine files, with the zones at or above the ppm cutoff in grey."}
+style(mar = c(3.6, 5, 1, 1))
+h <- hist(pooled$ppm, breaks = seq(0, ceiling(max(pooled$ppm)) + 0.5, by = 0.5), plot = FALSE)
+plot(
+  h,
+  col = ifelse(h$mids < cutoff, blue, grey),
+  border = "white",
+  main = "",
+  xlab = "ppm of zone",
+  ylab = "zones",
+  yaxt = "n"
+)
+axis(2, at = pretty(h$counts, 3), labels = fmt(pretty(h$counts, 3)))
+abline(v = cutoff, lty = 2, col = ink)
+note(cutoff, 0.85 * max(h$counts), sprintf("ppm cutoff, %.1f ppm", cutoff))
+```
+
+**Figure 14. The ppm cutoff on the five urine files.** The `ppm` of every zone of
+the five files. Zones below the ppm cutoff (blue) are kept, and zones at or above
+it (grey) are discarded.
+
+Each distribution then draws on its own subset of the zones that remain.
+
+* The mass tolerances, `ppm`, `ppm_step` and `mz_diff`, come from the isolated
+  zones (step 8) at least five scans wide (`tolerance_min_scans`),
+  `r fmt(nrow(tol))` zones on the urine files. Most zones are noise spikes a few
+  scans wide, and those spikes would otherwise set the mass tolerances.
+* The base widths come from every zone at least five scans wide whose base width
+  was measured in step 7, isolated or not. A width longer than `isolation_gap`
+  is discarded, because a zone that long is a plateau of the baseline rather than a
+  peak.
+* The thresholds `sn`, `height` and `width_scans` come from every zone that
+  remains, `r fmt(nrow(kept))` on the urine files.
+* The `noise` distribution holds the noise cutoff of every bin of every file.
 
 ## Step 10. Trim the threshold distributions {#step-10}
 
 Each threshold is read from the minimum of its distribution, so a single unusual
 zone could set it. `aggregate_files()` therefore discards 3% (`1 - trim`) of each
 threshold distribution. For `sn` and `height`, it discards the lowest 3%, the end
-from which the minimum is read. For `noise` and `width_scans`, it discards the
-highest 3%, as the original method did, so their minimum is the lowest value
-measured. Reading the untrimmed minimum of `noise` matters little in xcms, where
-raising the `noise` setting well above this minimum removed few chromatographic
-peaks and fewer features.
+from which the minimum is read (Figure 15). For `noise` and `width_scans`, it
+discards the highest 3%, as the original method did, so their minimum is the
+lowest value measured. Reading the untrimmed minimum of `noise` matters little in
+xcms, where raising the `noise` setting well above this minimum removed few
+chromatographic peaks and fewer features.
 
 The tolerance distributions are stored untrimmed. They are read at a quantile, and
 trimming them first would compound with that quantile, because keeping 97% and
-then taking the 95th percentile lands at the 92nd. The exception is the anchor grouping of
-xcms, which reads the largest drift between injections after discarding the top
-3%. `plot()` draws each pooled distribution and marks the value from which each
-parameter is taken (Figure 5).
+then taking the 95th percentile lands at the 92nd. The exception is the anchor
+grouping of xcms, which reads the largest drift between injections after
+discarding the top 3%.
 
-```{r fig-pool, fig.height = 6.5, fig.alt = "Histograms of each pooled measurement from the five urine files, with the value each parameter is drawn from marked by a dashed line."}
-plot(params)
+```{r fig-trim, fig.alt = "Histogram of the signal-to-noise ratios of the zones on a logarithmic axis, with the lowest 3 percent discarded."}
+style(mar = c(3.6, 5, 2, 1))
+lsn <- log10(sn_raw)
+h <- hist(lsn, breaks = seq(floor(min(lsn) * 10) / 10, ceiling(max(lsn) * 10) / 10, by = 0.05), plot = FALSE)
+plot(
+  h,
+  col = ifelse(h$mids < log10(min(sn_trimmed)), grey, blue),
+  border = "white",
+  main = "",
+  xlab = "signal-to-noise ratio",
+  ylab = "zones",
+  xaxt = "n",
+  yaxt = "n"
+)
+at <- c(1, 3, 10, 30, 100, 300, 1000, 3000)
+axis(1, at = log10(at), labels = fmt(at))
+axis(2, at = pretty(h$counts, 3), labels = fmt(pretty(h$counts, 3)))
+abline(v = log10(min(sn_trimmed)), lty = 2, col = ink)
+mtext(sprintf("minimum after trimming, %.1f", min(sn_trimmed)), side = 3, at = log10(min(sn_trimmed)), adj = 0, line = 0.2, cex = 0.75, col = ink)
 ```
 
-**Figure 5. Pooled measurements from the five urine files.** Each panel shows the
-distribution of one quantity, as drawn by `plot(params)`. Dashed lines mark the
-value from which each parameter is taken. For a tolerance this value is the 95th
-percentile (q95), for a threshold the minimum, for the two bounds of the peak width
-the 5th and 90th percentiles of the base width, and for the scan interval the
-median. The drift panels carry two marks. MS-DIAL and MZmine take their alignment
-tolerances from the 95th percentile, and xcms takes the tolerances of its anchor
-grouping from the largest value after the top 3% is discarded (q97).
+**Figure 15. Trimming the signal-to-noise ratios.** The signal-to-noise ratios of
+the zones kept in step 9, on a logarithmic axis. The lowest 3% (grey), between
+`r fmt(min(sn_raw), 1)` and `r fmt(min(sn_trimmed), 1)`, are discarded, and the
+minimum of the rest, `r fmt(min(sn_trimmed), 1)` (dashed line), is the value from
+which the threshold is read.
 
 ## Step 11. Measure drift between injections {#step-11}
 
@@ -546,7 +993,7 @@ each such zone in the first file, it takes, in each other file, the zone within
 each difference is divided by its window. `estimate_instrument_shift()` then
 computes, for each ion matched in every file, the range of its apex m/z across
 files (`mass_shift`) and the range of its apex retention time (`rt_shift`)
-(Figure 6). These ranges describe how far the instrument drifts between
+(Figure 16). These ranges describe how far the instrument drifts between
 injections, and they set the tolerances for the grouping that anchors retention
 time alignment.
 
@@ -560,8 +1007,8 @@ y_axis(seq(0, 80000, 20000))
 for (j in seq_along(exs)) {
   e <- exs[[j]]
   v <- (e$apex - 15):(e$apex + 15)
-  lines(e$d$rtime[v], e$eic[v], col = ramp[j], lwd = 1.5)
-  points(e$d$rtime[e$apex], e$eic[e$apex], pch = 16, col = ramp[j])
+  lines(e$rt[v], e$eic[v], col = ramp[j], lwd = 1.5)
+  points(e$rt[e$apex], e$eic[e$apex], pch = 16, col = ramp[j])
 }
 arrows(min(apex_rt), 1.1 * peak, max(apex_rt), 1.1 * peak, code = 3, angle = 90, length = 0.03, col = ink)
 text(max(apex_rt), 1.1 * peak, sprintf("%.1f s", diff(range(apex_rt))), pos = 4, cex = 0.75, col = ink)
@@ -573,7 +1020,7 @@ arrows(5.5, min(mda), 5.5, max(mda), code = 3, angle = 90, length = 0.03, col = 
 panel_label("B")
 ```
 
-**Figure 6. Drift of the example ion across the five injections.** (A) The
+**Figure 16. Drift of the example ion across the five injections.** (A) The
 chromatogram of the example ion in each injection, with its apex marked. The five
 apexes span `r fmt(diff(range(apex_rt)), 1)` s. (B) The m/z at the apex in each
 injection, relative to the mean of the five. The five values span
@@ -584,7 +1031,7 @@ injection, relative to the mean of the five. The five values span
 `paramounter()` runs these steps and returns a `universal_parameters` object, which
 holds one distribution per quantity together with the files and settings used. The
 `summary` property tabulates the distributions, and `plot()` draws a histogram of
-each, as in Figure 5.
+each and marks the value from which each parameter is taken (Figure 17).
 
 | quantity | description |
 |---|---|
@@ -596,3 +1043,16 @@ each, as in Figure 5.
 | `height` | the peak height |
 | `mass_shift`, `rt_shift` | the drift between injections |
 | `scan_interval` | the mean MS1 scan interval of each file |
+
+```{r fig-pool, fig.height = 6.5, fig.alt = "Histograms of each pooled measurement from the five urine files, with the value each parameter is drawn from marked by a dashed line."}
+plot(params)
+```
+
+**Figure 17. Pooled measurements from the five urine files.** Each panel shows the
+distribution of one quantity, as drawn by `plot(params)`. Dashed lines mark the
+value from which each parameter is taken. For a tolerance this value is the 95th
+percentile (q95), for a threshold the minimum, for the two bounds of the peak width
+the 5th and 90th percentiles of the base width, and for the scan interval the
+median. The drift panels carry two marks. MS-DIAL and MZmine take their alignment
+tolerances from the 95th percentile, and xcms takes the tolerances of its anchor
+grouping from the largest value after the top 3% is discarded (q97).

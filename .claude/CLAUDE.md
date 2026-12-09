@@ -427,12 +427,18 @@ tolerance/threshold rule. It summarizes and links; it does not repeat an article
 Everything else is a pkgdown article in `vignettes/articles/` (`.Rbuildignore`d, so
 `R CMD check` never builds them; `_pkgdown.yml` orders them):
 
-- `method.Rmd`: every rule of the eleven steps, with six figures that follow one ion
-  of the urine files (m/z 536.1588 at 1232 s) through them. Hidden chunks call the
-  internal steps through `paramounter:::`, and the captions carry their numbers as
-  inline R, so they stay true when the method changes; re-read the captions' prose
-  after such a change all the same. The article runs `paramounter()` on the five
-  urine files, so it takes about a minute to knit. It names the internal functions
+- `method.Rmd`: every rule of the eleven steps, with at least one figure per step
+  (17 in all), each placed beside the text it illustrates and numbered in reading
+  order (Will, 2026-12-08). Most follow one ion of the urine files (m/z 536.1588 at
+  1232 s). Where that ion cannot show a rule, a figure uses another zone, chosen by
+  m/z and retention time: each of the walk's three stop rules has its own example,
+  and steps 8 and 9 have theirs. A `stopifnot()` in the hidden data chunk checks
+  that each example still shows its rule, so a method change that breaks one fails
+  the knit instead of mislabelling a figure. Panels only where they show the same
+  thing two ways. Hidden chunks call the internal steps through `paramounter:::`,
+  and the captions carry their numbers as inline R; re-read the captions' prose
+  after a method change all the same. The article measures the five urine files,
+  so it takes about a minute to knit. It names the internal functions
   in code font (never as links: they have no Rd topic). Its step headings carry
   explicit ids (`{#step-6}`), because pandoc turns "Step 6." into a double-hyphen
   anchor; link to `method.html#step-6`.
