@@ -2,12 +2,12 @@
 
 ## Authors
 
-- **William Oldham**. Author, maintainer.
+- **William Oldham**. Author, maintainer, copyright holder.
   [](https://orcid.org/0000-0003-3029-4866)
 
-- **Jian Guo**. Copyright holder.
-
-- **Tao Huan**. Copyright holder.
+- **HuanLab**. Copyright holder.  
+  original Paramounter code and the demo data in inst/extdata; see
+  inst/COPYRIGHTS
 
 ## Citation
 

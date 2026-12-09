@@ -4,24 +4,16 @@ following the Paramounter method. The mass-detection noise level and the ADAP
 group intensity threshold are the rounded-down minimum noise. The minimum
 group size is the rounded-down minimum width in scans, and the minimum highest
 intensity the rounded-down minimum height. The m/z tolerance is the ppm
-to_xcms() uses, and the peak-duration range is the
-peak-width bounds to_xcms() uses, in minutes."><meta property="og:description" content="Converts a universal_parameters object into the MZmine parameter values,
+to_xcms() uses, and the peak-duration range is the peak-width bounds in
+minutes, without the floor of 12 MS1 scans that to_xcms() puts under the
+lower bound."><meta property="og:description" content="Converts a universal_parameters object into the MZmine parameter values,
 following the Paramounter method. The mass-detection noise level and the ADAP
 group intensity threshold are the rounded-down minimum noise. The minimum
 group size is the rounded-down minimum width in scans, and the minimum highest
 intensity the rounded-down minimum height. The m/z tolerance is the ppm
-to_xcms() uses, and the peak-duration range is the
-peak-width bounds to_xcms() uses, in minutes."><script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  document.querySelectorAll("pre.mermaid").forEach((pre) => {
-    const diagram = document.createElement("pre");
-    diagram.className = "mermaid";
-    diagram.textContent = pre.textContent;
-    (pre.closest("div.sourceCode") || pre).replaceWith(diagram);
-  });
-  mermaid.initialize({ startOnLoad: false, theme: "neutral" });
-  await mermaid.run({ querySelector: "pre.mermaid" });
-</script></head><body>
+to_xcms() uses, and the peak-duration range is the peak-width bounds in
+minutes, without the floor of 12 MS1 scans that to_xcms() puts under the
+lower bound."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -38,6 +30,13 @@ peak-width bounds to_xcms() uses, in minutes."><script type="module">
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/method.html">The method step by step</a></li>
+    <li><a class="dropdown-item" href="../articles/parameters.html">From measurements to settings</a></li>
+    <li><a class="dropdown-item" href="../articles/xcms.html">Processing a study with xcms</a></li>
+    <li><a class="dropdown-item" href="../articles/improvements.html">Improvements on the published method</a></li>
+  </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -61,8 +60,9 @@ following the Paramounter method. The mass-detection noise level and the ADAP
 group intensity threshold are the rounded-down minimum noise. The minimum
 group size is the rounded-down minimum width in scans, and the minimum highest
 intensity the rounded-down minimum height. The m/z tolerance is the <code>ppm</code>
-<code><a href="to_xcms.html">to_xcms()</a></code> uses, and the peak-duration range is the
-peak-width bounds <code><a href="to_xcms.html">to_xcms()</a></code> uses, in minutes.</p>
+<code><a href="to_xcms.html">to_xcms()</a></code> uses, and the peak-duration range is the peak-width bounds in
+minutes, without the floor of 12 MS1 scans that <code><a href="to_xcms.html">to_xcms()</a></code> puts under the
+lower bound.</p>
     </div>
 
     <div class="section level2">
@@ -97,7 +97,8 @@ decimals. A shift is one feature's range across the files, and that range is
 all the aligner needs: it matches each peak within the tolerance either side
 of one of the feature's own peaks, so the factor of two that <code><a href="to_xcms.html">to_xcms()</a></code>'s
 grouping needs does not apply. A maximum would be set by a single far-off
-feature, and three decimals would print 1.29 mDa as 0.001 Da.</p>
+feature. Four decimals keep the urine demo files' alignment mass tolerance
+of 3.37 mDa as 0.0034 Da, where three would print 0.003 Da.</p>
     </div>
 
     <div class="section level2">

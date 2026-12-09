@@ -24,15 +24,14 @@ Useful links:
 ## Author
 
 **Maintainer**: William Oldham <wm.oldham@gmail.com>
-([ORCID](https://orcid.org/0000-0003-3029-4866))
+([ORCID](https://orcid.org/0000-0003-3029-4866)) \[copyright holder\]
 
 Authors:
 
 - William Oldham <wm.oldham@gmail.com>
-  ([ORCID](https://orcid.org/0000-0003-3029-4866))
+  ([ORCID](https://orcid.org/0000-0003-3029-4866)) \[copyright holder\]
 
 Other contributors:
 
-- Jian Guo \[copyright holder\]
-
-- Tao Huan \[copyright holder\]
+- HuanLab (original Paramounter code and the demo data in inst/extdata;
+  see inst/COPYRIGHTS) \[copyright holder\]

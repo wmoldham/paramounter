@@ -46,7 +46,8 @@ within the tolerance either side of one of the feature's own peaks, so
 the factor of two that
 [`to_xcms()`](https://wmoldham.github.io/paramounter/reference/to_xcms.md)'s
 grouping needs does not apply. A maximum would be set by a single
-far-off feature, and three decimals would print 1.29 mDa as 0.001 Da.
+far-off feature. Four decimals keep the urine demo files' alignment mass
+tolerance of 3.37 mDa as 0.0034 Da, where three would print 0.003 Da.
 
 ## Examples
 

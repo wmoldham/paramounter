@@ -43,9 +43,9 @@ marked at the value its software parameter is drawn from:
   and
   [`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md).
 
-`ppm_step`, each zone's largest step from its running mean m/z, is what
-the `ppm` estimate is drawn from, so it takes the panel of `ppm`, the
-zones' 2 SD, which sets only the ppm cutoff.
+The `ppm` estimate is drawn from `ppm_step`, each zone's largest step
+from its running mean m/z, so the panel shows `ppm_step` in place of
+`ppm`, the zones' 2 SD, which sets only the ppm cutoff.
 
 Peak width in seconds sets both `peakwidth` bounds, so it is also marked
 at its lower end, at `1 - tolerance_quantile` (`q5` by default). The MS1
