@@ -136,7 +136,7 @@ method(print, universal_parameters) <- function(x, ...) {
 #'
 #' * the minimum, for the thresholds (`noise`, `width_scans`, `sn`, `height`);
 #' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
-#'   `ppm_step`, `mz_diff`, `ppm_apex`, `mz_apex` and `mz_range`, and its
+#'   `ppm_step`, `ppm_apex`, `mz_apex` and `mz_range`, and its
 #'   `width_quantile` (`q90`) for the upper bound of `width_seconds`;
 #' * the maximum after dropping the top `1 - trim` (`q97`), for the instrument
 #'   shifts (`mass_shift`, `rt_shift`), which sets [to_xcms()]'s anchor
@@ -145,7 +145,8 @@ method(print, universal_parameters) <- function(x, ...) {
 #'
 #' The `ppm` estimate is drawn from `ppm_step`, each zone's largest step from
 #' its running mean m/z, so the panel shows `ppm_step` in place of `ppm`, the
-#' zones' 2 SD, which sets only the ppm cutoff.
+#' zones' 2 SD, which sets only the ppm cutoff. No setting reads `mz_diff`, the
+#' same 2 SD in Da, so `mz_apex` takes its panel.
 #'
 #' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
 #' its lower end, at `1 - tolerance_quantile` (`q5` by default). The MS1 scan
@@ -186,8 +187,8 @@ method(plot, universal_parameters) <- function(x, y, ...) {
     ppm = "mass tolerance (ppm)",
     ppm_step = "step from running mean (ppm)",
     mz_diff = "mass tolerance (Da)",
-    ppm_apex = "distance from apex mass (ppm)",
-    mz_apex = "distance from apex mass (Da)",
+    ppm_apex = "distance from apex (ppm)",
+    mz_apex = "distance from apex (Da)",
     mz_range = "m/z range (Da)",
     noise = "noise level",
     width_seconds = "peak width (s)",
@@ -281,6 +282,10 @@ plot_marks <- function(x) {
   # the 2 SD panel
   if ("ppm_step" %in% present) {
     present <- setdiff(present, "ppm")
+  }
+  # no setting reads the 2 SD in Da either, so the apex distance takes its panel
+  if ("mz_apex" %in% present) {
+    present <- setdiff(present, "mz_diff")
   }
   label <- function(p) sprintf("q%g", 100 * p)
   upper_label <- label(x@config@tolerance_quantile)

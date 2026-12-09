@@ -22,7 +22,7 @@ at the value its software parameter is drawn from:
 \itemize{
 \item the minimum, for the thresholds (\code{noise}, \code{width_scans}, \code{sn}, \code{height});
 \item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
-\code{ppm_step}, \code{mz_diff}, \code{ppm_apex}, \code{mz_apex} and \code{mz_range}, and its
+\code{ppm_step}, \code{ppm_apex}, \code{mz_apex} and \code{mz_range}, and its
 \code{width_quantile} (\code{q90}) for the upper bound of \code{width_seconds};
 \item the maximum after dropping the top \code{1 - trim} (\code{q97}), for the instrument
 shifts (\code{mass_shift}, \code{rt_shift}), which sets \code{\link[=to_xcms]{to_xcms()}}'s anchor
@@ -32,7 +32,8 @@ grouping, and also their \code{tolerance_quantile}, which \code{\link[=to_msdial
 
 The \code{ppm} estimate is drawn from \code{ppm_step}, each zone's largest step from
 its running mean m/z, so the panel shows \code{ppm_step} in place of \code{ppm}, the
-zones' 2 SD, which sets only the ppm cutoff.
+zones' 2 SD, which sets only the ppm cutoff. No setting reads \code{mz_diff}, the
+same 2 SD in Da, so \code{mz_apex} takes its panel.
 
 Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at
 its lower end, at \code{1 - tolerance_quantile} (\code{q5} by default). The MS1 scan
