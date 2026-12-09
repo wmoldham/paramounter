@@ -2,51 +2,43 @@
 % Please edit documentation in R/universal_parameters.R
 \name{plot,paramounter::universal_parameters-method}
 \alias{plot,paramounter::universal_parameters-method}
-\title{Plot the universal-parameter distributions}
+\title{Plot the measured distributions}
 \arguments{
 \item{x}{A \link{universal_parameters} object.}
 
-\item{y}{Ignored, and present only because the \code{plot} generic it specialises
-takes it. The panel is drawn entirely from \code{x}.}
+\item{y}{Unused. The \code{plot()} generic requires it.}
 
-\item{...}{Ignored.}
+\item{...}{Unused.}
 }
 \value{
 \code{x}, invisibly.
 }
 \description{
-Draws a diagnostic panel of histograms, one per measured quantity, each marked
-at the value its software parameter is drawn from:
+\code{plot()} draws a histogram of each measured distribution. A dashed line marks
+each value a setting is read from.
 }
 \details{
-\itemize{
-\item the minimum, for the thresholds (\code{noise}, \code{width_scans}, \code{sn}, \code{height});
-\item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
-\code{ppm_step}, \code{ppm_apex}, \code{mz_apex} and \code{mz_range}, and its
-\code{width_quantile} (\code{q90}) for the upper bound of \code{width_seconds};
-\item the maximum after dropping the top \code{1 - trim} (\code{q97}), for the instrument
-shifts (\code{mass_shift}, \code{rt_shift}), which sets \code{\link[=to_xcms]{to_xcms()}}'s anchor
-grouping, and also their \code{tolerance_quantile}, which \code{\link[=to_msdial]{to_msdial()}} and
-\code{\link[=to_mzmine]{to_mzmine()}} widen into their alignment tolerances.
+\tabular{ll}{
+   quantity \tab marked at \cr
+   the thresholds \code{noise}, \code{width_scans}, \code{sn} and \code{height} \tab the minimum \cr
+   the mass tolerances \code{ppm_step}, \code{ppm_apex}, \code{mz_apex} and \code{mz_range} \tab \code{tolerance_quantile} \cr
+   \code{width_seconds} \tab \code{1 - tolerance_quantile} and \code{width_quantile} \cr
+   \code{mass_shift}, \code{rt_shift} \tab \code{tolerance_quantile}, and the maximum after \code{trim} \cr
+   \code{scan_interval} \tab the median \cr
 }
 
-The \code{ppm} estimate is drawn from \code{ppm_step}, each zone's largest step from
-its running mean m/z, so the panel shows \code{ppm_step} in place of \code{ppm}, the
-zones' 2 SD, which sets only the ppm cutoff. No setting reads \code{mz_diff}, the
-same 2 SD in Da, so \code{mz_apex} takes its panel.
 
-Peak width in seconds sets both \code{peakwidth} bounds, so it is also marked at
-its lower end, at \code{1 - tolerance_quantile} (\code{q5} by default). The MS1 scan
-interval is marked at its median, the
-value \code{\link[=to_xcms]{to_xcms()}}'s floor on the lower bound is drawn from. Quantities with no measurements, such as the instrument
-shifts when only one file was analysed, are omitted. The parameters
-themselves are derived from the marked values, rounded; the exact
-per-software values come from \code{\link[=to_xcms]{to_xcms()}},
-\code{\link[=to_msdial]{to_msdial()}}, and \code{\link[=to_mzmine]{to_mzmine()}}.
+\code{ppm} and \code{mz_diff} are not drawn, because no software setting is read from
+them.
 }
 \examples{
-\dontrun{
-params <- paramounter(files)
+\donttest{
+files <- list.files(
+  system.file("extdata", package = "paramounter"),
+  pattern = "\\\\.mzXML$",
+  full.names = TRUE
+)
+params <- paramounter(files[1:2])
 plot(params)
 }
 

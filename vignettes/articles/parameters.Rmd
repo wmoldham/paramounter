@@ -189,6 +189,11 @@ compound's area its peak held. The counts below are from the urine files.
 | `height` | | minimum absolute height | the minimum |
 | `width_scans` | minimum peak width | minimum consecutive scans | the minimum |
 
+The translators round each tolerance up to four decimals and each lower bound
+down, so rounding never narrows a tolerance. The settings of MZmine's resolver not
+in this table, such as its chromatographic threshold and its own minimum height,
+stay at MZmine's defaults, because changing them did not help.
+
 ### Mass
 
 MZmine's chromatogram builder grows a trace around its most intense point and

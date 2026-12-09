@@ -2,44 +2,22 @@
 
 #' Measure the spread of single ions across aligned injections
 #'
-#' Grouping (`groupChromPeaks()` with a `PeakDensityParam`) runs on peaks that have
-#' already been detected and aligned, so its tolerances must cover the spread one
-#' ion's peaks still have *after* alignment, in m/z across injections and in
-#' retention time once the drift has been corrected. No measurement on raw files
-#' can see that spread. The raw-file shifts `paramounter()` reports (`mass_shift`,
-#' `rt_shift`) describe the run as acquired. On Orbitrap lipidomics and HILIC
-#' data they put grouping `bw` well above the value that grouped best, and
-#' `binSize` well short of it.
+#' Groups the peaks of `samples` once at a wide seed window, `seed_ppm` on a
+#' 0.5 mDa floor and `seed_bw`. It keeps the features found in at least
+#' `min_found` of the injections and never twice in one injection, because such
+#' features hold one ion. The final grouping is read from their spread. See
+#' "Grouping is measured after alignment" in the xcms article.
 #'
-#' This step measures the spread on the user's own aligned peaks, in one pass. The
-#' peaks of the chosen injections are grouped once at a wide window
-#' (`seed_ppm` on a 0.5 mDa floor, `seed_bw`). We keep the features that hold
-#' one ion, those found in at least `min_found` of the injections and never with
-#' two peaks in the same injection. A feature with two peaks in one injection holds
-#' either two ions or two isomers, and its spread would describe the window rather
-#' than the ion. For each kept feature it reports the m/z range, that range in ppm
-#' of the feature's mean m/z, and the standard deviation of its aligned retention
-#' times.
+#' @param peaks Matrix with columns `mz`, `rt` and `sample`, from
+#'   `xcms::chromPeaks()` on an aligned object.
+#' @param samples Indices of at least 3 injections to measure on.
+#' @param seed_ppm The ppm part of the seed window.
+#' @param seed_bw The seed bandwidth, in seconds.
+#' @param min_found Fraction of `samples` a feature must be found in.
 #'
-#' The seed window only has to be wide enough to hold one ion whole; the spread is
-#' read from the peaks, not from the window. `grouping_values()` warns when the
-#' measured spread comes close enough to the seed that it may have been truncated.
-#'
-#' Injections are renumbered internally, so `samples` may be any subset of the
-#' sample indices in `peaks` (pooled QCs scattered through a run, for instance).
-#'
-#' @param peaks Numeric matrix with columns `mz`, `rt` and `sample`, one row per
-#'   chromatographic peak, as returned by `xcms::chromPeaks()` on an aligned
-#'   object (so `rt` is the adjusted retention time).
-#' @param samples Integer vector of the sample indices to measure on, at least 3.
-#' @param seed_ppm Single positive number, the ppm part of the seed window.
-#' @param seed_bw Single positive number, the seed density bandwidth in seconds.
-#' @param min_found Single number in `(0, 1]`, the share of `samples` a feature
-#'   must be found in to be kept (default `0.7`).
-#'
-#' @return A data frame with one row per kept feature and columns `mz` (mean m/z),
-#'   `mz_range` (Da), `ppm_range`, and `rt_sd` (seconds). Attributes `n_samples`,
-#'   `seed_ppm` and `seed_bw` record how it was measured.
+#' @return A data frame with one row per kept feature and columns `mz`, the mean
+#'   m/z, `mz_range` in Da, `ppm_range`, and `rt_sd` in seconds. The attributes
+#'   `n_samples`, `seed_ppm` and `seed_bw` record the measurement.
 #' @noRd
 grouping_spread <- function(
     peaks,
@@ -116,53 +94,20 @@ grouping_spread <- function(
   out
 }
 
-#' Turn measured single-ion spread into grouping values
+#' Turn the spread of single ions into grouping values
 #'
-#' Collapses the spread from `grouping_spread()` into the three numbers a
-#' `PeakDensityParam` needs. The m/z window is a tolerance drawn at
-#' `tolerance_quantile`, like `ppm`. The bandwidth is drawn at the median
-#' instead, for the reason given below.
-#'
-#' The m/z window is twice the spread, because `do_groupChromPeaks_density()`
-#' slices m/z into windows `binSize + ppm x m/z` wide, stepped by half a window.
-#' A feature is certain to fall whole inside one window only when its range is
-#' at most half the window. A window equal to the range leaves an ion at that
-#' range no chance of landing whole.
-#'
-#' On an Orbitrap an ion's m/z spread grows with m/z, so a fixed `binSize` is
-#' too wide at low m/z and too narrow at high m/z. On Orbitrap lipidomics and
-#' HILIC data the spread in ppm was nearly flat across the m/z range, while the
-#' spread in Da grew several-fold. When the `tolerance_quantile` of the Da range
-#' in the top third of m/z is at least 1.5 times that of the bottom third, the
-#' window is a ppm window, with `ppm` twice the ppm-range quantile and `binSize`
-#' a 0.5 mDa floor. Otherwise the spread is constant in Da, and `binSize` is
-#' twice the Da-range quantile, with `ppm = 0`.
-#'
-#' `bw` is `bw_factor` times the *median* aligned retention-time SD of one ion
-#' across injections. xcms smooths each m/z slice's retention times with a
-#' kernel whose standard deviation is `bw`, and a feature ends where that
-#' density dips. `bw` therefore has to be wide enough to keep a typical ion's
-#' peaks in one mode and narrow enough to keep apart two compounds eluting
-#' close together. We use the median rather than an upper quantile, because the
-#' tail of the SD distribution is not a property of the instrument. On the five
-#' urine injections the 95th percentile of the SD followed the seed bandwidth
-#' (4.3 s at a 4.9 s seed, 2.6 s at a 2 s seed), because with few injections
-#' the never-twice filter lets more mixed features through, while the median
-#' held at 1.1 s. On Orbitrap lipidomics and HILIC data the 95th percentile
-#' also grew as fewer pooled QC injections were measured, while the median
-#' moved little with the number of injections or with the seed bandwidth.
-#'
-#' We chose the factor empirically, once, on Orbitrap lipidomics and HILIC data
-#' in both polarities, against the bandwidths found there by sweeping. Six
-#' times the median was the only multiple we tried that kept every data set
-#' close to the swept count of well-found features without joining two ions.
-#' Smaller multiples lost features.
+#' The m/z window is twice the `tolerance_quantile` of the m/z range, because
+#' xcms slices the m/z axis in half-steps of the window. It is a ppm window on a
+#' 0.5 mDa floor when the range in the top third of the m/z axis is at least 1.5
+#' times that in the bottom third, and a fixed `binSize` otherwise. `bw` is
+#' `bw_factor` times the median retention time standard deviation. It warns
+#' when the spread comes close to the seed window.
 #'
 #' @param spread Data frame from `grouping_spread()`.
-#' @param tolerance_quantile Single number in `(0, 1]`, for the m/z window.
-#' @param bw_factor Single positive number (default `6`).
+#' @param tolerance_quantile Quantile of the m/z range.
+#' @param bw_factor Multiple of the median retention time standard deviation.
 #'
-#' @return A named list: `binSize`, `ppm`, `bw`, `form` (`"ppm"` or `"Da"`), and
+#' @return A list with `binSize`, `ppm`, `bw`, `form` (`"ppm"` or `"Da"`) and
 #'   `n_features`.
 #' @noRd
 grouping_values <- function(

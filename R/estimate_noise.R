@@ -1,38 +1,23 @@
 # estimate_noise.R
 
-#' Estimate the noise floor of an intensity trace
+#' Set the noise cutoff of a chromatogram
 #'
-#' Determines a mass-bin-specific noise cutoff by rank-based intensity sorting.
-#' The non-zero intensities are sorted ascending and scanned in blocks: at each
-#' block boundary `N`, the mean and standard deviation of the lowest `N` values
-#' define a threshold `mean + sd_factor * sd`. The scan stops at the first
-#' boundary whose next-highest value meets or exceeds that threshold, marking the
-#' transition from noise to signal. The cutoff is the intensity at that boundary,
-#' returned with the mean and standard deviation of the noise floor it defines
-#' (both are needed downstream to compute signal-to-noise ratios).
+#' Step 4 of the method. Sorts the positive intensities and examines them in
+#' blocks of `block_size`. At the end of each block, it computes the mean and
+#' standard deviation of the intensities so far. The search stops at the first
+#' block whose next intensity reaches the mean plus `sd_factor` standard
+#' deviations, and the last intensity of that block is the cutoff. Without such
+#' a block, the cutoff is the last intensity of the last full block. With
+#' `block_size` or fewer positive intensities, it is the largest of them.
 #'
-#' If `block_size` or fewer non-zero values are present, the trace is too short
-#' to characterise a floor and the maximum is used as the cutoff. Setting
-#' `block_size = 1` evaluates the threshold at every value from the second
-#' onwards, since a standard deviation needs at least two, which is close to the
-#' definition given in the Paramounter paper. The default of `10` evaluates every
-#' tenth value.
+#' @param intensity Numeric vector of finite intensities.
+#' @param block_size Number of intensities in each block.
+#' @param sd_factor Number of standard deviations above the mean that ends the
+#'   noise.
 #'
-#' Only positive intensities are considered.
-#'
-#' @param intensity Numeric vector of intensities for a single mass bin,
-#'   typically the smoothed extracted-ion chromatogram from
-#'   `smooth_intensity()`. Must be finite: no `NA`, `NaN`, or infinite values.
-#' @param block_size Single positive integer giving the block width for the
-#'   rank-based scan (default `10`).
-#' @param sd_factor Single non-negative number multiplying the standard
-#'   deviation in the noise threshold (default `3`).
-#'
-#' @return A named list with elements `cutoff` (the estimated noise cutoff
-#'   intensity), `noise_mean` (mean of the noise floor at the cutoff), and
-#'   `noise_sd` (standard deviation of the noise floor at the cutoff). A trace
-#'   with no positive values returns zeros for all three.
-#'
+#' @return A list with `cutoff`, the noise cutoff, and `noise_mean` and
+#'   `noise_sd`, the mean and standard deviation of the intensities up to it.
+#'   All three are zero for a trace without positive intensities.
 #' @noRd
 estimate_noise <- function(intensity, block_size = 10L, sd_factor = 3) {
   check_numeric_vector(intensity, "intensity")

@@ -1,18 +1,16 @@
 # aggregate_files.R
 
-#' Trim outliers from one tail of a distribution
+#' Trim one tail of a distribution
 #'
-#' Keeps the given fraction of the values, dropping the outliers from whichever
-#' tail is not wanted: `remove = "high"` keeps the lowest `keep` fraction (for
-#' quantities summarised by their maximum), `remove = "low"` keeps the highest
-#' `keep` fraction (for quantities summarised by their minimum). Non-finite
-#' values are dropped first. The kept count is `round(n * keep)`.
+#' Drops the non-finite values, then keeps `round(n * keep)` of the rest.
+#' `remove = "high"` drops the largest values, and `remove = "low"` drops the
+#' smallest.
 #'
 #' @param x Numeric vector.
-#' @param keep Fraction to keep in `(0, 1]`.
-#' @param remove Which tail to drop, `"high"` or `"low"`.
+#' @param keep Fraction to keep, in `(0, 1]`.
+#' @param remove The tail to drop, `"high"` or `"low"`.
 #'
-#' @return The kept values as a numeric vector.
+#' @return The kept values.
 #' @noRd
 trim_distribution <- function(x, keep = 0.97, remove = c("high", "low")) {
   remove <- match.arg(remove)
@@ -20,18 +18,16 @@ trim_distribution <- function(x, keep = 0.97, remove = c("high", "low")) {
   sort(x, decreasing = (remove == "low"))[seq_len(round(length(x) * keep))]
 }
 
-#' Determine the ppm cutoff from the pooled ppm distribution
+#' Derive the ppm cutoff from the pooled ppm values
 #'
-#' A zone whose mass trace scatters past this cutoff is noise rather than
-#' signal. Sorts the pooled ppm values, keeps the lowest `trim` fraction, and
-#' takes the value at the `quantile` position of that trimmed set. Returns `Inf`
-#' (no filtering) when there are no values.
+#' Keeps the lowest `trim` fraction of the sorted values and returns the value
+#' at `quantile` of those. With no values, it returns `Inf`.
 #'
 #' @param ppm Numeric vector of pooled ppm values.
-#' @param trim Fraction kept when trimming outliers before the quantile.
-#' @param quantile Quantile position within the trimmed set.
+#' @param trim Fraction kept before the quantile is read.
+#' @param quantile Quantile within the kept values.
 #'
-#' @return A single cutoff value.
+#' @return A single number.
 #' @noRd
 compute_ppm_cutoff <- function(ppm, trim, quantile) {
   s <- sort(ppm[is.finite(ppm)])
@@ -43,33 +39,18 @@ compute_ppm_cutoff <- function(ppm, trim, quantile) {
   trimmed[max(round(length(trimmed) * quantile), 1L)]
 }
 
-#' Aggregate per-file measurements into universal parameters
+#' Pool the measurements of all files
 #'
-#' Combines the per-file outputs of the measurement step into the final
-#' [universal_parameters].
+#' Pools the noise cutoffs and zones of every file, discards the zones at or
+#' above the ppm cutoff, and fills each distribution from its own subset of the
+#' zones that remain. With two or more files, it also matches isolated zones
+#' across files and measures the drift. The method article describes these as
+#' steps 9 to 11.
 #'
-#' It pools the per-bin noise and stacks the per-zone tables across files. It
-#' then determines the relative-tolerance cutoff, either from `config@ppm_cutoff`
-#' or from the pooled ppm at `config@ppm_quantile`, and drops the zones that fail
-#' it. The thresholds are then trimmed, dropping the tail opposite the statistic
-#' each is summarised by. The tolerances, the instrument shifts among them, are
-#' kept whole so that their quantile is taken from the measured values, not
-#' from values already cut once.
-#'
-#' It also collects each file's mean MS1 scan interval into `scan_interval`.
-#'
-#' Given two or more files it also derives each file's clean zones, meaning those
-#' that survived the cutoff, were flagged isolated and are at least
-#' `tolerance_min_scans` wide, and runs `match_zoi_across_files()` then
-#' `estimate_instrument_shift()` to obtain the mass- and retention-time-shift
-#' distributions.
-#'
-#' @param per_file List with one element per file, each the list returned by the
-#'   per-file measurement step (with numeric `noise` and a data frame `zoi`,
-#'   and optionally `scan_interval`).
-#' @param files Character vector of the file paths, one per element of
-#'   `per_file`.
-#' @param config The [pm_config] giving the analysis settings.
+#' @param per_file List with one element per file, each the list that
+#'   `measure_file()` returns.
+#' @param files Paths of the files, one per element of `per_file`.
+#' @param config A [pm_config].
 #'
 #' @return A [universal_parameters] object.
 #' @noRd
@@ -105,9 +86,8 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   kept <- zoi_pooled[zoi_pooled$ppm < cutoff, , drop = FALSE]
   trim <- config@trim
 
-  # The tolerances are measured on the zones that are chromatographic peaks,
-  # those isolated and wide enough to be more than a blip. See pm_config()'s
-  # `tolerance_isolated` and `tolerance_min_scans` for the evidence.
+  # The mass tolerances come from isolated zones at least `tolerance_min_scans`
+  # wide. The parameters article gives the evidence.
   use <- kept$width_scans >= config@tolerance_min_scans
   if (config@tolerance_isolated) {
     use <- use & kept$isolated
@@ -124,30 +104,21 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
     )
   }
 
-  # The tolerance distributions are kept whole, so that `tolerance_quantile` is
-  # taken from the measured values rather than from an already-trimmed prefix
-  # of them. Trimming first would compose with the quantile, and 0.97 then 0.95
-  # lands at 0.9215. Kept whole, `summary` and `plot()` also show the real
-  # tail, which check_estimates() needs to be useful.
+  # The tolerances are not trimmed, so that `tolerance_quantile` is read from the
+  # measured values. Trimming 3% first would move the 0.95 quantile to 0.92.
   distributions <- empty_distributions()
   distributions$ppm <- as.numeric(tol$ppm)
-  # the ppm estimate is drawn from the step; see zoi_features()
+  # xcms's ppm is read from the step
   distributions$ppm_step <- as.numeric(tol$ppm_step)
   distributions$mz_diff <- as.numeric(tol$mz_diff)
-  # what the MS-DIAL and mzmine mass tolerances test; see zoi_features()
+  # MS-DIAL's and MZmine's mass tolerances are read from these
   distributions$ppm_apex <- as.numeric(tol$ppm_apex)
   distributions$mz_apex <- as.numeric(tol$mz_apex)
   distributions$mz_range <- as.numeric(tol$mz_range)
   distributions$noise <- trim_distribution(noise_pooled, trim, "high")
   # Every zone wide enough enters, isolated or not. The base width is NA where
-  # it could not be measured (base not reached, or too near the noise; see
-  # measure_file()), and the NA, not isolation, picks the peaks. On a HILIC run
-  # nearly every real peak has a neighbour within `isolation_gap`, so the
-  # isolated zones were the void and the column wash. A zone wider than
-  # `isolation_gap` is taken as a baseline plateau rather than a peak; on
-  # Orbitrap lipidomics and HILIC data such zones were a small share of the
-  # measured widths. Only the upper bound, which centWave was found
-  # insensitive to, can feel the cap.
+  # it could not be measured. A width longer than `isolation_gap` is a plateau
+  # of the baseline rather than a peak.
   w <- kept$width_seconds[kept$width_scans >= config@tolerance_min_scans]
   distributions$width_seconds <- w[!is.na(w) & w <= config@isolation_gap]
   distributions$width_scans <- as.numeric(trim_distribution(kept$width_scans, trim, "high"))
@@ -159,10 +130,8 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   distributions$scan_interval <- interval[is.finite(interval)]
 
   if (length(per_file) > 1L) {
-    # The shifts are tolerances too (they set grouping `binSize` and `bw` from
-    # their largest value), so the scan minimum applies to the zones matched
-    # across files as well. Those zones are already isolated. Without it, one
-    # isolated 2-scan blip matched in every file can set `binSize` alone.
+    # The drift is a tolerance too, so the zones matched across files are
+    # isolated and at least `tolerance_min_scans` wide.
     clean <- lapply(per_file, function(pf) {
       z <- pf$zoi
       keep_clean <- z$ppm < cutoff & z$isolated & z$width_scans >= config@tolerance_min_scans

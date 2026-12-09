@@ -1,29 +1,17 @@
 # assemble_bin_traces.R
 
-#' Reconstruct one bin's per-scan traces
+#' Build the chromatogram of one bin
 #'
-#' Expands a single bin from `bin_peaks()` into the full-length per-scan
-#' structures the measurement functions consume: a list of the m/z values at
-#' each scan, the matching intensities, and the raw extracted-ion chromatogram
-#' (the mean intensity in the bin at each scan, zero where the bin is empty).
-#' Scans with no peak in the bin give an empty vector and a zero EIC value.
+#' Step 2 of the method. Expands one bin from `bin_peaks()` to one entry per
+#' scan. The chromatogram is the mean intensity of the bin's centroids at each
+#' scan, and zero at a scan without one.
 #'
-#' This is done one bin at a time rather than for all bins at once, so the
-#' full-length structures never accumulate across the whole m/z axis.
+#' @param bin One element of the `bins` list from `bin_peaks()`.
+#' @param n_scans Number of scans in the file.
 #'
-#' @param bin A single bin element from the `bins` list returned by
-#'   `bin_peaks()`: a list with parallel numeric vectors `scan`, `mz`, and
-#'   `intensity`, where `scan` holds integer scan indices within `[1, n_scans]`
-#'   and `mz`, `intensity` are finite.
-#' @param n_scans Single positive integer giving the total number of scans, the
-#'   `n_scans` element returned by `bin_peaks()`.
-#'
-#' @return A list with `mz_list` and `int_list` (each length `n_scans`, the m/z
-#'   values and intensities in the bin at each scan) and `eic` (a length
-#'   `n_scans` numeric vector of the per-scan mean intensity, zero where the bin
-#'   is empty). The raw EIC is suitable for `smooth_intensity()`, and `mz_list`
-#'   and `int_list` for `collect_zoi_masses()`.
-#'
+#' @return A list with `mz_list` and `int_list`, the bin's m/z values and
+#'   intensities at each scan, and `eic`, the chromatogram. All three have
+#'   length `n_scans`.
 #' @noRd
 assemble_bin_traces <- function(bin, n_scans) {
   if (!is.list(bin) || !all(c("scan", "mz", "intensity") %in% names(bin))) {

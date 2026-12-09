@@ -30,73 +30,42 @@ msdial_table <- function(params) {
   parameter_table(value)
 }
 
-#' Translate universal parameters to MS-DIAL settings
+#' Translate the measurements into MS-DIAL settings
 #'
-#' Converts a [universal_parameters] object into settings for MS-DIAL 5's
-#' data collection, peak detection and alignment. Each setting is drawn from
-#' the measurement MS-DIAL compares it with. We checked each in MS-DIAL 5.5 on
-#' the shipped urine files and on Orbitrap lipidomics and HILIC data, counting
-#' the features that repeat within 30% RSD across replicate injections and how
-#' much of each known compound's area its peak holds. The numbers below are
-#' from the urine files.
+#' `to_msdial()` returns settings for the data collection, peak detection and
+#' alignment of MS-DIAL 5. Enter the values in MS-DIAL by hand.
 #'
-#' The MS1 tolerance is the `tolerance_quantile` of each zone's largest
-#' distance from its apex mass, in Da, rounded up to four decimals. MS-DIAL
-#' re-extracts each peak at its apex centroid plus or minus this tolerance.
-#' It found 3,320 repeatable features where the 0.01 Da of the original's rule
-#' found 3,281, and it found more on the Orbitrap data as well.
+#' | MS-DIAL setting | value |
+#' |---|---|
+#' | MS1 tolerance | `tolerance_quantile` of `mz_apex` |
+#' | mass slice width | `tolerance_quantile` of `mz_range`, rounded up to 0.01 Da |
+#' | minimum peak height | smallest `noise` |
+#' | minimum peak width | smallest `width_scans` |
+#' | alignment MS1 tolerance | 3 × `tolerance_quantile` of `mass_shift` |
+#' | alignment retention time tolerance | 3 × `tolerance_quantile` of `rt_shift` |
 #'
-#' The mass slice width is the `tolerance_quantile` of each zone's full m/z
-#' span, rounded up to 0.01 Da. MS-DIAL builds its chromatograms in windows
-#' that reach the slice width either side of a centre and are stepped by the
-#' width, so an ion lies whole in one window when its span is no wider. The
-#' unrounded quantile did no better than 0.01 Da and needs more slices. Widths
-#' of 0.005 and 0.02 Da came within 2.5% of 0.01 Da, and MS-DIAL's default of
-#' 0.1 Da lost 24%.
-#'
-#' The minimum peak height is the smallest noise, rounded down. MS-DIAL
-#' compares it with the apex minus the higher of the peak's two edges, which
-#' is much smaller than the smallest zone's height the original used. The
-#' smallest noise found 18% more repeatable features than the smallest height,
-#' and three times the noise 36% fewer. On the Orbitrap data known compounds
-#' kept their share of area, though more of them were split in two.
-#'
-#' The minimum peak width is the smallest width in scans, rounded down. It
-#' changes little, because MS-DIAL drops peaks of four points or fewer whatever
-#' the setting.
-#'
-#' When the instrument shifts are available, which needs two or more files, the
-#' alignment MS1 tolerance is three times the `tolerance_quantile` of the mass
-#' shift in Da, and the retention-time tolerance three times that of the
-#' retention-time shift in minutes, each rounded up to four decimals. MS-DIAL
-#' compares each peak with the reference file's and scores the match with a
-#' Gaussian as wide as the tolerance. We measure the shifts on isolated zones
-#' matched across files, which spread less than the full set of peaks MS-DIAL
-#' aligns. The quantile itself found 3,281 repeatable features, twice it 3,794,
-#' three times 3,864 and four times 3,880. We chose three times because at four
-#' the retention-time window on HILIC data grew wide enough to merge isomers, a
-#' cost these counts cannot show.
-#'
-#' MS-DIAL also cuts every peak at 20 points either side of its apex, and no
-#' setting reaches this limit. On Orbitrap HILIC data, known compounds wider
-#' than 41 scans were integrated to less than 80% of their area more often than
-#' narrower ones. `to_msdial()` therefore warns when the upper peak-width bound
-#' [to_xcms()] uses spans more than 41 median scan intervals.
-#'
-#' Together these settings found 4,633 repeatable features, against 3,281 from
-#' the previous version's settings and 1,910 from MS-DIAL's defaults. On the
-#' Orbitrap data they found more than both.
+#' The tolerances other than the slice width are rounded up to four decimals.
+#' The alignment
+#' tolerances need two or more files. MS-DIAL cuts every peak at 20 scans on
+#' either side of its apex, so `to_msdial()` warns when the upper `peakwidth`
+#' bound spans more than 41 scans.
+#' [From measurements to settings](https://wmoldham.github.io/paramounter/articles/parameters.html#ms-dial-and-mzmine)
+#' gives the evidence for each value.
 #'
 #' @param params A [universal_parameters] object from [paramounter()].
-#' @param file Optional path; when given, the table is also written there as CSV.
+#' @param file Optional path. If given, the table is also written there as CSV.
 #'
-#' @return A data frame with columns `parameter` and `value`, the MS-DIAL
-#'   settings to enter.
+#' @return A data frame with columns `parameter` and `value`.
 #'
 #' @examples
-#' \dontrun{
-#' params <- paramounter(files)
-#' to_msdial(params, file = "msdial_parameters.csv")
+#' \donttest{
+#' files <- list.files(
+#'   system.file("extdata", package = "paramounter"),
+#'   pattern = "\\.mzXML$",
+#'   full.names = TRUE
+#' )
+#' params <- paramounter(files[1:2])
+#' to_msdial(params)
 #' }
 #'
 #' @export

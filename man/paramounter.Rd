@@ -2,48 +2,42 @@
 % Please edit documentation in R/paramounter.R
 \name{paramounter}
 \alias{paramounter}
-\title{Measure universal LC-MS parameters from data files}
+\title{Measure LC-MS parameters from data files}
 \usage{
 paramounter(files, config = pm_config(), reader = read_ms_data)
 }
 \arguments{
-\item{files}{Character vector of paths to the data files to analyse (mzML,
-mzXML, or CDF). At least two files are needed to estimate instrument shifts;
-with a single file the shift distributions are empty.}
+\item{files}{Paths to centroided mzML, mzXML or netCDF files.}
 
-\item{config}{A \link{pm_config} giving the analysis settings (default
-\code{pm_config()}).}
+\item{config}{A \link{pm_config} object with the measurement settings.}
 
-\item{reader}{Function used to read one file into per-scan traces, called as
-\code{reader(file)} and returning a list with \code{mz}, \code{intensity}, and \code{rtime}.
-Defaults to \code{\link[=read_ms_data]{read_ms_data()}}; override it to read a format the default
-reader does not handle, or to supply pre-processed data. For one polarity
-of a polarity-switching run, pass
-\code{function(file) read_ms_data(file, polarity = 1)} (or \code{0} for negative).}
+\item{reader}{A function that reads one file. It takes a path and returns a
+list like the one \code{\link[=read_ms_data]{read_ms_data()}} returns. For one polarity of a
+polarity-switching file, use \code{function(f) read_ms_data(f, polarity = 1)}.}
 }
 \value{
-A \link{universal_parameters} object holding the measured parameter
-distributions, their summary, and the files and configuration used.
+A \link{universal_parameters} object.
 }
 \description{
-Runs the complete Paramounter analysis over a set of centroided
-mass-spectrometry data files.
+\code{paramounter()} reads each centroided data file, measures its chromatographic
+peaks, and pools the measurements across files. With two or more files, it
+also measures how far the m/z and retention time of each ion drift between
+files.
 }
 \details{
-Each file is read and measured in turn. Its peaks are binned, and every mass
-bin's noise, zones of interest, mass tolerance, peak width, signal-to-noise,
-and height are determined. The per-file results are then pooled and trimmed
-into a single \link{universal_parameters} object. Given two or more files, the
-estimated instrument mass and retention-time shifts are included too.
-
-Translate that object to software-specific settings with \code{\link[=to_xcms]{to_xcms()}},
-\code{\link[=to_msdial]{to_msdial()}}, or \code{\link[=to_mzmine]{to_mzmine()}}.
+Pass the result to \code{\link[=to_xcms]{to_xcms()}}, \code{\link[=to_msdial]{to_msdial()}} or \code{\link[=to_mzmine]{to_mzmine()}} to get
+settings. \href{https://wmoldham.github.io/paramounter/articles/method.html}{The method step by step}
+describes each measurement.
 }
 \examples{
-\dontrun{
-files <- list.files("demo_data", pattern = "\\\\.mzXML$", full.names = TRUE)
-params <- paramounter(files)
-params@summary
+\donttest{
+files <- list.files(
+  system.file("extdata", package = "paramounter"),
+  pattern = "\\\\.mzXML$",
+  full.names = TRUE
+)
+params <- paramounter(files[1:2])
+params
 }
 
 }

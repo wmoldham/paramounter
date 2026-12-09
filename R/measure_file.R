@@ -19,17 +19,15 @@ ZOI_COLUMNS <- list(
   isolated = NA
 )
 
-#' Assemble the collected per-zone measurements into a data frame
+#' Assemble the per-zone measurements into a data frame
 #'
-#' Zones are collected as bare lists and turned into columns once, at the end.
-#' There are tens of thousands of zones per file, and building a one-row
-#' `data.frame()` for each is slow: every call deparses its own column names.
+#' Builds each column once at the end, because a one-row `data.frame()` per zone
+#' is slow.
 #'
 #' @param rows List of per-zone named lists, each holding one value per column
 #'   of `ZOI_COLUMNS`.
 #'
-#' @return A data frame with one row per zone and the columns of `ZOI_COLUMNS`,
-#'   with zero rows when `rows` is empty.
+#' @return A data frame with one row per zone and the columns of `ZOI_COLUMNS`.
 #' @noRd
 assemble_zoi <- function(rows) {
   columns <- lapply(names(ZOI_COLUMNS), function(column) {
@@ -43,63 +41,26 @@ assemble_zoi <- function(rows) {
   data.frame(columns)
 }
 
-#' Measure universal-parameter contributions from one file
+#' Measure one file
 #'
-#' Runs the full measurement chain over one file's extracted per-scan peak data.
-#' It bins the peaks. Then, for every mass bin with signal, it estimates the
-#' noise floor and locates the zones of interest, measuring each zone's mass
-#' tolerance, peak width, signal-to-noise, and height.
+#' Runs steps 1 to 8 of the method on one file. It bins the centroids, and for
+#' each bin it builds the chromatogram, sets the noise cutoff, finds the zones
+#' of interest and flags the isolated ones. For each zone it follows the mass
+#' trace and measures the zone.
 #'
-#' [read_ms_data()] supplies its input; `aggregate_files()` consumes its output.
+#' A base width is `NA` where 5% of the apex intensity is below
+#' `width_noise_margin` times the noise cutoff. The ppm cutoff is not applied
+#' here. `aggregate_files()` applies it once to the zones of all files.
 #'
-#' The relative-tolerance (ppm) cutoff is not applied here. Every zone clearing
-#' the mass-count bounds is returned, so its ppm value can enter the pooled
-#' distribution the cutoff is derived from; the cutoff is applied once, across
-#' all files, during aggregation. Each returned zone carries an `isolated` flag
-#' from `flag_isolated_zoi()` marking whether it can seed cross-file shift
-#' estimation.
-#'
-#' `width_seconds` is the peak's base width at 5% of its apex, from
-#' `zoi_base_width()`, and `NA` for a zone whose base was not reached. It is
-#' not the span of the mass walk, which stops where the ion falls below its noise
-#' cutoff and so covers only the part of the peak above noise. `width_scans` is
-#' the span of the walk.
-#'
-#' A base width is also `NA` when 5% of the zone's height is less than
-#' `width_noise_margin` times its bin's noise cutoff, both read on the bin's
-#' chromatogram, the trace `find_zoi()` sees. Below that margin the 5% level
-#' lies too close to the floor to be found, because a small peak's trace drops
-#' into the floor before its real base and its width comes out too narrow. On
-#' Orbitrap HILIC data a compound's M+1 isotope, the same peak shape at a few
-#' percent of the height, measured well short of the main peak's base width
-#' when the isotope's 5% level was at or under the floor beside it, and close
-#' to the full width when that level stood three times above the floor. The
-#' check comes first so the walk is skipped where it would be discarded.
-#'
-#' It also returns the file's mean MS1 scan interval, `mean(diff(rtime))`, the
-#' number `CentWave` divides `peakwidth` by to turn it into wavelet scales.
-#' Its median across files floors [to_xcms()]'s lower bound.
-#'
-#' The mass-trace outlier settings, `min_points` and `fence` of
-#' `collect_zoi_masses()`, are left at their defaults and are not exposed on
-#' [pm_config].
-#'
-#' @param mz List with one numeric vector of m/z values per scan, as in the `mz`
-#'   element returned by [read_ms_data()].
+#' @param mz List with one numeric vector of m/z values per scan.
 #' @param intensity List of intensities parallel to `mz`.
-#' @param rtime Numeric vector of scan retention times, one per scan (the same
-#'   length as `mz`).
-#' @param config A [pm_config] giving the analysis settings (default
-#'   `pm_config()`).
+#' @param rtime Retention time of each scan, in seconds.
+#' @param config A [pm_config].
 #'
-#' @return A named list with `noise` (a numeric vector holding the noise cutoff
-#'   of each mass bin that contained signal), `zoi` (a data frame with one row
-#'   per measured zone and columns `ppm`, `ppm_step`, `mz_diff`, `ppm_apex`,
-#'   `mz_apex`, `mz_range`,
-#'   `width_seconds`, `width_scans`, `sn`, `height`, `reference_mz`, `apex_rt`,
-#'   and `isolated`), and `scan_interval` (the mean interval between scans in
-#'   seconds, `NaN` for a single scan).
-#'
+#' @return A list with three elements. `noise` holds the noise cutoff of each
+#'   bin, `zoi` is a data frame with one row per zone and the columns of
+#'   `ZOI_COLUMNS`, and `scan_interval` is the mean interval between scans, in
+#'   seconds.
 #' @noRd
 measure_file <- function(mz, intensity, rtime, config = pm_config()) {
   if (!is.list(mz) || !is.list(intensity)) {

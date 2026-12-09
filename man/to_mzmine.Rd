@@ -2,84 +2,51 @@
 % Please edit documentation in R/to_mzmine.R
 \name{to_mzmine}
 \alias{to_mzmine}
-\title{Translate universal parameters to MZmine settings}
+\title{Translate the measurements into MZmine settings}
 \usage{
 to_mzmine(params, file = NULL)
 }
 \arguments{
 \item{params}{A \link{universal_parameters} object from \code{\link[=paramounter]{paramounter()}}.}
 
-\item{file}{Optional path; when given, the table is also written there as CSV.}
+\item{file}{Optional path. If given, the table is also written there as CSV.}
 }
 \value{
-A data frame with columns \code{parameter} and \code{value}, the MZmine
-settings to enter.
+A data frame with columns \code{parameter} and \code{value}.
 }
 \description{
-Converts a \link{universal_parameters} object into settings for MZmine 4's mass
-detection, chromatogram builder, local minimum feature resolver and join
-aligner. Each setting is drawn from the measurement the module compares it
-with. We checked each in MZmine 4.11 on the shipped urine files and on
-Orbitrap lipidomics and HILIC data, counting the features that repeat within
-30\% RSD across replicate injections and how much of each known compound's
-area its peak holds. The numbers below are from the urine files.
+\code{to_mzmine()} returns settings for the mass detection, chromatogram builder,
+local minimum feature resolver and join aligner of MZmine 4. Enter the values
+in MZmine by hand. Settings not in the table stay at MZmine's defaults.
 }
 \details{
-The noise level and the minimum intensity for consecutive scans are the
-smallest noise, the minimum absolute height is the smallest height, and the
-minimum consecutive scans is the smallest width in scans, each rounded down.
-They are thresholds, and a third of the noise or a tenth of the height left
-the count unchanged.
+\tabular{ll}{
+   MZmine setting \tab value \cr
+   noise level, minimum intensity for consecutive scans \tab smallest \code{noise} \cr
+   minimum absolute height \tab smallest \code{height} \cr
+   minimum consecutive scans \tab smallest \code{width_scans} \cr
+   scan-to-scan m/z tolerance \tab 4 × \code{tolerance_quantile} of \code{ppm_apex}, with 0 Da \cr
+   peak duration range \tab narrowest to widest \code{width_seconds} \cr
+   minimum search range \tab half the median \code{width_seconds} \cr
+   join aligner m/z tolerance \tab 2 × \code{tolerance_quantile} of \code{mass_shift}, with 0 ppm \cr
+   join aligner retention time tolerance \tab 2 × \code{tolerance_quantile} of \code{rt_shift} \cr
+}
 
-The scan-to-scan m/z tolerance is four times the \code{tolerance_quantile} of
-each zone's largest distance from its apex mass, in ppm, with the Da part at
-0. The chromatogram builder grows a trace around its most intense point and
-admits a centroid within the tolerance of that point's m/z, where \code{CentWave}
-compares a centroid with the running mean of the trace. MZmine applies the
-larger of the Da and ppm parts, and its default of 0.002 Da outweighs 5 ppm
-below m/z 400. The factor is calibrated. The isolated zones we measure are
-clean, while the builder traces every centroid above the noise, whose mass
-wanders more as intensity falls. Twice the quantile found 2,330 repeatable
-features, three and four times 2,415 and 2,393, and eight times 2,205. The
-Orbitrap data also peaked at three to four times.
 
-The peak duration range runs from the narrowest to the widest base width
-measured. The resolver drops a peak outside the range rather than merging
-it, so both ends act as thresholds. The full range found 1,984 repeatable
-features where the 5th to 90th percentiles \code{\link[=to_xcms]{to_xcms()}} uses found 1,817. On
-the Orbitrap data the 90th-percentile upper bound dropped known lipids
-outright, and the 5th-percentile lower bound cost the HILIC data a large
-share of its repeatable features.
-
-The minimum search range is half the median base width, about the width of
-a typical peak at half its height, which is the value MZmine's own batch
-wizard sets. The resolver splits a peak at a local minimum only if no lower
-point lies within the range either side. Half the 5th percentile found 3\%
-more repeatable features, but on the Orbitrap data it left more rows holding
-a piece of a split peak and integrated the known compounds less fully.
-
-When the instrument shifts are available, which needs two or more files, the
-join aligner's m/z tolerance is twice the \code{tolerance_quantile} of the mass
-shift in Da, with the ppm part at 0, and its retention-time tolerance twice
-that of the retention-time shift in minutes. The aligner compares each peak
-with one base list's. We measure the shifts on isolated zones matched across
-files, which spread less than the full set of peaks the aligner sees. With
-the settings above, twice the quantile raised the count from 2,393 to 2,566,
-and three times came within 1.3\% of twice.
-
-Settings left out, such as the resolver's chromatographic threshold and its
-own minimum height, are best left at MZmine's defaults. Tolerances are
-rounded up to four decimals, the lower duration bound down.
-
-Together these settings found 2,504 repeatable features, against 1,817 from
-the previous version's settings and 883 from MZmine's defaults. On the
-Orbitrap data they found more than both, and found nearly every known
-compound where the previous version's duration range had dropped many.
+Tolerances are rounded up to four decimals, and the lower duration bound
+down. The join aligner tolerances need two or more files.
+\href{https://wmoldham.github.io/paramounter/articles/parameters.html#ms-dial-and-mzmine}{From measurements to settings}
+gives the evidence for each value.
 }
 \examples{
-\dontrun{
-params <- paramounter(files)
-to_mzmine(params, file = "mzmine_parameters.csv")
+\donttest{
+files <- list.files(
+  system.file("extdata", package = "paramounter"),
+  pattern = "\\\\.mzXML$",
+  full.names = TRUE
+)
+params <- paramounter(files[1:2])
+to_mzmine(params)
 }
 
 }

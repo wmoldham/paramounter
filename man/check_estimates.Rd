@@ -2,7 +2,7 @@
 % Please edit documentation in R/check_estimates.R
 \name{check_estimates}
 \alias{check_estimates}
-\title{Check how far each point estimate sits from its distribution}
+\title{Compare each estimate with the median of its distribution}
 \usage{
 check_estimates(params)
 }
@@ -11,52 +11,34 @@ check_estimates(params)
 }
 \value{
 A data frame with one row per measured quantity and columns
-\code{quantity}, \code{kind} (\code{"tolerance"} or \code{"threshold"}), \code{estimate} (the value
-the settings are drawn from), \code{median} (of the measured distribution), and
-\code{ratio}. Quantities with no measurements are omitted.
+\code{quantity}, \code{kind} (\code{"tolerance"} or \code{"threshold"}), \code{estimate}, \code{median}
+and \code{ratio}.
 }
 \description{
-Every processing parameter is drawn from one end of a measured distribution.
-When that distribution is tight the estimate sits close to the bulk and the
-parameter is representative. When it has a heavy tail the estimate is set by
-the worst-measured zones in the file rather than by what the instrument can
-do, and the resulting parameter can be far too permissive.
+\code{check_estimates()} shows how far each setting lies from the bulk of the
+measurements it is read from.
 }
 \details{
-This reports the gap, so you can see it before spending an hour in a peak
-picker. \code{ratio} is how many times further from the median the estimate sits:
-\code{estimate / median} for parameters taken from the upper end, \code{median / estimate} for the lower end. A ratio near 1 means the estimate is typical of
-the data. A large ratio means it is not.
+\code{ratio} is the estimate divided by the median for a tolerance, and the median
+divided by the estimate for a threshold. A large ratio is expected for a
+threshold. A large ratio for a tolerance means that a tail of poorly measured
+zones sets it, and lowering \code{tolerance_quantile} in \code{\link[=pm_config]{pm_config()}} narrows it.
 
-The \code{ppm} row reads \code{ppm_step}, each zone's largest step from its running
-mean m/z, because the \code{ppm} estimate is drawn from \code{ppm_step}; its \code{median}
-is the step's, not the 2 SD's.
-
-MZmine's and MS-DIAL's mass tolerances are drawn from \code{ppm_apex}, \code{mz_apex}
-and \code{mz_range}, and their alignment tolerances from \code{mass_shift} and
-\code{rt_shift}. Each row reports the quantile the setting starts from. The two
-translators round some of these and widen others by a factor calibrated in
-each program, which their help pages give.
-
-Read the \code{kind} column before acting on a large ratio, because the two kinds
-fail differently.
-\itemize{
-\item A \strong{tolerance} governs how a peak is built. A loose tolerance cannot be
-corrected later, because it widens features and splits peaks that should
-have merged. On Orbitrap lipidomics data a \code{ppm} far above the median
-found more chromatographic peaks and produced \emph{fewer} features than a
-tighter \code{ppm}. When a tolerance shows a large ratio, lower \link{pm_config}'s
-\code{tolerance_quantile} (\code{width_quantile} for the peak width).
-\item A \strong{threshold} governs how many candidates pass. A loose threshold only
-adds candidates, and downstream filtering removes what does not reproduce.
-A large ratio for a threshold is the method working as intended, and
-tightening a threshold lost real features when we measured it. Leave the
-thresholds alone unless you have evidence from your own data.
-}
+The \code{ppm} row compares the estimate with the median of \code{ppm_step}, the
+distribution it is read from. The rows for \code{ppm_apex}, \code{mz_apex},
+\code{mz_range}, \code{mass_shift} and \code{rt_shift} report the value before the factors
+and rounding of MS-DIAL and MZmine.
+\href{https://wmoldham.github.io/paramounter/articles/parameters.html#checking-the-estimates}{From measurements to settings}
+explains the two kinds.
 }
 \examples{
-\dontrun{
-params <- paramounter(files)
+\donttest{
+files <- list.files(
+  system.file("extdata", package = "paramounter"),
+  pattern = "\\\\.mzXML$",
+  full.names = TRUE
+)
+params <- paramounter(files[1:2])
 check_estimates(params)
 }
 

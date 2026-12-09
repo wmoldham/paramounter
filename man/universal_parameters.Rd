@@ -2,7 +2,7 @@
 % Please edit documentation in R/universal_parameters.R
 \name{universal_parameters}
 \alias{universal_parameters}
-\title{Universal LC-MS parameters measured from the data}
+\title{Distributions measured by paramounter()}
 \usage{
 universal_parameters(
   distributions = empty_distributions(),
@@ -11,44 +11,44 @@ universal_parameters(
 )
 }
 \arguments{
-\item{distributions}{Named list holding one finite numeric vector per
-universal quantity. Must contain exactly \code{ppm} and \code{mz_diff} (relative mass
-tolerance in ppm and absolute in Da, each zone's 2 SD), \code{ppm_step} (each
-zone's largest step from its running mean m/z, in ppm, which sets the
-\code{ppm} estimate), \code{ppm_apex} and \code{mz_apex} (each zone's largest distance
-from its apex mass, in ppm and Da) and \code{mz_range} (its full m/z span, Da),
-which MS-DIAL's and mzmine's mass tolerances test, \code{noise},
-\code{width_seconds} and \code{width_scans} (peak width in seconds and in scans),
-\code{sn}, \code{height}, \code{mass_shift} (Da), \code{rt_shift} (seconds), and
-\code{scan_interval} (each file's mean MS1 scan interval in seconds, which
-floors \code{\link[=to_xcms]{to_xcms()}}'s lower \code{peakwidth} bound). A quantity with no
-measurements, such as the shifts when only
-one file was analysed, is an empty vector.}
+\item{distributions}{A named list with one numeric vector for each quantity in
+the table.}
 
-\item{files}{Character vector of the files the parameters were measured from.}
+\item{files}{Paths of the files measured.}
 
-\item{config}{The \link{pm_config} used for the analysis.}
+\item{config}{The \link{pm_config} used.}
 }
 \value{
-A \code{universal_parameters} object. Its \code{summary} property is a data
-frame with columns \code{quantity}, \code{n}, \code{min}, \code{max}, \code{mean}, and \code{median}.
+A \code{universal_parameters} object.
 }
 \description{
-The result of a Paramounter analysis: the software-agnostic parameter
-distributions measured across the input files, together with the settings and
-the files they came from. Software-specific parameter sets (for xcms,
-MS-DIAL, and MZmine) are produced from this object by the translation
-functions, and \code{plot()} draws its distributions. Normally created by the
-analysis rather than by hand.
+\code{\link[=paramounter]{paramounter()}} returns a \code{universal_parameters} object. It holds one
+distribution for each measured quantity, the files measured, and the
+\link{pm_config} used. Pass it to \code{\link[=to_xcms]{to_xcms()}}, \code{\link[=to_msdial]{to_msdial()}}, \code{\link[=to_mzmine]{to_mzmine()}},
+\code{\link[=check_estimates]{check_estimates()}} or \code{plot()}.
 }
 \details{
-The \code{summary} property is computed on access from \code{distributions}, so it
-always reflects them: one row per quantity giving the count and the minimum,
-maximum, mean, and median. The translation layer reads whichever statistic a
-given software parameter requires.
+\tabular{ll}{
+   quantity \tab description \cr
+   \code{ppm}, \code{mz_diff} \tab twice the standard deviation of a zone's masses, in ppm and in Da \cr
+   \code{ppm_step} \tab the largest step of a zone's masses from their running mean, in ppm \cr
+   \code{ppm_apex}, \code{mz_apex} \tab the largest distance of a zone's masses from its apex mass, in ppm and in Da \cr
+   \code{mz_range} \tab the full m/z span of a zone's masses, in Da \cr
+   \code{noise} \tab the noise cutoff of each bin \cr
+   \code{width_seconds} \tab the base width of a zone, in seconds \cr
+   \code{width_scans} \tab the number of scans a zone's mass trace spans \cr
+   \code{sn} \tab the signal-to-noise ratio of a zone \cr
+   \code{height} \tab the apex intensity of a zone \cr
+   \code{mass_shift}, \code{rt_shift} \tab the range of an ion's apex m/z, in Da, and of its apex retention time, in seconds, across files \cr
+   \code{scan_interval} \tab the mean MS1 scan interval of each file, in seconds \cr
+}
+
+
+A quantity that was not measured is an empty vector. \code{mass_shift} and
+\code{rt_shift} need two or more files. The \code{summary} property gives the count,
+minimum, maximum, mean and median of each distribution.
 }
 \examples{
-# normally produced by the analysis; an empty instance shows the structure
 universal_parameters()@summary
 
 }

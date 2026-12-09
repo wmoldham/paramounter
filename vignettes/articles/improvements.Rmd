@@ -85,7 +85,8 @@ so that centWave finds the edges on the raw trace. On the Orbitrap HILIC data,
 centWave cut the tails off tailing peaks when it placed the edges on the wavelet,
 and kept the whole tail when it placed them on the raw trace. The raw trace
 produced no more split peaks and left the relative standard deviation of the
-pooled QC areas nearly unchanged.
+pooled QC areas nearly unchanged. The edges of a tall peak now reach the baseline,
+which adds a little baseline to its area.
 
 ## Split peaks are merged
 

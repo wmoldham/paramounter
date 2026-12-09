@@ -1,33 +1,20 @@
 # bin_peaks.R
 
-#' Assign mass-spectral peaks to m/z bins
+#' Assign centroids to m/z bins
 #'
-#' Slices the m/z axis into fixed-width bins and groups every peak from every
-#' scan into its bin, the first step of extracting per-bin chromatograms. Each
-#' peak is placed in the half-open bin `[low, high)` that contains it. Bins that
-#' receive no peaks are omitted.
+#' Step 1 of the method. Divides the m/z axis into bins `bin_width` wide,
+#' starting at the lowest m/z, and assigns every centroid of every scan to its
+#' bin. Bins are half-open, `[low, high)`. Empty bins are dropped, and so are
+#' centroids above the last whole bin.
 #'
-#' Each peak is assigned to its bin once, so the cost grows with the number of
-#' peaks rather than with bins times scans. Reconstruct a single bin's per-scan
-#' traces with `assemble_bin_traces()`.
+#' @param mz_list List with one numeric vector of m/z values per scan.
+#' @param int_list List of intensities parallel to `mz_list`.
+#' @param bin_width Bin width, in Da.
 #'
-#' The bin edges are `seq(min(mz), max(mz), by = bin_width)`. A peak on or above
-#' the final edge falls outside every bin and is dropped. The final edge is the
-#' last whole `bin_width` step at or below the highest peak, so any peaks past it
-#' are lost.
-#'
-#' @param mz_list List with one element per scan, each a numeric vector of the
-#'   m/z values in that scan (possibly empty). Elements must be finite.
-#' @param int_list List parallel to `mz_list` giving the corresponding
-#'   intensities; element `i` must have the same length as `mz_list[[i]]`.
-#' @param bin_width Single positive bin width in m/z units (default `0.05`).
-#'
-#' @return A list with `n_scans` (the number of scans) and `bins`, a list with
-#'   one element per non-empty bin in ascending m/z order. Each bin element is a
-#'   list with `bin` (the bin index), `mz_low` and `mz_high` (its edges), and the
-#'   parallel vectors `scan`, `mz`, and `intensity` holding that bin's peaks in
-#'   scan order.
-#'
+#' @return A list with `n_scans`, the number of scans, and `bins`, one element
+#'   per non-empty bin in ascending m/z. Each bin holds its index `bin`, its
+#'   edges `mz_low` and `mz_high`, and the parallel vectors `scan`, `mz` and
+#'   `intensity` of its centroids in scan order.
 #' @noRd
 bin_peaks <- function(mz_list, int_list, bin_width = 0.05) {
   check_list(mz_list, "mz_list")

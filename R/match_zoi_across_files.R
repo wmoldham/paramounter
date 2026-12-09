@@ -1,45 +1,21 @@
 # match_zoi_across_files.R
 
-#' Match clean zones of interest across files
+#' Match isolated zones across files
 #'
-#' Aligns the isolated ("clean") zones of interest from several files so that
-#' the same feature can be tracked between samples, which is the basis for
-#' estimating instrument mass and retention-time shift. Matching is anchored on
-#' the first file: for every subsequent file, each anchor zone is paired with a
-#' zone falling inside a mass and retention-time window centred on the anchor's
-#' own m/z and retention time. A feature is kept only if it can be matched in
-#' every file.
-#'
-#' The window is always centred on the anchor file, never on a running consensus
-#' or the previous file, so all files are compared against the same reference.
-#' The *nearest* candidate is taken, minimising the window-normalised distance
-#' `sqrt((dmz / mz_tol)^2 + (drt / rt_tol)^2)`; row order only breaks an exact
-#' tie. Taking the first candidate in the window instead can pair an anchor with
-#' a far candidate while a nearer one sits in the same window: on the shipped
-#' urine data that mis-paired one feature of 95, which alone lifted the largest
-#' mass shift from 0.0058 to 0.0071 Da.
-#'
-#' A feature that is absent from any one file is dropped, so pass only files that
-#' actually contain clean zones; an empty file causes every feature to be
-#' discarded.
+#' Part of step 11 of the method. The first file is the anchor. For each anchor
+#' zone, it takes in each other file the zone within `mz_tol` and `rt_tol` that
+#' is closest, by `sqrt((dmz / mz_tol)^2 + (drt / rt_tol)^2)`. A zone is kept
+#' only if it is matched in every file.
 #'
 #' @param zoi_list List of at least two data frames, one per file, each with
-#'   numeric, finite `mz` and `rt` columns giving the reference m/z and apex
-#'   retention time of that file's clean zones of interest, meaning the ones
-#'   `flag_isolated_zoi()` marked. The first element is the anchor. Elements may
-#'   be named to label the output columns.
-#' @param mz_tol Single positive m/z half-window, in the same units as `mz`
-#'   (default `0.015`). A candidate matches when its m/z is within `mz_tol` of
-#'   the anchor's, inclusive.
-#' @param rt_tol Single positive retention-time half-window, in the same units
-#'   as `rt` (default `30`). Applied inclusively, like `mz_tol`.
+#'   columns `mz` and `rt` for that file's isolated zones. Names label the
+#'   output columns.
+#' @param mz_tol Half-width of the m/z window, inclusive.
+#' @param rt_tol Half-width of the retention time window, inclusive.
 #'
-#' @return A named list with two numeric matrices, `mz` and `rt`, each with one
-#'   row per matched feature and one column per file (in the order of
-#'   `zoi_list`, with column names taken from its names when present). Column one
-#'   holds the anchor values. When nothing matches across all files, both
-#'   matrices have zero rows.
-#'
+#' @return A list of two matrices, `mz` and `rt`, with one row per matched ion
+#'   and one column per file. Both have zero rows when nothing is matched in
+#'   every file.
 #' @noRd
 match_zoi_across_files <- function(
     zoi_list,
