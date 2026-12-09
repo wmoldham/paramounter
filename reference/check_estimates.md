@@ -26,9 +26,8 @@ check_estimates(params)
 
 A data frame with one row per measured quantity and columns `quantity`,
 `kind` (`"tolerance"` or `"threshold"`), `estimate` (the value the
-translators will use), `median` (of the measured distribution), and
-`ratio` (for `mz_diff`, of the estimate before rounding). Quantities
-with no measurements are omitted.
+settings are drawn from), `median` (of the measured distribution), and
+`ratio`. Quantities with no measurements are omitted.
 
 ## Details
 
@@ -42,14 +41,11 @@ The `ppm` row reads `ppm_step`, each zone's largest step from its
 running mean m/z, because the `ppm` estimate is drawn from `ppm_step`;
 its `median` is the step's, not the 2 SD's.
 
-`mz_diff` is the one exception. Its estimate is rounded up to 0.01 Da
-for MS-DIAL, and that rounding alone puts it far above the median. On
-the urine demo files 0.01 Da is 6.8 times the median of 1.47 mDa, and on
-an Orbitrap, whose masses scatter less, the rounding puts it further
-above. Its ratio is therefore computed from the value before rounding,
-the `tolerance_quantile`, while `estimate` still shows the rounded value
-MS-DIAL receives. Lowering `tolerance_quantile` lowers that ratio but
-rarely the rounded estimate.
+MZmine's and MS-DIAL's mass tolerances are drawn from `ppm_apex`,
+`mz_apex` and `mz_range`, and their alignment tolerances from
+`mass_shift` and `rt_shift`. Each row reports the quantile the setting
+starts from. The two translators round some of these and widen others by
+a factor calibrated in each program, which their help pages give.
 
 Read the `kind` column before acting on a large ratio, because the two
 kinds fail differently.

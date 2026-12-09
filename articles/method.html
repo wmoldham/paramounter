@@ -297,7 +297,7 @@ there.</p>
 <p>The masses recorded in step 6 are repeated measurements of one ion,
 and their spread measures the mass precision of the instrument for that
 ion, the scan-to-scan variation in the m/z it reports.
-<code>zoi_features()</code> reduces the output of step 6 to seven
+<code>zoi_features()</code> reduces the output of step 6 to ten
 measurements.</p>
 <table class="table">
 <colgroup>
@@ -329,21 +329,39 @@ masses before it, in ppm</td>
 </tr>
 <tr class="even">
 <td>
+<code>mz_apex</code>, largest distance from the apex mass</td>
+<td>the largest distance of a mass from the mass at the apex, in Da</td>
+</tr>
+<tr class="odd">
+<td>
+<code>ppm_apex</code>, the same in ppm</td>
+<td>
+<code>mz_apex</code> divided by the reference m/z, ×
+10<sup>6</sup>
+</td>
+</tr>
+<tr class="even">
+<td>
+<code>mz_range</code>, full m/z span</td>
+<td>the largest mass less the smallest, in Da</td>
+</tr>
+<tr class="odd">
+<td>
 <code>width_seconds</code>, base width</td>
 <td>the width at 5% of the apex intensity (below)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>width_scans</code>, width in scans</td>
 <td>the number of scans the walk spans</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>sn</code>, signal-to-noise ratio</td>
 <td>the apex intensity less the noise mean, divided by the noise
 standard deviation</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>height</code>, peak height</td>
 <td>the intensity at the apex</td>
@@ -467,8 +485,9 @@ discarded.</p>
 <p>Each distribution then draws on its own subset of the zones that
 remain.</p>
 <ul>
-<li>The mass tolerances, <code>ppm</code>, <code>ppm_step</code> and
-<code>mz_diff</code>, come from the isolated zones (step 8) at least
+<li>The mass tolerances, <code>ppm</code>, <code>ppm_step</code>,
+<code>mz_diff</code>, <code>mz_apex</code>, <code>ppm_apex</code> and
+<code>mz_range</code>, come from the isolated zones (step 8) at least
 five scans wide (<code>tolerance_min_scans</code>), 617 zones on the
 urine files. Most zones are noise spikes a few scans wide, and those
 spikes would otherwise set the mass tolerances.</li>
@@ -540,6 +559,10 @@ per quantity together with the files and settings used. The
 <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws a histogram of each and marks the value from
 which each parameter is taken (Figure 17).</p>
 <table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
 <thead><tr class="header">
 <th>quantity</th>
 <th>description</th>
@@ -554,6 +577,16 @@ which each parameter is taken (Figure 17).</p>
 <tr class="even">
 <td><code>ppm_step</code></td>
 <td>the largest step of a mass trace from its running mean</td>
+</tr>
+<tr class="odd">
+<td>
+<code>ppm_apex</code>, <code>mz_apex</code>
+</td>
+<td>the largest distance from the apex mass, relative and absolute</td>
+</tr>
+<tr class="even">
+<td><code>mz_range</code></td>
+<td>the full m/z span</td>
 </tr>
 <tr class="odd">
 <td><code>noise</code></td>
@@ -593,7 +626,7 @@ which each parameter is taken. For a tolerance this value is the 95th
 percentile (q95), for a threshold the minimum, for the two bounds of the
 peak width the 5th and 90th percentiles of the base width, and for the
 scan interval the median. The drift panels carry two marks. MS-DIAL and
-MZmine take their alignment tolerances from the 95th percentile, and
+MZmine start their alignment tolerances from the 95th percentile, and
 xcms takes the tolerances of its anchor grouping from the largest value
 after the top 3% is discarded (q97).</p>
 </div>

@@ -74,15 +74,16 @@ takes it. The panel is drawn entirely from <code>x</code>.</p></dd>
 
 <ul><li><p>the minimum, for the thresholds (<code>noise</code>, <code>width_scans</code>, <code>sn</code>, <code>height</code>);</p></li>
 <li><p><a href="pm_config.html">pm_config</a>'s <code>tolerance_quantile</code> (<code>q95</code> by default), for the tolerances
-<code>ppm_step</code> and <code>mz_diff</code>, and its <code>width_quantile</code> (<code>q90</code>) for the upper
-bound of <code>width_seconds</code>;</p></li>
+<code>ppm_step</code>, <code>ppm_apex</code>, <code>mz_apex</code> and <code>mz_range</code>, and its
+<code>width_quantile</code> (<code>q90</code>) for the upper bound of <code>width_seconds</code>;</p></li>
 <li><p>the maximum after dropping the top <code>1 - trim</code> (<code>q97</code>), for the instrument
 shifts (<code>mass_shift</code>, <code>rt_shift</code>), which sets <code><a href="to_xcms.html">to_xcms()</a></code>'s anchor
-grouping, and also their <code>tolerance_quantile</code>, which sets the alignment
-tolerances of <code><a href="to_msdial.html">to_msdial()</a></code> and <code><a href="to_mzmine.html">to_mzmine()</a></code>.</p></li>
+grouping, and also their <code>tolerance_quantile</code>, which <code><a href="to_msdial.html">to_msdial()</a></code> and
+<code><a href="to_mzmine.html">to_mzmine()</a></code> widen into their alignment tolerances.</p></li>
 </ul><p>The <code>ppm</code> estimate is drawn from <code>ppm_step</code>, each zone's largest step from
 its running mean m/z, so the panel shows <code>ppm_step</code> in place of <code>ppm</code>, the
-zones' 2 SD, which sets only the ppm cutoff.</p>
+zones' 2 SD, which sets only the ppm cutoff. No setting reads <code>mz_diff</code>, the
+same 2 SD in Da, so <code>mz_apex</code> takes its panel.</p>
 <p>Peak width in seconds sets both <code>peakwidth</code> bounds, so it is also marked at
 its lower end, at <code>1 - tolerance_quantile</code> (<code>q5</code> by default). The MS1 scan
 interval is marked at its median, the

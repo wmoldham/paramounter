@@ -4,6 +4,61 @@
 
 ### Breaking changes
 
+- [`to_msdial()`](https://wmoldham.github.io/paramounter/reference/to_msdial.md)
+  and
+  [`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md)
+  draw each setting from the measurement the program compares it with.
+  We checked each setting in MS-DIAL 5.5 and MZmine 4.11 on the shipped
+  urine files and on Orbitrap lipidomics and HILIC data. On the urine
+  files MS-DIAL’s settings found 4,633 features repeating within 30% RSD
+  across the five injections, against 3,281 before, and MZmine’s found
+  2,504, against 1,817. Both found more on the Orbitrap data as well.
+
+- [`paramounter()`](https://wmoldham.github.io/paramounter/reference/paramounter.md)
+  measures three more quantities per zone. `ppm_apex` and `mz_apex` are
+  the zone’s largest distance from its apex mass, which MZmine’s
+  chromatogram builder and MS-DIAL’s centroid tolerance compare with,
+  and `mz_range` is its full m/z span, which must fit in one of
+  MS-DIAL’s mass slices.
+
+- In
+  [`to_msdial()`](https://wmoldham.github.io/paramounter/reference/to_msdial.md),
+  the MS1 tolerance is the 95th percentile of `mz_apex`, rounded up to
+  four decimals rather than to 0.01 Da. The slice width is the 95th
+  percentile of `mz_range`, rounded up to 0.01 Da. The minimum peak
+  height is the smallest noise rather than the smallest height, because
+  MS-DIAL compares it with the apex minus the higher edge. The alignment
+  tolerances are three times the 95th percentile of the drift between
+  files.
+  [`to_msdial()`](https://wmoldham.github.io/paramounter/reference/to_msdial.md)
+  warns when the upper peak-width bound spans more than the 41 points
+  MS-DIAL cuts each peak to.
+
+- [`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md)
+  uses MZmine 4’s labels. The scan-to-scan tolerance is four times the
+  95th percentile of `ppm_apex`, and a new row sets its Da part to 0,
+  because MZmine applies the larger part and its default of 0.002 Da
+  outweighs 5 ppm below m/z 400. The peak duration range runs from the
+  narrowest to the widest base width, because the resolver drops any
+  peak outside it. A new row sets the minimum search range to half the
+  median base width. The join aligner’s tolerances are twice the 95th
+  percentile of the drift, with a new 0 ppm row.
+
+- The factors of two, three and four were calibrated in each program,
+  not derived. The isolated zones paramounter measures wander less than
+  the full set of traces and peaks the programs build.
+
+- [`check_estimates()`](https://wmoldham.github.io/paramounter/reference/check_estimates.md)
+  reports `ppm_apex`, `mz_apex` and `mz_range`. Its `mass_shift` and
+  `rt_shift` rows show the 95th percentile the alignment tolerances
+  start from, rather than the maximum the anchor grouping uses. The
+  `mz_diff` row is gone, because no setting is drawn from it any more,
+  and [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws
+  `mz_apex` in place of `mz_diff` for the same reason.
+
+- The pinned MS-DIAL and MZmine output on two urine files moves with
+  these rules. The xcms output is unchanged.
+
 - [`pm_config()`](https://wmoldham.github.io/paramounter/reference/pm_config.md)
   no longer takes `legacy`, and the internal step functions no longer
   take their `legacy_*` arguments. The corrected method, the default
@@ -66,6 +121,11 @@
   from the urine files, following one ion through the method. The
   improvements article replaces the README’s table of differences from
   the original and gives the reason for each change.
+
+- [From measurements to
+  settings](https://wmoldham.github.io/paramounter/articles/parameters.html#ms-dial-and-mzmine)
+  gains a section on the MS-DIAL and MZmine settings and the evidence
+  for each.
 
 ### Testing
 

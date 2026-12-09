@@ -30,22 +30,23 @@ marked at the value its software parameter is drawn from:
   `height`);
 
 - [pm_config](https://wmoldham.github.io/paramounter/reference/pm_config.md)'s
-  `tolerance_quantile` (`q95` by default), for the tolerances `ppm_step`
-  and `mz_diff`, and its `width_quantile` (`q90`) for the upper bound of
-  `width_seconds`;
+  `tolerance_quantile` (`q95` by default), for the tolerances
+  `ppm_step`, `ppm_apex`, `mz_apex` and `mz_range`, and its
+  `width_quantile` (`q90`) for the upper bound of `width_seconds`;
 
 - the maximum after dropping the top `1 - trim` (`q97`), for the
   instrument shifts (`mass_shift`, `rt_shift`), which sets
   [`to_xcms()`](https://wmoldham.github.io/paramounter/reference/to_xcms.md)'s
-  anchor grouping, and also their `tolerance_quantile`, which sets the
-  alignment tolerances of
+  anchor grouping, and also their `tolerance_quantile`, which
   [`to_msdial()`](https://wmoldham.github.io/paramounter/reference/to_msdial.md)
   and
-  [`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md).
+  [`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md)
+  widen into their alignment tolerances.
 
 The `ppm` estimate is drawn from `ppm_step`, each zone's largest step
 from its running mean m/z, so the panel shows `ppm_step` in place of
-`ppm`, the zones' 2 SD, which sets only the ppm cutoff.
+`ppm`, the zones' 2 SD, which sets only the ppm cutoff. No setting reads
+`mz_diff`, the same 2 SD in Da, so `mz_apex` takes its panel.
 
 Peak width in seconds sets both `peakwidth` bounds, so it is also marked
 at its lower end, at `1 - tolerance_quantile` (`q5` by default). The MS1

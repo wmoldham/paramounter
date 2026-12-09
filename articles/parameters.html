@@ -82,8 +82,8 @@ and HILIC data acquired on Orbitrap instruments.</p>
 <p>The parameters of LC-MS processing software fall into two kinds,
 which fail in different ways when set badly, and we draw each kind from
 a different end of its distribution.</p>
-<p>A tolerance, such as <code>ppm</code>, <code>mz_diff</code>, or the
-upper <code>peakwidth</code> bound, determines how a peak is built. A
+<p>A tolerance, such as <code>ppm</code> or the upper
+<code>peakwidth</code> bound, determines how a peak is built. A
 tolerance set too wide degrades the peaks themselves, and downstream
 filtering cannot repair them. On Orbitrap lipidomics data, centWave with
 a wider <code>ppm</code> found more chromatographic peaks but fewer
@@ -180,18 +180,9 @@ of the peak width</a>).</p>
 <td><code>sn</code></td>
 <td>xcms <code>snthresh</code>, with a floor of 3</td>
 </tr>
-<tr class="even">
-<td><code>height</code></td>
-<td>the minimum peak height of MS-DIAL and MZmine</td>
-</tr>
 </tbody>
 </table>
-<p>MZmine receives the same mass tolerance in ppm as xcms, drawn from
-<code>ppm_step</code>. MS-DIAL receives the 95th percentile of
-<code>mz_diff</code>, twice the standard deviation of the masses in Da,
-rounded up to 0.01 Da as in the published method. MS-DIAL and MZmine
-take their alignment tolerances from the 95th percentile of the drift
-between injections.</p>
+<p>MS-DIAL and MZmine take settings of their own, described in <a href="#ms-dial-and-mzmine">MS-DIAL and MZmine</a>.</p>
 <p>The drift between injections serves only the grouping that anchors
 retention time alignment in xcms. The final grouping is measured on the
 aligned peaks instead, as described in <a href="xcms.html#grouping-is-measured-after-alignment">Processing a study
@@ -225,9 +216,9 @@ percentile of their base widths, found 35% fewer such features than a
 lower bound of 34 seconds. Where the 5th percentile already lies above
 the floor, the percentile is kept. On the Orbitrap HILIC data, the 5th
 percentile lay above the floor, and lower bounds near the floor cut the
-tails off more known compounds than the percentile did. MS-DIAL and
-MZmine keep the percentile, because the floor follows from how centWave
-works.</p>
+tails off more known compounds than the percentile did. The floor
+follows from how centWave works, so MS-DIAL and MZmine do not use
+it.</p>
 </div>
 <div class="section level2">
 <h2 id="running-mean">centWave extends a trace within <code>ppm</code> of its running
@@ -301,6 +292,177 @@ To measure the tolerances on every zone:</p>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="ms-dial-and-mzmine">MS-DIAL and MZmine<a class="anchor" aria-label="anchor" href="#ms-dial-and-mzmine"></a>
+</h2>
+<p>MS-DIAL and MZmine compare masses and widths differently from
+centWave, so <code><a href="../reference/to_msdial.html">to_msdial()</a></code> and <code><a href="../reference/to_mzmine.html">to_mzmine()</a></code> draw
+on measurements of their own. We checked each setting in MS-DIAL 5.5 and
+MZmine 4.11 on the urine files and on the Orbitrap lipidomics and HILIC
+data, counting the features that repeated within 30% relative standard
+deviation across replicate injections and how much of each known
+compound’s area its peak held. The counts below are from the urine
+files.</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr class="header">
+<th>measurement</th>
+<th>MS-DIAL</th>
+<th>MZmine</th>
+<th>value taken</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code>mz_apex</code>, <code>ppm_apex</code>, the largest distance
+from the apex mass</td>
+<td>MS1 tolerance (Da)</td>
+<td>scan-to-scan m/z tolerance (ppm, with 0 Da), four times the
+value</td>
+<td><code>tolerance_quantile</code></td>
+</tr>
+<tr class="even">
+<td>
+<code>mz_range</code>, the full m/z span</td>
+<td>mass slice width, rounded up to 0.01 Da</td>
+<td></td>
+<td><code>tolerance_quantile</code></td>
+</tr>
+<tr class="odd">
+<td><code>width_seconds</code></td>
+<td></td>
+<td>peak duration range</td>
+<td>the narrowest and the widest</td>
+</tr>
+<tr class="even">
+<td><code>width_seconds</code></td>
+<td></td>
+<td>minimum search range, half the value</td>
+<td>the median</td>
+</tr>
+<tr class="odd">
+<td>
+<code>mass_shift</code>, <code>rt_shift</code>
+</td>
+<td>alignment tolerances, three times the value</td>
+<td>join aligner tolerances (with 0 ppm), twice the value</td>
+<td><code>tolerance_quantile</code></td>
+</tr>
+<tr class="even">
+<td><code>noise</code></td>
+<td>minimum peak height</td>
+<td>noise level, minimum intensity for consecutive scans</td>
+<td>the minimum</td>
+</tr>
+<tr class="odd">
+<td><code>height</code></td>
+<td></td>
+<td>minimum absolute height</td>
+<td>the minimum</td>
+</tr>
+<tr class="even">
+<td><code>width_scans</code></td>
+<td>minimum peak width</td>
+<td>minimum consecutive scans</td>
+<td>the minimum</td>
+</tr>
+</tbody>
+</table>
+<div class="section level3">
+<h3 id="mass">Mass<a class="anchor" aria-label="anchor" href="#mass"></a>
+</h3>
+<p>MZmine’s chromatogram builder grows a trace around its most intense
+point and admits a centroid within the tolerance of that point’s m/z.
+MS-DIAL re-extracts each peak at its apex m/z plus or minus its MS1
+tolerance. Both therefore compare a mass with the apex, where centWave
+compares it with the running mean of the trace, and
+<code><a href="../reference/paramounter.html">paramounter()</a></code> measures the largest distance of each zone’s
+masses from its apex mass as <code>mz_apex</code>, in Da, and
+<code>ppm_apex</code>. Against the 0.01 Da of the published method, an
+MS1 tolerance at the 95th percentile of <code>mz_apex</code> found 3,320
+repeatable features instead of 3,281.</p>
+<p>MS-DIAL builds its chromatograms in m/z slices that reach the slice
+width on either side of a centre and are stepped by that width, so an
+ion lies whole in one slice when its full m/z span,
+<code>mz_range</code>, is no wider than the width. We round the 95th
+percentile of <code>mz_range</code> up to 0.01 Da, because the unrounded
+value did no better and needs more slices. Slice widths of 0.005 and
+0.02 Da came within 2.5% of 0.01 Da, and MS-DIAL’s default of 0.1 Da
+found 24% fewer repeatable features.</p>
+<p>Both programs apply the larger of a Da and a ppm part of each mass
+tolerance, so the translators set the unused part to 0. MZmine’s default
+of 0.002 Da would otherwise outweigh 5 ppm below m/z 400.</p>
+</div>
+<div class="section level3">
+<h3 id="calibrated-factors">Calibrated factors<a class="anchor" aria-label="anchor" href="#calibrated-factors"></a>
+</h3>
+<p>The zones we measure are clean and isolated, while the programs build
+a trace from every centroid above the noise and align every peak, and
+these wander further in mass and retention time. Several settings are
+therefore a multiple of the measured quantile, calibrated in each
+program like the factor of six for <code>bw</code> in xcms.</p>
+<p>MZmine’s scan-to-scan tolerance is four times the 95th percentile of
+<code>ppm_apex</code>. On the urine files, twice the quantile found
+2,330 repeatable features, three and four times 2,415 and 2,393, and
+eight times 2,205, and the Orbitrap data also peaked at three to four
+times. MZmine’s join aligner takes twice the 95th percentile of the
+drift between injections, which raised the urine count from 2,393 to
+2,566. Three times came within 1.3% of twice.</p>
+<p>MS-DIAL’s alignment takes three times the 95th percentile of the
+drift. On the urine files the quantile itself found 3,281 repeatable
+features, twice it 3,794, three times 3,864 and four times 3,880. We
+chose three because at four times the retention time window on the HILIC
+data grew wide enough to merge isomers, a cost these counts cannot
+show.</p>
+</div>
+<div class="section level3">
+<h3 id="widths-and-thresholds">Widths and thresholds<a class="anchor" aria-label="anchor" href="#widths-and-thresholds"></a>
+</h3>
+<p>MZmine’s local minimum resolver drops a peak whose duration lies
+outside its peak duration range rather than merging it, so both ends of
+the range act as thresholds, and the range runs from the narrowest base
+width measured to the widest. On the urine files this range found 1,984
+repeatable features where the 5th to 90th percentiles that xcms uses
+found 1,817. On the Orbitrap data the 90th-percentile upper bound
+dropped known lipids outright, and the 5th-percentile lower bound cost
+the HILIC data a large share of its repeatable features.</p>
+<p>The resolver’s minimum search range is half the median base width,
+about the width of a typical peak at half its height, which is the value
+MZmine’s own batch wizard sets. Half the 5th percentile found 3% more
+repeatable features on the urine files, but on the Orbitrap data it left
+more rows holding a piece of a split peak and integrated the known
+compounds less fully.</p>
+<p>MS-DIAL compares its minimum peak height with the apex minus the
+higher of the peak’s two edges, which is much less than a zone’s height,
+so the setting is drawn from the smallest noise. It found 18% more
+repeatable features than the smallest height, and three times the noise
+found 36% fewer. MZmine’s noise levels and heights stay at the minimum,
+and a third of the noise or a tenth of the height left its count
+unchanged.</p>
+<p>MS-DIAL also cuts every peak at 20 points on either side of its apex,
+and no setting reaches this limit. On the Orbitrap HILIC data, known
+compounds wider than 41 scans were integrated to less than 80% of their
+area more often than narrower ones, so <code><a href="../reference/to_msdial.html">to_msdial()</a></code> warns
+when the upper <code>peakwidth</code> bound spans more than 41
+scans.</p>
+</div>
+<div class="section level3">
+<h3 id="together">Together<a class="anchor" aria-label="anchor" href="#together"></a>
+</h3>
+<p>On the urine files, MS-DIAL’s settings found 4,633 features repeating
+within 30% relative standard deviation across the five injections,
+against 3,281 with the previous version’s settings and 1,910 with
+MS-DIAL’s defaults. MZmine’s found 2,504, against 1,817 and 883. xcms
+found 2,858. On the Orbitrap data both programs found more than with the
+previous settings or their own defaults, and both stayed short of
+xcms.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="checking-the-estimates">Checking the estimates<a class="anchor" aria-label="anchor" href="#checking-the-estimates"></a>
 </h2>
 <p>Every parameter is drawn from one end of a measured distribution.
@@ -320,16 +482,18 @@ package:</p>
 <span><span class="op">)</span></span>
 <span><span class="va">params</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/paramounter.html">paramounter</a></span><span class="op">(</span><span class="va">files</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/check_estimates.html">check_estimates</a></span><span class="op">(</span><span class="va">params</span><span class="op">)</span></span>
-<span><span class="co">#&gt;        quantity      kind     estimate       median    ratio</span></span>
-<span><span class="co">#&gt; 8        height threshold 4.580000e+02 2.194000e+03 4.790393</span></span>
-<span><span class="co">#&gt; 9            sn threshold 3.003043e+00 1.248790e+01 4.158415</span></span>
-<span><span class="co">#&gt; 6         noise threshold 2.980000e+02 4.640000e+02 1.557047</span></span>
-<span><span class="co">#&gt; 7   width_scans threshold 2.000000e+00 3.000000e+00 1.500000</span></span>
-<span><span class="co">#&gt; 2       mz_diff tolerance 1.000000e-02 1.470259e-03 4.147916</span></span>
-<span><span class="co">#&gt; 3 width_seconds tolerance 7.800000e+01 2.038481e+01 3.826379</span></span>
-<span><span class="co">#&gt; 1           ppm tolerance 1.300000e+01 4.993149e+00 2.603567</span></span>
-<span><span class="co">#&gt; 5      rt_shift tolerance 4.944000e+00 2.358000e+00 2.096692</span></span>
-<span><span class="co">#&gt; 4    mass_shift tolerance 3.484821e-03 1.970977e-03 1.768067</span></span></code></pre></div>
+<span><span class="co">#&gt;         quantity      kind     estimate       median    ratio</span></span>
+<span><span class="co">#&gt; 10        height threshold 4.580000e+02 2.194000e+03 4.790393</span></span>
+<span><span class="co">#&gt; 11            sn threshold 3.003043e+00 1.248790e+01 4.158415</span></span>
+<span><span class="co">#&gt; 8          noise threshold 2.980000e+02 4.640000e+02 1.557047</span></span>
+<span><span class="co">#&gt; 9    width_scans threshold 2.000000e+00 3.000000e+00 1.500000</span></span>
+<span><span class="co">#&gt; 4       mz_range tolerance 9.038901e-03 2.063962e-03 4.379392</span></span>
+<span><span class="co">#&gt; 3        mz_apex tolerance 6.879700e-03 1.589454e-03 4.328342</span></span>
+<span><span class="co">#&gt; 5  width_seconds tolerance 7.800000e+01 2.038481e+01 3.826379</span></span>
+<span><span class="co">#&gt; 2       ppm_apex tolerance 1.383405e+01 5.034549e+00 2.747823</span></span>
+<span><span class="co">#&gt; 1            ppm tolerance 1.300000e+01 4.993149e+00 2.603567</span></span>
+<span><span class="co">#&gt; 7       rt_shift tolerance 4.630200e+00 2.358000e+00 1.963613</span></span>
+<span><span class="co">#&gt; 6     mass_shift tolerance 3.373538e-03 1.970977e-03 1.711606</span></span></code></pre></div>
 <p><code>ratio</code> is the estimate divided by the median, or the
 median divided by the estimate for a threshold. Read the
 <code>kind</code> column before acting on a large ratio. For a
@@ -338,12 +502,12 @@ tightening the threshold has been measured to discard real features. For
 a tolerance, a large ratio means that a tail of poorly measured zones
 sets the value, and lowering <code>tolerance_quantile</code> narrows
 that tolerance.</p>
-<p>For <code>mz_diff</code>, the ratio is computed before the estimate
-is rounded up to 0.01 Da, because on an Orbitrap the rounding alone
-would place the estimate many times above the median. MS-DIAL receives
-the rounded value. For <code>ppm</code>, the ratio compares the estimate
-with the median of <code>ppm_step</code>, the distribution from which
-the estimate is drawn.</p>
+<p>For <code>ppm</code>, the ratio compares the estimate with the median
+of <code>ppm_step</code>, the distribution from which the estimate is
+drawn. The rows for <code>ppm_apex</code>, <code>mz_apex</code>,
+<code>mz_range</code>, <code>mass_shift</code> and <code>rt_shift</code>
+report the 95th percentile from which the MS-DIAL and MZmine settings
+start, before each program’s factor and rounding.</p>
 </div>
 <div class="section level2">
 <h2 id="the-settings">The settings<a class="anchor" aria-label="anchor" href="#the-settings"></a>

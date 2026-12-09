@@ -146,9 +146,8 @@ seconds and a `binSize` of 0.012 Da.
 and
 [`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md)
 return tables of parameter names and values, which the user enters into
-each program. Their alignment tolerances are the 95th percentile
-(`tolerance_quantile`) of the drift between injections rather than its
-largest value, and, unlike the m/z window of the final xcms grouping,
-they are not doubled. Both programs match a peak that lies within the
-tolerance on either side of one of the feature’s own peaks, so a window
-as wide as the spread of the feature suffices.
+each program. Both programs align peaks on their own, so neither needs
+the anchor grouping or the measurement on aligned peaks above. [MS-DIAL
+and
+MZmine](https://wmoldham.github.io/paramounter/articles/parameters.html#ms-dial-and-mzmine)
+describes how each of their values is chosen.

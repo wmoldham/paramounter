@@ -180,6 +180,7 @@
 </tr>
 </tbody>
 </table>
+<p>MS-DIAL and MZmine compare a peak’s masses with its apex mass rather than with a running mean, so <code><a href="reference/to_msdial.html">to_msdial()</a></code> and <code><a href="reference/to_mzmine.html">to_mzmine()</a></code> draw their mass tolerances from each peak’s largest distance from its apex mass and from its full m/z span. Several of their settings are multiples of the measured value, calibrated in each program. On the urine files, MS-DIAL’s settings found 41% more features repeating within 30% RSD than the previous version’s, and MZmine’s 38% more.</p>
 <p><code>check_estimates(params)</code> reports, for each parameter, the estimate divided by the median of its distribution, or the median divided by the estimate for a threshold. A large ratio is expected for a threshold. For a tolerance, a large ratio means that a tail of poorly measured zones sets the value, and lowering <code>tolerance_quantile</code> in <code><a href="reference/pm_config.html">pm_config()</a></code> narrows that tolerance. <a href="https://wmoldham.github.io/paramounter/articles/parameters.html">From measurements to settings</a> gives the evidence for each of these choices.</p>
 </div>
 <div class="section level2">

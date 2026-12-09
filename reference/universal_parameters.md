@@ -26,10 +26,13 @@ universal_parameters(
   Must contain exactly `ppm` and `mz_diff` (relative mass tolerance in
   ppm and absolute in Da, each zone's 2 SD), `ppm_step` (each zone's
   largest step from its running mean m/z, in ppm, which sets the `ppm`
-  estimate), `noise`, `width_seconds` and `width_scans` (peak width in
-  seconds and in scans), `sn`, `height`, `mass_shift` (Da), `rt_shift`
-  (seconds), and `scan_interval` (each file's mean MS1 scan interval in
-  seconds, which floors
+  estimate), `ppm_apex` and `mz_apex` (each zone's largest distance from
+  its apex mass, in ppm and Da) and `mz_range` (its full m/z span, Da),
+  which MS-DIAL's and mzmine's mass tolerances test, `noise`,
+  `width_seconds` and `width_scans` (peak width in seconds and in
+  scans), `sn`, `height`, `mass_shift` (Da), `rt_shift` (seconds), and
+  `scan_interval` (each file's mean MS1 scan interval in seconds, which
+  floors
   [`to_xcms()`](https://wmoldham.github.io/paramounter/reference/to_xcms.md)'s
   lower `peakwidth` bound). A quantity with no measurements, such as the
   shifts when only one file was analysed, is an empty vector.
@@ -65,12 +68,15 @@ universal_parameters()@summary
 #> 1            ppm 0  NA  NA   NA     NA
 #> 2       ppm_step 0  NA  NA   NA     NA
 #> 3        mz_diff 0  NA  NA   NA     NA
-#> 4          noise 0  NA  NA   NA     NA
-#> 5  width_seconds 0  NA  NA   NA     NA
-#> 6    width_scans 0  NA  NA   NA     NA
-#> 7             sn 0  NA  NA   NA     NA
-#> 8         height 0  NA  NA   NA     NA
-#> 9     mass_shift 0  NA  NA   NA     NA
-#> 10      rt_shift 0  NA  NA   NA     NA
-#> 11 scan_interval 0  NA  NA   NA     NA
+#> 4       ppm_apex 0  NA  NA   NA     NA
+#> 5        mz_apex 0  NA  NA   NA     NA
+#> 6       mz_range 0  NA  NA   NA     NA
+#> 7          noise 0  NA  NA   NA     NA
+#> 8  width_seconds 0  NA  NA   NA     NA
+#> 9    width_scans 0  NA  NA   NA     NA
+#> 10            sn 0  NA  NA   NA     NA
+#> 11        height 0  NA  NA   NA     NA
+#> 12    mass_shift 0  NA  NA   NA     NA
+#> 13      rt_shift 0  NA  NA   NA     NA
+#> 14 scan_interval 0  NA  NA   NA     NA
 ```

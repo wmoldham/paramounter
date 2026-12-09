@@ -160,6 +160,17 @@ take each threshold from the minimum of its distribution.
 | `binSize` and `bw` for the anchor grouping | mass and retention time shifts | maximum after the top 3% is discarded |
 | `binSize` or `ppm`, and `bw`, for the final grouping | m/z range and retention time standard deviation of each feature after alignment | twice the 95th percentile of the m/z range; 6 times the median standard deviation |
 
+MS-DIAL and MZmine compare a peak’s masses with its apex mass rather
+than with a running mean, so
+[`to_msdial()`](https://wmoldham.github.io/paramounter/reference/to_msdial.md)
+and
+[`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md)
+draw their mass tolerances from each peak’s largest distance from its
+apex mass and from its full m/z span. Several of their settings are
+multiples of the measured value, calibrated in each program. On the
+urine files, MS-DIAL’s settings found 41% more features repeating within
+30% RSD than the previous version’s, and MZmine’s 38% more.
+
 `check_estimates(params)` reports, for each parameter, the estimate
 divided by the median of its distribution, or the median divided by the
 estimate for a threshold. A large ratio is expected for a threshold. For

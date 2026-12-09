@@ -77,7 +77,9 @@ analysis rather than by hand.</p>
 universal quantity. Must contain exactly <code>ppm</code> and <code>mz_diff</code> (relative mass
 tolerance in ppm and absolute in Da, each zone's 2 SD), <code>ppm_step</code> (each
 zone's largest step from its running mean m/z, in ppm, which sets the
-<code>ppm</code> estimate), <code>noise</code>,
+<code>ppm</code> estimate), <code>ppm_apex</code> and <code>mz_apex</code> (each zone's largest distance
+from its apex mass, in ppm and Da) and <code>mz_range</code> (its full m/z span, Da),
+which MS-DIAL's and mzmine's mass tolerances test, <code>noise</code>,
 <code>width_seconds</code> and <code>width_scans</code> (peak width in seconds and in scans),
 <code>sn</code>, <code>height</code>, <code>mass_shift</code> (Da), <code>rt_shift</code> (seconds), and
 <code>scan_interval</code> (each file's mean MS1 scan interval in seconds, which
@@ -115,14 +117,17 @@ given software parameter requires.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1            ppm 0  NA  NA   NA     NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2       ppm_step 0  NA  NA   NA     NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 3        mz_diff 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4          noise 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5  width_seconds 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6    width_scans 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7             sn 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8         height 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9     mass_shift 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10      rt_shift 0  NA  NA   NA     NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11 scan_interval 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4       ppm_apex 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5        mz_apex 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6       mz_range 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7          noise 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8  width_seconds 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9    width_scans 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10            sn 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11        height 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12    mass_shift 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13      rt_shift 0  NA  NA   NA     NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14 scan_interval 0  NA  NA   NA     NA</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

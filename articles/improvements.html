@@ -126,8 +126,8 @@ measured, after discarding the top 3% of its distribution. A tolerance
 set by the worst-measured zone widens the tolerance for every peak, and
 a peak built too wide cannot be repaired later. A threshold set low
 admits extra candidates, which quality control removes. We take
-<code>ppm</code>, the upper <code>peakwidth</code> bound, and the
-alignment tolerances of MS-DIAL and MZmine from a quantile of their
+<code>ppm</code>, the upper <code>peakwidth</code> bound, and the mass
+and alignment tolerances of MS-DIAL and MZmine from a quantile of their
 untrimmed distributions, and the anchor grouping of xcms reads the
 largest drift after the top 3% is discarded. <a href="parameters.html#tolerances-and-thresholds">From measurements to
 settings</a> describes the rule and the evidence for it.</p>
@@ -190,6 +190,22 @@ remains after alignment, which the raw files cannot show.
 <code>to_xcms(params, data)</code> measures them on the aligned peaks.
 See <a href="xcms.html#grouping-is-measured-after-alignment">Grouping is
 measured after alignment</a>.</p>
+</div>
+<div class="section level2">
+<h2 id="ms-dial-and-mzmine-receive-the-quantities-they-compare">MS-DIAL and MZmine receive the quantities they compare<a class="anchor" aria-label="anchor" href="#ms-dial-and-mzmine-receive-the-quantities-they-compare"></a>
+</h2>
+<p>The published method gave MZmine the mass tolerance and peak-width
+bounds of xcms, and gave MS-DIAL twice the standard deviation of a
+zone’s masses, rounded up to 0.01 Da. MS-DIAL and MZmine compare a mass
+with the apex of its peak, so <code><a href="../reference/paramounter.html">paramounter()</a></code> now measures
+each zone’s largest distance from its apex mass and its full m/z span.
+MZmine’s peak duration range runs from the narrowest measured peak to
+the widest, because the resolver drops any peak outside it. MS-DIAL’s
+minimum peak height comes from the noise, because MS-DIAL compares it
+with the apex minus the higher edge of the peak. The alignment
+tolerances of both programs are widened by factors calibrated in each.
+On the urine files MS-DIAL found 41% more features repeating within 30%
+relative standard deviation, and MZmine 38% more. See <a href="parameters.html#ms-dial-and-mzmine">MS-DIAL and MZmine</a>.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

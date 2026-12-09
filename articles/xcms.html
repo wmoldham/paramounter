@@ -255,12 +255,9 @@ issues a warning, and the anchor grouping falls back to a
 </h2>
 <p><code><a href="../reference/to_msdial.html">to_msdial()</a></code> and <code><a href="../reference/to_mzmine.html">to_mzmine()</a></code> return tables
 of parameter names and values, which the user enters into each program.
-Their alignment tolerances are the 95th percentile
-(<code>tolerance_quantile</code>) of the drift between injections rather
-than its largest value, and, unlike the m/z window of the final xcms
-grouping, they are not doubled. Both programs match a peak that lies
-within the tolerance on either side of one of the feature’s own peaks,
-so a window as wide as the spread of the feature suffices.</p>
+Both programs align peaks on their own, so neither needs the anchor
+grouping or the measurement on aligned peaks above. <a href="parameters.html#ms-dial-and-mzmine">MS-DIAL and MZmine</a>
+describes how each of their values is chosen.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
