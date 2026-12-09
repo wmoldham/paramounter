@@ -1,6 +1,6 @@
 # Changelog
 
-## paramounter (development version)
+## paramounter 0.6.0
 
 ### Breaking changes
 
@@ -126,6 +126,18 @@
   settings](https://wmoldham.github.io/paramounter/articles/parameters.html#ms-dial-and-mzmine)
   gains a section on the MS-DIAL and MZmine settings and the evidence
   for each.
+
+- The help pages are rewritten in short sentences and tables. Each says
+  what the function does, what its arguments mean and what it returns,
+  and links to the article that holds the evidence. The evidence they
+  carried was already in the articles, apart from a few facts that move
+  there. The examples now run on the urine files.
+
+- The help for
+  [`pm_config()`](https://wmoldham.github.io/paramounter/reference/pm_config.md)
+  listed `mz_diff` among the distributions read at `tolerance_quantile`
+  and left out `ppm_apex`, `mz_apex` and `mz_range`, which
+  `tolerance_isolated` also restricts. Both are corrected.
 
 ### Testing
 

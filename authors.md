@@ -15,13 +15,13 @@ Source:
 [`DESCRIPTION`](https://github.com/wmoldham/paramounter/blob/main/DESCRIPTION)
 
 Oldham W (2026). *paramounter: Measure LC-MS Processing Parameters
-Directly from Your Data*. R package version 0.5.0,
+Directly from Your Data*. R package version 0.6.0,
 <https://github.com/wmoldham/paramounter>.
 
     @Manual{,
       title = {paramounter: Measure LC-MS Processing Parameters Directly from Your Data},
       author = {William Oldham},
       year = {2026},
-      note = {R package version 0.5.0},
+      note = {R package version 0.6.0},
       url = {https://github.com/wmoldham/paramounter},
     }

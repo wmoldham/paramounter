@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">paramounter</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -170,14 +170,19 @@ so the measurement would rest on fewer features.</p>
 <code>minProp = 0.75</code>, are fixed. We chose them by hand on the
 Orbitrap lipidomics data, where the workflow with them came close to
 hand-tuned processing in the number of features found, with fewer
-features holding two peaks from one injection.</p>
+features holding two peaks from one injection. Merging is slow on a
+large study.</p>
 </div>
 <div class="section level2">
 <h2 id="alignment">Alignment<a class="anchor" aria-label="anchor" href="#alignment"></a>
 </h2>
 <p>We align retention times on peak groups
 (<code>PeakGroupsParam</code>), anchored on the features found in 90% of
-the injections, or of <code>samples</code> when given. The anchor
+the injections, or of <code>samples</code> when given, with a loess fit
+(<code>span = 0.4</code>). When <code>samples</code> is given, every
+other injection takes the average correction of the <code>samples</code>
+injections on either side of it (<code>subsetAdjust = "average"</code>),
+which suits pooled QC injections spread through the run. The anchor
 features come from a grouping at the drift that paramounter measured
 between the raw files, <code>binSize</code> and <code>bw</code> from the
 largest mass and retention time shifts. <code>adjustRtime()</code> with
@@ -208,10 +213,11 @@ the aligned peaks in three steps.</p>
 <li>It groups up to 30 injections, or the injections in
 <code>samples</code>, once, with an m/z window of 0.5 mDa plus four
 times the detection <code>ppm</code> (at least 10 ppm) and a bandwidth
-equal to the anchor <code>bw</code>. Both are wider than the spread
-expected after alignment. It keeps the features found in at least 70% of
-these injections and never twice in one injection, which are the
-features most likely to hold one ion.</li>
+equal to the anchor <code>bw</code>, or 30 seconds when the drift was
+not measured. Both are wider than the spread expected after alignment.
+It keeps the features found in at least 70% of these injections and
+never twice in one injection, which are the features most likely to hold
+one ion.</li>
 <li>The m/z window is twice the <code>tolerance_quantile</code> of the
 m/z range of these features. The factor of two follows from how xcms
 groups. xcms slices the m/z axis in half-steps of the window, so an ion
@@ -248,7 +254,9 @@ measured grouping close to the swept windows on every data set.</p>
 With a single file, the <code>mass_shift</code> and
 <code>rt_shift</code> distributions are empty, <code><a href="../reference/to_xcms.html">to_xcms()</a></code>
 issues a warning, and the anchor grouping falls back to a
-<code>bw</code> of 5 seconds and a <code>binSize</code> of 0.012 Da.</p>
+<code>bw</code> of 5 seconds and a <code>binSize</code> of 0.012 Da. The
+same happens with several files when no isolated zone is matched in all
+of them.</p>
 </div>
 <div class="section level2">
 <h2 id="ms-dial-and-mzmine">MS-DIAL and MZmine<a class="anchor" aria-label="anchor" href="#ms-dial-and-mzmine"></a>

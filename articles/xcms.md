@@ -64,16 +64,20 @@ The merge settings, `expandRt = 4` seconds and `minProp = 0.75`, are
 fixed. We chose them by hand on the Orbitrap lipidomics data, where the
 workflow with them came close to hand-tuned processing in the number of
 features found, with fewer features holding two peaks from one
-injection.
+injection. Merging is slow on a large study.
 
 ## Alignment
 
 We align retention times on peak groups (`PeakGroupsParam`), anchored on
-the features found in 90% of the injections, or of `samples` when given.
-The anchor features come from a grouping at the drift that paramounter
-measured between the raw files, `binSize` and `bw` from the largest mass
-and retention time shifts. `adjustRtime()` with peak groups discards
-these anchor features, so the peaks are grouped again after alignment.
+the features found in 90% of the injections, or of `samples` when given,
+with a loess fit (`span = 0.4`). When `samples` is given, every other
+injection takes the average correction of the `samples` injections on
+either side of it (`subsetAdjust = "average"`), which suits pooled QC
+injections spread through the run. The anchor features come from a
+grouping at the drift that paramounter measured between the raw files,
+`binSize` and `bw` from the largest mass and retention time shifts.
+`adjustRtime()` with peak groups discards these anchor features, so the
+peaks are grouped again after alignment.
 
 On the urine data included with the package, Obiwarp worsened the
 alignment. Across the ions found in all five injections, the median
@@ -98,11 +102,11 @@ peaks in three steps.
 
 1.  It groups up to 30 injections, or the injections in `samples`, once,
     with an m/z window of 0.5 mDa plus four times the detection `ppm`
-    (at least 10 ppm) and a bandwidth equal to the anchor `bw`. Both are
-    wider than the spread expected after alignment. It keeps the
-    features found in at least 70% of these injections and never twice
-    in one injection, which are the features most likely to hold one
-    ion.
+    (at least 10 ppm) and a bandwidth equal to the anchor `bw`, or 30
+    seconds when the drift was not measured. Both are wider than the
+    spread expected after alignment. It keeps the features found in at
+    least 70% of these injections and never twice in one injection,
+    which are the features most likely to hold one ion.
 2.  The m/z window is twice the `tolerance_quantile` of the m/z range of
     these features. The factor of two follows from how xcms groups. xcms
     slices the m/z axis in half-steps of the window, so an ion needs a
@@ -138,7 +142,8 @@ Measuring the drift between injections requires two or more files. With
 a single file, the `mass_shift` and `rt_shift` distributions are empty,
 [`to_xcms()`](https://wmoldham.github.io/paramounter/reference/to_xcms.md)
 issues a warning, and the anchor grouping falls back to a `bw` of 5
-seconds and a `binSize` of 0.012 Da.
+seconds and a `binSize` of 0.012 Da. The same happens with several files
+when no isolated zone is matched in all of them.
 
 ## MS-DIAL and MZmine
 

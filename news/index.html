@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">paramounter</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,9 +40,9 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="paramounter-development-version">paramounter (development version)<a class="anchor" aria-label="anchor" href="#paramounter-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.6.0" id="paramounter-060">paramounter 0.6.0<a class="anchor" aria-label="anchor" href="#paramounter-060"></a></h2>
 <div class="section level3">
-<h3 id="breaking-changes-development-version">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-development-version"></a></h3>
+<h3 id="breaking-changes-0-6-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-6-0"></a></h3>
 <ul><li><p><code><a href="../reference/to_msdial.html">to_msdial()</a></code> and <code><a href="../reference/to_mzmine.html">to_mzmine()</a></code> draw each setting from the measurement the program compares it with. We checked each setting in MS-DIAL 5.5 and MZmine 4.11 on the shipped urine files and on Orbitrap lipidomics and HILIC data. On the urine files MS-DIAL’s settings found 4,633 features repeating within 30% RSD across the five injections, against 3,281 before, and MZmine’s found 2,504, against 1,817. Both found more on the Orbitrap data as well.</p></li>
 <li><p><code><a href="../reference/paramounter.html">paramounter()</a></code> measures three more quantities per zone. <code>ppm_apex</code> and <code>mz_apex</code> are the zone’s largest distance from its apex mass, which MZmine’s chromatogram builder and MS-DIAL’s centroid tolerance compare with, and <code>mz_range</code> is its full m/z span, which must fit in one of MS-DIAL’s mass slices.</p></li>
 <li><p>In <code><a href="../reference/to_msdial.html">to_msdial()</a></code>, the MS1 tolerance is the 95th percentile of <code>mz_apex</code>, rounded up to four decimals rather than to 0.01 Da. The slice width is the 95th percentile of <code>mz_range</code>, rounded up to 0.01 Da. The minimum peak height is the smallest noise rather than the smallest height, because MS-DIAL compares it with the apex minus the higher edge. The alignment tolerances are three times the 95th percentile of the drift between files. <code><a href="../reference/to_msdial.html">to_msdial()</a></code> warns when the upper peak-width bound spans more than the 41 points MS-DIAL cuts each peak to.</p></li>
@@ -54,28 +54,30 @@
 <li><p>A <code>universal_parameters</code> saved by an earlier version carries a <code>pm_config</code> with a <code>legacy</code> property. Run <code><a href="../reference/paramounter.html">paramounter()</a></code> again to rebuild it.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="changed-development-version">Changed<a class="anchor" aria-label="anchor" href="#changed-development-version"></a></h3>
+<h3 id="changed-0-6-0">Changed<a class="anchor" aria-label="anchor" href="#changed-0-6-0"></a></h3>
 <ul><li>
 <code><a href="../reference/to_xcms.html">to_xcms()</a></code> and <code><a href="../reference/to_mzmine.html">to_mzmine()</a></code> no longer need a <code>height</code> distribution to report <code>peakwidth</code>. Only the original’s wide-peak branch read <code>height</code>, and the branch went with <code>legacy</code>. Their error for a missing measurement now names <code>width_seconds</code> instead of <code>width_seconds/height</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="fixes-development-version">Fixes<a class="anchor" aria-label="anchor" href="#fixes-development-version"></a></h3>
+<h3 id="fixes-0-6-0">Fixes<a class="anchor" aria-label="anchor" href="#fixes-0-6-0"></a></h3>
 <ul><li>
 <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> keeps each mark’s label inside its panel. A mark at the end of the axis, such as the trimmed maximum of <code>rt_shift</code> on the urine files, used to push its label off the figure.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="packaging-development-version">Packaging<a class="anchor" aria-label="anchor" href="#packaging-development-version"></a></h3>
+<h3 id="packaging-0-6-0">Packaging<a class="anchor" aria-label="anchor" href="#packaging-0-6-0"></a></h3>
 <ul><li>
 <code>DESCRIPTION</code> names William Oldham as copyright holder of this package’s code and HuanLab, in place of Jian Guo and Tao Huan, as copyright holder of the original code, because the original repository’s MIT license names HuanLab. The package ships the urine demo files from that repository, and that license requires its notice to accompany copies, so the new file <code>inst/COPYRIGHTS</code> reproduces it.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="documentation-development-version">Documentation<a class="anchor" aria-label="anchor" href="#documentation-development-version"></a></h3>
+<h3 id="documentation-0-6-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-6-0"></a></h3>
 <ul><li><p>The README covers the main points only. It describes what the package does for detection, alignment and grouping, how to install and use it, the method in one paragraph, and how the measured distributions become settings. The mermaid flowchart is gone.</p></li>
 <li><p>The detail the README dropped moves to four articles on the pkgdown site, <a href="https://wmoldham.github.io/paramounter/articles/method.html">The method step by step</a>, <a href="https://wmoldham.github.io/paramounter/articles/parameters.html">From measurements to settings</a>, <a href="https://wmoldham.github.io/paramounter/articles/xcms.html">Processing a study with xcms</a> and <a href="https://wmoldham.github.io/paramounter/articles/improvements.html">Improvements on the published method</a>. The step-by-step article illustrates each step with a figure drawn from the urine files, following one ion through the method. The improvements article replaces the README’s table of differences from the original and gives the reason for each change.</p></li>
 <li><p><a href="https://wmoldham.github.io/paramounter/articles/parameters.html#ms-dial-and-mzmine">From measurements to settings</a> gains a section on the MS-DIAL and MZmine settings and the evidence for each.</p></li>
+<li><p>The help pages are rewritten in short sentences and tables. Each says what the function does, what its arguments mean and what it returns, and links to the article that holds the evidence. The evidence they carried was already in the articles, apart from a few facts that move there. The examples now run on the urine files.</p></li>
+<li><p>The help for <code><a href="../reference/pm_config.html">pm_config()</a></code> listed <code>mz_diff</code> among the distributions read at <code>tolerance_quantile</code> and left out <code>ppm_apex</code>, <code>mz_apex</code> and <code>mz_range</code>, which <code>tolerance_isolated</code> also restricts. Both are corrected.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="testing-development-version">Testing<a class="anchor" aria-label="anchor" href="#testing-development-version"></a></h3>
+<h3 id="testing-0-6-0">Testing<a class="anchor" aria-label="anchor" href="#testing-0-6-0"></a></h3>
 <ul><li>The tests no longer carry copies of the original’s code. Each step is tested on inputs whose right answer is known by construction, such as hand-worked cases, synthetic peaks of known m/z, width and spread, and distributions whose quantiles can be worked out by hand. Each behavior of the original that the package replaced was restored in a scratch copy and failed these tests. A new test pins the output of <code><a href="../reference/paramounter.html">paramounter()</a></code> on two of the shipped urine files.</li>
 </ul></div>
 </div>

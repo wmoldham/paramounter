@@ -1,12 +1,15 @@
-# Universal LC-MS parameters measured from the data
+# Distributions measured by paramounter()
 
-The result of a Paramounter analysis: the software-agnostic parameter
-distributions measured across the input files, together with the
-settings and the files they came from. Software-specific parameter sets
-(for xcms, MS-DIAL, and MZmine) are produced from this object by the
-translation functions, and
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws its
-distributions. Normally created by the analysis rather than by hand.
+[`paramounter()`](https://wmoldham.github.io/paramounter/reference/paramounter.md)
+returns a `universal_parameters` object. It holds one distribution for
+each measured quantity, the files measured, and the
+[pm_config](https://wmoldham.github.io/paramounter/reference/pm_config.md)
+used. Pass it to
+[`to_xcms()`](https://wmoldham.github.io/paramounter/reference/to_xcms.md),
+[`to_msdial()`](https://wmoldham.github.io/paramounter/reference/to_msdial.md),
+[`to_mzmine()`](https://wmoldham.github.io/paramounter/reference/to_mzmine.md),
+[`check_estimates()`](https://wmoldham.github.io/paramounter/reference/check_estimates.md)
+or [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 ## Usage
 
@@ -22,47 +25,46 @@ universal_parameters(
 
 - distributions:
 
-  Named list holding one finite numeric vector per universal quantity.
-  Must contain exactly `ppm` and `mz_diff` (relative mass tolerance in
-  ppm and absolute in Da, each zone's 2 SD), `ppm_step` (each zone's
-  largest step from its running mean m/z, in ppm, which sets the `ppm`
-  estimate), `ppm_apex` and `mz_apex` (each zone's largest distance from
-  its apex mass, in ppm and Da) and `mz_range` (its full m/z span, Da),
-  which MS-DIAL's and mzmine's mass tolerances test, `noise`,
-  `width_seconds` and `width_scans` (peak width in seconds and in
-  scans), `sn`, `height`, `mass_shift` (Da), `rt_shift` (seconds), and
-  `scan_interval` (each file's mean MS1 scan interval in seconds, which
-  floors
-  [`to_xcms()`](https://wmoldham.github.io/paramounter/reference/to_xcms.md)'s
-  lower `peakwidth` bound). A quantity with no measurements, such as the
-  shifts when only one file was analysed, is an empty vector.
+  A named list with one numeric vector for each quantity in the table.
 
 - files:
 
-  Character vector of the files the parameters were measured from.
+  Paths of the files measured.
 
 - config:
 
   The
   [pm_config](https://wmoldham.github.io/paramounter/reference/pm_config.md)
-  used for the analysis.
+  used.
 
 ## Value
 
-A `universal_parameters` object. Its `summary` property is a data frame
-with columns `quantity`, `n`, `min`, `max`, `mean`, and `median`.
+A `universal_parameters` object.
 
 ## Details
 
-The `summary` property is computed on access from `distributions`, so it
-always reflects them: one row per quantity giving the count and the
-minimum, maximum, mean, and median. The translation layer reads
-whichever statistic a given software parameter requires.
+|  |  |
+|----|----|
+| quantity | description |
+| `ppm`, `mz_diff` | twice the standard deviation of a zone's masses, in ppm and in Da |
+| `ppm_step` | the largest step of a zone's masses from their running mean, in ppm |
+| `ppm_apex`, `mz_apex` | the largest distance of a zone's masses from its apex mass, in ppm and in Da |
+| `mz_range` | the full m/z span of a zone's masses, in Da |
+| `noise` | the noise cutoff of each bin |
+| `width_seconds` | the base width of a zone, in seconds |
+| `width_scans` | the number of scans a zone's mass trace spans |
+| `sn` | the signal-to-noise ratio of a zone |
+| `height` | the apex intensity of a zone |
+| `mass_shift`, `rt_shift` | the range of an ion's apex m/z, in Da, and of its apex retention time, in seconds, across files |
+| `scan_interval` | the mean MS1 scan interval of each file, in seconds |
+
+A quantity that was not measured is an empty vector. `mass_shift` and
+`rt_shift` need two or more files. The `summary` property gives the
+count, minimum, maximum, mean and median of each distribution.
 
 ## Examples
 
 ``` r
-# normally produced by the analysis; an empty instance shows the structure
 universal_parameters()@summary
 #>         quantity n min max mean median
 #> 1            ppm 0  NA  NA   NA     NA
