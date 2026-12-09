@@ -77,6 +77,14 @@ test_that("the marks are the values the estimates are drawn from", {
   expect_equal(plot_marks(no_step)$ppm, c(q95 = q95(d$ppm)))
 })
 
+test_that("the apex distance takes the panel of mz_diff, which no setting reads", {
+  d <- full_dists(mz_diff = c(0.001, 0.002), mz_apex = c(0.001, 0.003), mz_range = c(0.002, 0.004))
+  expect_named(plot_marks(universal_parameters(distributions = d, files = "a")), c("mz_apex", "mz_range"))
+  # an object measured before mz_apex existed keeps its mz_diff panel
+  old <- universal_parameters(distributions = full_dists(mz_diff = c(0.001, 0.002)), files = "a")
+  expect_named(plot_marks(old), "mz_diff")
+})
+
 test_that("mark labels slide back inside the panel", {
   # a pair ending and starting at their lines: the upper label starts at 9.5
   # and is 2 wide, so it ends at 11.5, 1.5 past the panel's edge at 10, and

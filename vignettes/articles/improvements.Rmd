@@ -54,9 +54,9 @@ The published method took each tolerance from the largest value measured, after
 discarding the top 3% of its distribution. A tolerance set by the worst-measured
 zone widens the tolerance for every peak, and a peak built too wide cannot be
 repaired later. A threshold set low admits extra candidates, which quality control
-removes. We take `ppm`, the upper `peakwidth` bound, and the alignment tolerances of
-MS-DIAL and MZmine from a quantile of their untrimmed distributions, and the anchor
-grouping of xcms reads the largest drift after the top 3% is discarded.
+removes. We take `ppm`, the upper `peakwidth` bound, and the mass and alignment tolerances
+of MS-DIAL and MZmine from a quantile of their untrimmed distributions, and the
+anchor grouping of xcms reads the largest drift after the top 3% is discarded.
 [From measurements to settings](parameters.html#tolerances-and-thresholds)
 describes the rule and the evidence for it.
 
@@ -105,3 +105,17 @@ The tolerances of the final grouping must match the spread that remains after
 alignment, which the raw files cannot show. `to_xcms(params, data)` measures them
 on the aligned peaks. See
 [Grouping is measured after alignment](xcms.html#grouping-is-measured-after-alignment).
+
+## MS-DIAL and MZmine receive the quantities they compare
+
+The published method gave MZmine the mass tolerance and peak-width bounds of xcms,
+and gave MS-DIAL twice the standard deviation of a zone's masses, rounded up to
+0.01 Da. MS-DIAL and MZmine compare a mass with the apex of its
+peak, so `paramounter()` now measures each zone's largest distance from its apex
+mass and its full m/z span. MZmine's peak duration range runs from the narrowest
+measured peak to the widest, because the resolver drops any peak outside it.
+MS-DIAL's minimum peak height comes from the noise, because MS-DIAL compares it
+with the apex minus the higher edge of the peak. The alignment tolerances of both
+programs are widened by factors calibrated in each. On the urine files MS-DIAL
+found 41% more features repeating within 30% relative standard deviation, and
+MZmine 38% more. See [MS-DIAL and MZmine](parameters.html#ms-dial-and-mzmine).

@@ -132,9 +132,7 @@ of 0.012 Da.
 ## MS-DIAL and MZmine
 
 `to_msdial()` and `to_mzmine()` return tables of parameter names and values, which
-the user enters into each program. Their alignment tolerances are the 95th
-percentile (`tolerance_quantile`) of the drift between injections rather than its
-largest value, and, unlike the m/z window of the final xcms grouping, they are not
-doubled. Both programs match a peak that lies within the tolerance on either side
-of one of the feature's own peaks, so a window as wide as the spread of the feature
-suffices.
+the user enters into each program. Both programs align peaks on their own, so
+neither needs the anchor grouping or the measurement on aligned peaks above.
+[MS-DIAL and MZmine](parameters.html#ms-dial-and-mzmine) describes how each of
+their values is chosen.

@@ -16,6 +16,23 @@ test_that("a valid zone of interest produces the expected measurements", {
   expect_equal(r$height, 5000)
 })
 
+test_that("the apex distance and the m/z range are read from the apex mass", {
+  rt <- seq(10, 28, by = 2)
+  # as the walk returns them: the apex mass 500.0010 first, then the others.
+  # Their distances from it are 0, 2, 1, 1.5 and 3 mDa, so the largest is the
+  # last, 3 mDa below the apex; the span runs from 499.9980 to 500.0030, 5 mDa.
+  # Neither is the 2 SD, 4.0 mDa, nor depends on the order after the apex.
+  masses <- c(500.0010, 500.0030, 500.0000, 500.0025, 499.9980)
+  r <- zoi_features(masses, 500.0010, 2, 6, 4, rt, 5000, 100, 30, 120)
+  expect_equal(r$mz_apex, 0.003)
+  expect_equal(r$ppm_apex, 0.003 / 500.001 * 1e6)
+  expect_equal(r$mz_range, 0.005)
+  # the apex at the edge of the span: the distance reaches the whole range
+  edge <- zoi_features(c(499.998, 500.001, 500.0025), 499.998, 2, 4, 2, rt, 5000, 100, 30, 120)
+  expect_equal(edge$mz_apex, 0.0045)
+  expect_equal(edge$mz_range, 0.0045)
+})
+
 test_that("too few or too many masses are filtered to NULL", {
   rt <- seq_len(400)
   expect_null(zoi_features(220.01, 220.01, 2, 6, 4, seq(10, 28, by = 2), 5000, 100, 30, 120))

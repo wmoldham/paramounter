@@ -134,6 +134,10 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   # the ppm estimate is drawn from the step; see zoi_features()
   distributions$ppm_step <- as.numeric(tol$ppm_step)
   distributions$mz_diff <- as.numeric(tol$mz_diff)
+  # what the MS-DIAL and mzmine mass tolerances test; see zoi_features()
+  distributions$ppm_apex <- as.numeric(tol$ppm_apex)
+  distributions$mz_apex <- as.numeric(tol$mz_apex)
+  distributions$mz_range <- as.numeric(tol$mz_range)
   distributions$noise <- trim_distribution(noise_pooled, trim, "high")
   # Every zone wide enough enters, isolated or not. The base width is NA where
   # it could not be measured (base not reached, or too near the noise; see

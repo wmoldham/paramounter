@@ -32,12 +32,12 @@
 #'   lower bound therefore behaves like a threshold, and we take it from far
 #'   enough down the distribution to keep the narrowest real peaks.
 #'
-#' We summarise the tolerances `ppm` and `mz_diff` at `tolerance_quantile`, and
-#' the upper peak-width bound at `width_quantile`, rather than at their
-#' maximum. A maximum would be set by the single worst-measured zone, and a
-#' tolerance that wide degrades every peak built with it. The tolerance
-#' distributions arrive untrimmed, so each quantile is taken from the measured
-#' values rather than from values already cut once.
+#' We summarise the mass tolerances at `tolerance_quantile`, and the upper
+#' peak-width bound at `width_quantile`, rather than at their maximum. A
+#' maximum would be set by the single worst-measured zone, and a tolerance that
+#' wide degrades every peak built with it. The tolerance distributions arrive
+#' untrimmed, so each quantile is taken from the measured values rather than
+#' from values already cut once.
 #'
 #' `CentWave`'s region-of-interest step adds a centroid to a mass trace only if
 #' the centroid lies within `ppm` of the mean m/z of the centroids already in
@@ -50,21 +50,23 @@
 #' short the traces that wander, and fewer features repeated across pooled QC
 #' injections, while the known compounds did not change.
 #'
+#' MS-DIAL and MZmine compare masses differently from `CentWave`, so each
+#' quantity they test has its own estimate at `tolerance_quantile`.
+#' `max_ppm_apex` and `max_mz_apex` are each zone's largest distance from its
+#' apex mass, which MZmine's chromatogram builder and MS-DIAL's centroid
+#' tolerance compare with. `max_mz_range` is each zone's full m/z span, which
+#' must fit in one of MS-DIAL's mass slices. MZmine's peak duration range is a
+#' filter at both ends, so `width_range` gives the narrowest and widest base
+#' widths, and `median_width` sets its minimum search range.
+#'
 #' The instrument shifts give two estimates each. `max_mass_shift` and
 #' `max_rt_shift` are the maximum, which [to_xcms()] uses only for the grouping
 #' its `PeakGroupsParam` alignment anchors on. `align_mass_shift` and
-#' `align_rt_shift` are the alignment tolerances of MS-DIAL and MZmine, drawn
-#' like the other tolerances at the `tolerance_quantile` of the shift. A
-#' maximum moves with the number of features matched, and on Orbitrap
-#' lipidomics data a single feature set the maximum mass shift alone. The shift
-#' is each feature's range across the files, max minus min, and neither tool
-#' needs more than that range. Each matches a peak within plus or minus its
-#' tolerance of one anchor value, itself one of the feature's peaks (for
-#' MS-DIAL normally the reference file's peak, for MZmine's join aligner the
-#' base list's), and every member of a feature lies within its range of any
-#' other. Unlike xcms's half-stepped slices, these aligners therefore need no
-#' factor of two. Neither corrects retention times before aligning by default,
-#' so the raw, pre-alignment shift is the right one.
+#' `align_rt_shift` are the `tolerance_quantile` of the shift, which
+#' [to_msdial()] and [to_mzmine()] widen by a factor of their own. A maximum
+#' moves with the number of features matched, so a single far-off feature can
+#' set it. Neither program corrects retention times before aligning by default,
+#' so they need the raw, pre-alignment shift.
 #'
 #' The shift distributions arrive untrimmed, so the alignment tolerances are the
 #' `tolerance_quantile` of the full spread; trimming first would pull the 0.95
@@ -92,14 +94,19 @@ point_estimates <- function(params) {
   # each zone's largest distance from its running mean m/z, which centWave's
   # ROI step holds within ppm, rather than 2 SD; see zoi_features()
   ppm <- d$ppm_step
+  width <- d$width_seconds
   list(
     max_ppm = if (present(ppm)) ceiling(upper(ppm)) else NA_real_,
-    max_mz_diff = if (present(d$mz_diff)) ceiling(upper(d$mz_diff) * 100) / 100 else NA_real_,
+    max_ppm_apex = if (present(d$ppm_apex)) upper(d$ppm_apex) else NA_real_,
+    max_mz_apex = if (present(d$mz_apex)) upper(d$mz_apex) else NA_real_,
+    max_mz_range = if (present(d$mz_range)) upper(d$mz_range) else NA_real_,
     min_noise = if (present(d$noise)) floor(min(d$noise)) else NA_real_,
     min_peak_scan = if (present(d$width_scans)) floor(min(d$width_scans)) else NA_real_,
     min_peak_height = if (present(d$height)) floor(min(d$height)) else NA_real_,
     min_sn = if (present(d$sn)) max(3, min(d$sn)) else NA_real_,
     peakwidth = peakwidth,
+    width_range = if (present(width)) range(width) else c(NA_real_, NA_real_),
+    median_width = if (present(width)) stats::median(width) else NA_real_,
     max_mass_shift = if (present(d$mass_shift)) shift_anchor(d$mass_shift, params@config) else NA_real_,
     max_rt_shift = if (present(d$rt_shift)) shift_anchor(d$rt_shift, params@config) else NA_real_,
     align_mass_shift = if (present(d$mass_shift)) upper(d$mass_shift) else NA_real_,
@@ -184,48 +191,38 @@ require_estimates <- function(est, required, software) {
   invisible(est)
 }
 
-#' Assemble a translator's parameter/value table
+#' Round a tolerance up, or a lower bound down, to four decimals
 #'
-#' Shared by [to_msdial()] and [to_mzmine()], which differ only in their labels
-#' and the values they compute. The alignment tolerances, `align_mass_shift` and
-#' `align_rt_shift`, are appended only when the instrument shifts were measured,
-#' which needs two or more files.
+#' The translators' tolerances are small numbers in Da and minutes. Three
+#' decimals would print the urine files' mass shift of 3.37 mDa as 0.003 Da. Four
+#' decimals, rounded away from the peaks the setting must admit, keep every
+#' value at or beyond the measured one. The 1e-9 keeps a value already on the
+#' grid, such as 0.1 min, from being pushed a step by floating-point error.
 #'
-#' Values are rounded to three decimals, which suits every value but the
-#' alignment tolerances. The urine demo files' alignment mass tolerance of
-#' 3.37 mDa rounds to 0.003 Da, losing a tenth of itself. The two alignment
-#' tolerances are therefore rounded up to four decimals instead (0.0034 Da),
-#' which keeps them at or above the measured value, the direction every other
-#' tolerance is rounded in.
+#' @param x Numeric vector.
 #'
-#' @param parameter,value Parallel vectors: `parameter` character, `value`
-#'   numeric.
-#' @param est The list returned by `point_estimates()`.
-#' @param shift_labels Length-two character vector naming the mass- and
-#'   retention-time alignment tolerances.
+#' @return `x`, rounded.
+#' @noRd
+round_up <- function(x) {
+  ceiling(x * 1e4 - 1e-9) / 1e4
+}
+
+#' @rdname round_up
+#' @noRd
+round_down <- function(x) {
+  floor(x * 1e4 + 1e-9) / 1e4
+}
+
+#' A translator's parameter/value table
+#'
+#' @param value Named numeric vector, the names the labels to enter.
 #'
 #' @return A data frame with columns `parameter` and `value`.
 #' @noRd
-parameter_table <- function(
-    parameter,
-    value,
-    est,
-    shift_labels
-) {
-  value <- round(value, 3)
-  if (!is.na(est$align_mass_shift)) {
-    shifts <- c(est$align_mass_shift, est$align_rt_shift / 60)
-    parameter <- c(parameter, shift_labels)
-    value <- c(
-      value,
-      # the 1e-9 keeps a value already on the grid, such as 0.1 min, from being
-      # pushed up a step by floating-point error
-      ceiling(shifts * 1e4 - 1e-9) / 1e4
-    )
-  }
+parameter_table <- function(value) {
   data.frame(
-    parameter = parameter,
-    value = value
+    parameter = names(value),
+    value = unname(value)
   )
 }
 

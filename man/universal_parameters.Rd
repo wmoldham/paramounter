@@ -15,7 +15,9 @@ universal_parameters(
 universal quantity. Must contain exactly \code{ppm} and \code{mz_diff} (relative mass
 tolerance in ppm and absolute in Da, each zone's 2 SD), \code{ppm_step} (each
 zone's largest step from its running mean m/z, in ppm, which sets the
-\code{ppm} estimate), \code{noise},
+\code{ppm} estimate), \code{ppm_apex} and \code{mz_apex} (each zone's largest distance
+from its apex mass, in ppm and Da) and \code{mz_range} (its full m/z span, Da),
+which MS-DIAL's and mzmine's mass tolerances test, \code{noise},
 \code{width_seconds} and \code{width_scans} (peak width in seconds and in scans),
 \code{sn}, \code{height}, \code{mass_shift} (Da), \code{rt_shift} (seconds), and
 \code{scan_interval} (each file's mean MS1 scan interval in seconds, which

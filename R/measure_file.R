@@ -7,6 +7,9 @@ ZOI_COLUMNS <- list(
   ppm = NA_real_,
   ppm_step = NA_real_,
   mz_diff = NA_real_,
+  ppm_apex = NA_real_,
+  mz_apex = NA_real_,
+  mz_range = NA_real_,
   width_seconds = NA_real_,
   width_scans = NA_integer_,
   sn = NA_real_,
@@ -91,7 +94,8 @@ assemble_zoi <- function(rows) {
 #'
 #' @return A named list with `noise` (a numeric vector holding the noise cutoff
 #'   of each mass bin that contained signal), `zoi` (a data frame with one row
-#'   per measured zone and columns `ppm`, `ppm_step`, `mz_diff`,
+#'   per measured zone and columns `ppm`, `ppm_step`, `mz_diff`, `ppm_apex`,
+#'   `mz_apex`, `mz_range`,
 #'   `width_seconds`, `width_scans`, `sn`, `height`, `reference_mz`, `apex_rt`,
 #'   and `isolated`), and `scan_interval` (the mean interval between scans in
 #'   seconds, `NaN` for a single scan).
@@ -195,6 +199,9 @@ measure_file <- function(mz, intensity, rtime, config = pm_config()) {
         ppm = features$ppm,
         ppm_step = features$ppm_step,
         mz_diff = features$mz_diff,
+        ppm_apex = features$ppm_apex,
+        mz_apex = features$mz_apex,
+        mz_range = features$mz_range,
         width_seconds = width_seconds,
         width_scans = features$width_scans,
         sn = features$sn,

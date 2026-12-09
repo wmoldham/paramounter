@@ -132,7 +132,8 @@ test_that("two shipped urine files give the output this package gives today", {
   expect_equal(
     lengths(p@distributions),
     c(
-      ppm = 255L, ppm_step = 255L, mz_diff = 255L, noise = 27779L,
+      ppm = 255L, ppm_step = 255L, mz_diff = 255L,
+      ppm_apex = 255L, mz_apex = 255L, mz_range = 255L, noise = 27779L,
       width_seconds = 169L, width_scans = 12503L, sn = 12503L, height = 12503L,
       mass_shift = 47L, rt_shift = 47L, scan_interval = 2L
     )
@@ -147,6 +148,9 @@ test_that("two shipped urine files give the output this package gives today", {
   expect_identical(v$prefilter, c(2, 298))
   expect_equal(v$bw, 9.006)
   expect_equal(v$binSize, 0.00533850035037631)
-  expect_equal(to_msdial(p)$value, c(0.01, 464, 0.01, 2, 0.0029, 0.1126))
-  expect_equal(to_mzmine(p)$value, c(298, 2, 298, 464, 12, 0.133, 1.317, 0.0029, 0.1126))
+  expect_equal(to_msdial(p)$value, c(0.0076, 298, 0.01, 2, 0.0085, 0.3378))
+  expect_equal(
+    to_mzmine(p)$value,
+    c(298, 2, 298, 464, 0, 49.2866, 0.1821, 0.1108, 4.5602, 0.0057, 0, 0.2252)
+  )
 })

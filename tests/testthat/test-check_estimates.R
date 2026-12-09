@@ -106,30 +106,33 @@ test_that("a heavy tail shows up as a large ratio, and the maximum makes it wors
   expect_gt(r(heavy, tolerance_quantile = 1), r(heavy))
 })
 
-test_that("the mz_diff ratio is read before the 0.01 Da rounding", {
+test_that("the MS-DIAL and MZmine rows report the quantiles their settings start from", {
   set.seed(6)
-  # a spread of 0.2-3 mDa, which the rounding lifts to 0.01 Da
   d <- full_dists(
-    mz_diff = stats::rlnorm(300, log(5e-4), 0.6),
-    height = runif(300, 1e4, 1e6),
-    width_scans = sample(3:40, 300, TRUE)
+    ppm_apex = runif(300, 1, 9), mz_apex = runif(300, 1e-4, 4e-3),
+    mz_range = runif(300, 2e-4, 6e-3),
+    noise = runif(300, 100, 5000), width_scans = sample(3:40, 300, TRUE),
+    # one far-off feature, which a maximum would follow
+    mass_shift = c(runif(30, 0.0005, 0.002), 0.009),
+    rt_shift = c(runif(30, 2, 6), 40)
   )
-  for (q in c(0.95, 1)) {
-    p <- make_params(d, tolerance_quantile = q)
-    chk <- check_estimates(p)
-    row <- chk[chk$quantity == "mz_diff", ]
-    # the estimate is still the rounded value MS-DIAL receives
-    expect_equal(row$estimate, 0.01, info = q)
-    expect_equal(row$estimate, msdial_table(p)$value[1], info = q)
-    expect_equal(row$ratio, stats::quantile(d$mz_diff, q, names = FALSE) / stats::median(d$mz_diff), info = q)
-    expect_lt(row$ratio, row$estimate / row$median)
+  chk <- check_estimates(make_params(d))
+  for (q in c("ppm_apex", "mz_apex", "mz_range", "mass_shift", "rt_shift")) {
+    row <- chk[chk$quantity == q, ]
+    expect_equal(row$kind, "tolerance", info = q)
+    expect_equal(row$estimate, stats::quantile(d[[q]], 0.95, names = FALSE), info = q)
+    expect_equal(row$ratio, row$estimate / stats::median(d[[q]]), info = q)
   }
+  # the shift rows are the alignment tolerances, not xcms's anchor maximum
+  expect_lt(chk$estimate[chk$quantity == "mass_shift"], max(d$mass_shift[1:30]))
+  # mz_diff, which no setting is drawn from any more, has no row
+  expect_false("mz_diff" %in% check_estimates(make_params(full_dists(mz_diff = runif(9))))$quantity)
 })
 
 test_that("tolerances and thresholds are labelled", {
   set.seed(4)
   d <- full_dists(
-    ppm = runif(50, 1, 8), mz_diff = runif(50, 0.001, 0.01),
+    ppm = runif(50, 1, 8), mz_apex = runif(50, 0.001, 0.01),
     noise = runif(50, 100, 5000), width_seconds = runif(50, 3, 25),
     width_scans = sample(3:40, 50, TRUE), sn = runif(50, 3, 50),
     height = runif(50, 1e4, 1e6)
@@ -137,7 +140,7 @@ test_that("tolerances and thresholds are labelled", {
   chk <- check_estimates(make_params(d))
   kind <- function(q) chk$kind[chk$quantity == q]
   expect_identical(kind("ppm"), "tolerance")
-  expect_identical(kind("mz_diff"), "tolerance")
+  expect_identical(kind("mz_apex"), "tolerance")
   expect_identical(kind("width_seconds"), "tolerance")
   expect_identical(kind("noise"), "threshold")
   expect_identical(kind("sn"), "threshold")
@@ -154,7 +157,7 @@ test_that("unmeasured quantities are omitted and inputs are validated", {
     sn = runif(50, 3, 50), height = runif(50, 1e4, 1e6)
   )
   chk <- check_estimates(make_params(d))
-  expect_false(any(c("mass_shift", "rt_shift", "mz_diff") %in% chk$quantity))
+  expect_false(any(c("mass_shift", "rt_shift", "mz_apex") %in% chk$quantity))
   expect_equal(nrow(chk), 6L)
 
   expect_equal(nrow(check_estimates(make_params(full_dists()))), 0L)
