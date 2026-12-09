@@ -9,8 +9,9 @@ A modern R implementation of the Paramounter method (HuanLab/Paramounter; Guo et
 measures universal LC-MS parameters (mass tolerance, noise, peak width, S/N, peak
 height, instrument mass/RT shift) directly from centroided MS data files, then translates them into settings for xcms (primary), MS-DIAL, and MZmine.
 The original repository is MIT-licensed, "Copyright (c) 2021 HuanLab", and the
-package ships its urine demo files, so `DESCRIPTION` names HuanLab as `cph` and
-`inst/COPYRIGHTS` reproduces their notice (2026-12-08). Jian Guo and Tao Huan are
+package ships its urine demo files, so `DESCRIPTION` names HuanLab as `cph` beside
+Will, who holds the copyright on this package's code, and `inst/COPYRIGHTS`
+reproduces their notice (2026-12-08). Jian Guo and Tao Huan are
 credited as the method's authors in the README.
 
 Distribution is GitHub-only. Object system is S7. The MS stack is modern
@@ -50,11 +51,12 @@ back into the package, its tests, or the README.
 
 ### Unpublished data (2026-12-08)
 
-The rules were tuned on Will's unpublished Orbitrap lipidomics and HILIC data. The
-repository is public, and nothing about that data may appear in any committed file,
-commit message, or pull request: no study design, sample type, injection or pool
-counts, instrument model, scan interval, compound names, or any number measured on
-it. State the direction of a finding ("on Orbitrap lipidomics and HILIC data, a
+The rules were tuned on Will's unpublished Orbitrap lipidomics and HILIC data. Saying
+that the method was tuned on Orbitrap polar and lipid analyses, in those general
+terms, is fine. The repository is public, and nothing more specific about that data
+may appear in any committed file, commit message, or pull request: no study
+design, sample type, injection or pool counts, instrument model, scan interval,
+compound names, or any number measured on it. State the direction of a finding ("on Orbitrap lipidomics and HILIC data, a
 lower bound below 12 scans cost repeatable features") and quote numbers only from
 the urine demo files, which are published. The numbers live in the local-only
 notes under `reference/`, which also hold a copy of this file from before

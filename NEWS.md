@@ -28,10 +28,12 @@
 
 ## Packaging
 
-* `DESCRIPTION` names HuanLab as copyright holder in place of Jian Guo and Tao
-  Huan, because the original repository's MIT license names HuanLab. The package
-  ships the urine demo files from that repository, and the license requires its
-  notice to accompany copies, so the new file `inst/COPYRIGHTS` reproduces it.
+* `DESCRIPTION` names William Oldham as copyright holder of this package's code
+  and HuanLab, in place of Jian Guo and Tao Huan, as copyright holder of the
+  original code, because the original repository's MIT license names HuanLab.
+  The package ships the urine demo files from that repository, and that license
+  requires its notice to accompany copies, so the new file `inst/COPYRIGHTS`
+  reproduces it.
 
 ## Documentation
 
