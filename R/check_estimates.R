@@ -7,10 +7,12 @@
 # for tolerances and the lower end for thresholds.
 ESTIMATE_MAP <- list(
   ppm = list(field = "max_ppm", kind = "tolerance"),
-  mz_diff = list(field = "max_mz_diff", kind = "tolerance"),
+  ppm_apex = list(field = "max_ppm_apex", kind = "tolerance"),
+  mz_apex = list(field = "max_mz_apex", kind = "tolerance"),
+  mz_range = list(field = "max_mz_range", kind = "tolerance"),
   width_seconds = list(field = "peakwidth", kind = "tolerance"),
-  mass_shift = list(field = "max_mass_shift", kind = "tolerance"),
-  rt_shift = list(field = "max_rt_shift", kind = "tolerance"),
+  mass_shift = list(field = "align_mass_shift", kind = "tolerance"),
+  rt_shift = list(field = "align_rt_shift", kind = "tolerance"),
   noise = list(field = "min_noise", kind = "threshold"),
   width_scans = list(field = "min_peak_scan", kind = "threshold"),
   height = list(field = "min_peak_height", kind = "threshold"),
@@ -35,13 +37,11 @@ ESTIMATE_MAP <- list(
 #' mean m/z, because the `ppm` estimate is drawn from `ppm_step`; its `median`
 #' is the step's, not the 2 SD's.
 #'
-#' `mz_diff` is the one exception. Its estimate is rounded up to 0.01 Da for
-#' MS-DIAL, and that rounding alone puts it far above the median. On the urine
-#' demo files 0.01 Da is 6.8 times the median of 1.47 mDa, and on an Orbitrap,
-#' whose masses scatter less, the rounding puts it further above. Its ratio is
-#' therefore computed from the value before rounding, the `tolerance_quantile`,
-#' while `estimate` still shows the rounded value MS-DIAL receives. Lowering
-#' `tolerance_quantile` lowers that ratio but rarely the rounded estimate.
+#' MZmine's and MS-DIAL's mass tolerances are drawn from `ppm_apex`, `mz_apex`
+#' and `mz_range`, and their alignment tolerances from `mass_shift` and
+#' `rt_shift`. Each row reports the quantile the setting starts from. The two
+#' translators round some of these and widen others by a factor calibrated in
+#' each program, which their help pages give.
 #'
 #' Read the `kind` column before acting on a large ratio, because the two kinds
 #' fail differently.
@@ -62,9 +62,8 @@ ESTIMATE_MAP <- list(
 #'
 #' @return A data frame with one row per measured quantity and columns
 #'   `quantity`, `kind` (`"tolerance"` or `"threshold"`), `estimate` (the value
-#'   the translators will use), `median` (of the measured distribution), and
-#'   `ratio` (for `mz_diff`, of the estimate before rounding). Quantities with
-#'   no measurements are omitted.
+#'   the settings are drawn from), `median` (of the measured distribution), and
+#'   `ratio`. Quantities with no measurements are omitted.
 #'
 #' @examples
 #' \dontrun{
@@ -96,12 +95,6 @@ check_estimates <- function(params) {
   )
   middle <- vapply(d[quantity], stats::median, numeric(1), USE.NAMES = FALSE)
   ratio <- estimate / middle
-  # mz_diff's estimate is rounded up to 0.01 Da, which alone puts it several
-  # times above the median, so its ratio reads the value before rounding
-  mz <- quantity == "mz_diff"
-  if (any(mz)) {
-    ratio[mz] <- tolerance_upper(d$mz_diff, params@config) / middle[mz]
-  }
   lower <- kind == "threshold"
   ratio[lower] <- middle[lower] / estimate[lower]
   out <- data.frame(

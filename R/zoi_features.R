@@ -42,6 +42,20 @@
 #' as `collect_zoi_masses()` returns them. When the count does not match the
 #' span, `ppm_step` is `NA`.
 #'
+#' `mz_apex` is the zone's largest distance from its apex mass, in Da, and
+#' `ppm_apex` the same relative to `reference_mz`: `max(abs(masses -
+#' masses[1]))`, `collect_zoi_masses()` returning the apex mass first. A window
+#' fixed on the apex centroid admits a mass within this distance. MZmine's chromatogram
+#' builder takes centroids in order of intensity and opens a trace's m/z range
+#' around its most intense one, never re-centred or widened
+#' (`ModularADAPChromatogramBuilderTask`, `startNewChromatogramLimitMzRanges()`),
+#' and MS-DIAL re-extracts every peak at its apex centroid plus or minus `MS1
+#' tolerance for centroid` (`PeakSpottingCore`,
+#' `GetRecalculatedChromPeakFeaturesByMs1MsTolerance()`). `mz_range` is the
+#' zone's full span, `max(masses) - min(masses)`, in Da. MS-DIAL slices the m/z
+#' axis into windows of `mass slice width` either side of a centre stepped by
+#' that width, so an ion lies whole in one slice when its span is no wider.
+#'
 #' `width_scans` is the inclusive span `right_edge - left_edge + 1`.
 #'
 #' @param masses Numeric vector of m/z values gathered across the peak, the
@@ -68,7 +82,8 @@
 #'
 #' @return A named list with elements `reference_mz`, `apex_rt`, `ppm`,
 #'   `ppm_step` (`NA` for a single mass, or when the masses are not one per
-#'   scan of the span), `mz_diff` (absolute tolerance, Da), `width_scans`,
+#'   scan of the span), `mz_diff` (absolute tolerance, Da), `ppm_apex`,
+#'   `mz_apex` and `mz_range` (Da), `width_scans`,
 #'   `sn`, and `height`; or `NULL` if the zone fails the
 #'   mass-count filter.
 #'
@@ -129,6 +144,7 @@ zoi_features <- function(
     return(NULL)
   }
   mass_sd <- stats::sd(masses)
+  apex_distance <- max(abs(masses - masses[1L]))
 
   list(
     reference_mz = reference_mz,
@@ -136,6 +152,9 @@ zoi_features <- function(
     ppm = sd_range * mass_sd / reference_mz * 1e6,
     ppm_step = roi_step(masses, apex - left_edge, right_edge - left_edge + 1L),
     mz_diff = sd_range * mass_sd,
+    ppm_apex = apex_distance / reference_mz * 1e6,
+    mz_apex = apex_distance,
+    mz_range = max(masses) - min(masses),
     width_scans = right_edge - left_edge + 1L,
     sn = if (cutoff > 0) (apex_intensity - noise_mean) / noise_sd else apex_intensity,
     height = apex_intensity

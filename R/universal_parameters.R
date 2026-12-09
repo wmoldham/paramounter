@@ -2,7 +2,7 @@
 
 # The universal quantities measured by a Paramounter analysis, in canonical order.
 PM_QUANTITIES <- c(
-  "ppm", "ppm_step", "mz_diff", "noise", "width_seconds", "width_scans",
+  "ppm", "ppm_step", "mz_diff", "ppm_apex", "mz_apex", "mz_range", "noise", "width_seconds", "width_scans",
   "sn", "height", "mass_shift", "rt_shift", "scan_interval"
 )
 
@@ -35,7 +35,9 @@ empty_distributions <- function() {
 #'   universal quantity. Must contain exactly `ppm` and `mz_diff` (relative mass
 #'   tolerance in ppm and absolute in Da, each zone's 2 SD), `ppm_step` (each
 #'   zone's largest step from its running mean m/z, in ppm, which sets the
-#'   `ppm` estimate), `noise`,
+#'   `ppm` estimate), `ppm_apex` and `mz_apex` (each zone's largest distance
+#'   from its apex mass, in ppm and Da) and `mz_range` (its full m/z span, Da),
+#'   which MS-DIAL's and mzmine's mass tolerances test, `noise`,
 #'   `width_seconds` and `width_scans` (peak width in seconds and in scans),
 #'   `sn`, `height`, `mass_shift` (Da), `rt_shift` (seconds), and
 #'   `scan_interval` (each file's mean MS1 scan interval in seconds, which
@@ -134,12 +136,12 @@ method(print, universal_parameters) <- function(x, ...) {
 #'
 #' * the minimum, for the thresholds (`noise`, `width_scans`, `sn`, `height`);
 #' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
-#'   `ppm_step` and `mz_diff`, and its `width_quantile` (`q90`) for the upper
-#'   bound of `width_seconds`;
+#'   `ppm_step`, `mz_diff`, `ppm_apex`, `mz_apex` and `mz_range`, and its
+#'   `width_quantile` (`q90`) for the upper bound of `width_seconds`;
 #' * the maximum after dropping the top `1 - trim` (`q97`), for the instrument
 #'   shifts (`mass_shift`, `rt_shift`), which sets [to_xcms()]'s anchor
-#'   grouping, and also their `tolerance_quantile`, which sets the alignment
-#'   tolerances of [to_msdial()] and [to_mzmine()].
+#'   grouping, and also their `tolerance_quantile`, which [to_msdial()] and
+#'   [to_mzmine()] widen into their alignment tolerances.
 #'
 #' The `ppm` estimate is drawn from `ppm_step`, each zone's largest step from
 #' its running mean m/z, so the panel shows `ppm_step` in place of `ppm`, the
@@ -184,6 +186,9 @@ method(plot, universal_parameters) <- function(x, y, ...) {
     ppm = "mass tolerance (ppm)",
     ppm_step = "step from running mean (ppm)",
     mz_diff = "mass tolerance (Da)",
+    ppm_apex = "distance from apex mass (ppm)",
+    mz_apex = "distance from apex mass (Da)",
+    mz_range = "m/z range (Da)",
     noise = "noise level",
     width_seconds = "peak width (s)",
     width_scans = "peak width (scans)",
@@ -288,7 +293,10 @@ plot_marks <- function(x) {
       q,
       ppm = ,
       ppm_step = ,
-      mz_diff = upper(),
+      mz_diff = ,
+      ppm_apex = ,
+      mz_apex = ,
+      mz_range = upper(),
       width_seconds = c(
         stats::setNames(width_lower(v, x@config), lower_label),
         stats::setNames(tolerance_upper(v, x@config, x@config@width_quantile), width_label)

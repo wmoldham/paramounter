@@ -12,9 +12,8 @@ check_estimates(params)
 \value{
 A data frame with one row per measured quantity and columns
 \code{quantity}, \code{kind} (\code{"tolerance"} or \code{"threshold"}), \code{estimate} (the value
-the translators will use), \code{median} (of the measured distribution), and
-\code{ratio} (for \code{mz_diff}, of the estimate before rounding). Quantities with
-no measurements are omitted.
+the settings are drawn from), \code{median} (of the measured distribution), and
+\code{ratio}. Quantities with no measurements are omitted.
 }
 \description{
 Every processing parameter is drawn from one end of a measured distribution.
@@ -33,13 +32,11 @@ The \code{ppm} row reads \code{ppm_step}, each zone's largest step from its runn
 mean m/z, because the \code{ppm} estimate is drawn from \code{ppm_step}; its \code{median}
 is the step's, not the 2 SD's.
 
-\code{mz_diff} is the one exception. Its estimate is rounded up to 0.01 Da for
-MS-DIAL, and that rounding alone puts it far above the median. On the urine
-demo files 0.01 Da is 6.8 times the median of 1.47 mDa, and on an Orbitrap,
-whose masses scatter less, the rounding puts it further above. Its ratio is
-therefore computed from the value before rounding, the \code{tolerance_quantile},
-while \code{estimate} still shows the rounded value MS-DIAL receives. Lowering
-\code{tolerance_quantile} lowers that ratio but rarely the rounded estimate.
+MZmine's and MS-DIAL's mass tolerances are drawn from \code{ppm_apex}, \code{mz_apex}
+and \code{mz_range}, and their alignment tolerances from \code{mass_shift} and
+\code{rt_shift}. Each row reports the quantile the setting starts from. The two
+translators round some of these and widen others by a factor calibrated in
+each program, which their help pages give.
 
 Read the \code{kind} column before acting on a large ratio, because the two kinds
 fail differently.

@@ -114,7 +114,7 @@ test_that("measure_file returns the documented structure", {
   expect_identical(res$scan_interval, mean(diff(rt)))
   expect_type(res$noise, "double")
   expect_s3_class(res$zoi, "data.frame")
-  expect_named(res$zoi, c("ppm", "ppm_step", "mz_diff", "width_seconds", "width_scans", "sn", "height", "reference_mz", "apex_rt", "isolated"))
+  expect_named(res$zoi, c("ppm", "ppm_step", "mz_diff", "ppm_apex", "mz_apex", "mz_range", "width_seconds", "width_scans", "sn", "height", "reference_mz", "apex_rt", "isolated"))
   expect_equal(nrow(res$zoi), 2L)
   expect_true(all(res$zoi$isolated))
 })

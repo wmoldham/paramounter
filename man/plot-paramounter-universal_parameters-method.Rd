@@ -22,12 +22,12 @@ at the value its software parameter is drawn from:
 \itemize{
 \item the minimum, for the thresholds (\code{noise}, \code{width_scans}, \code{sn}, \code{height});
 \item \link{pm_config}'s \code{tolerance_quantile} (\code{q95} by default), for the tolerances
-\code{ppm_step} and \code{mz_diff}, and its \code{width_quantile} (\code{q90}) for the upper
-bound of \code{width_seconds};
+\code{ppm_step}, \code{mz_diff}, \code{ppm_apex}, \code{mz_apex} and \code{mz_range}, and its
+\code{width_quantile} (\code{q90}) for the upper bound of \code{width_seconds};
 \item the maximum after dropping the top \code{1 - trim} (\code{q97}), for the instrument
 shifts (\code{mass_shift}, \code{rt_shift}), which sets \code{\link[=to_xcms]{to_xcms()}}'s anchor
-grouping, and also their \code{tolerance_quantile}, which sets the alignment
-tolerances of \code{\link[=to_msdial]{to_msdial()}} and \code{\link[=to_mzmine]{to_mzmine()}}.
+grouping, and also their \code{tolerance_quantile}, which \code{\link[=to_msdial]{to_msdial()}} and
+\code{\link[=to_mzmine]{to_mzmine()}} widen into their alignment tolerances.
 }
 
 The \code{ppm} estimate is drawn from \code{ppm_step}, each zone's largest step from
