@@ -185,7 +185,9 @@ The cutoff is applied once, in `aggregate_files()`.
 `to_xcms()`, `to_msdial()`, `to_mzmine()` all read from `point_estimates()`
 (`R/point_estimates.R`), the single place where distributions collapse to point values
 (max ppm, min noise, the peak-width bounds, …). Change a
-conversion rule there and all three translators follow.
+conversion rule there and all three translators follow. The factors MS-DIAL and
+MZmine apply on top (below) live in `msdial_table()` and `mzmine_table()`, because
+they were calibrated in each program.
 
 Each translator splits into a `*_values()` / `*_table()` internal that is pure numerics
 (testable without xcms installed) and a thin exported wrapper that builds the
@@ -271,7 +273,7 @@ the tests' known answers.
   for when drawing an estimate from the end of a distribution is safe, and it came out
   of controlled xcms runs on unpublished Orbitrap lipidomics data.
 
-  A **tolerance** (`ppm`, `mz_diff`, `peakwidth`) governs how a peak is *built*.
+  A **tolerance** (`ppm`, the apex distance, `peakwidth`) governs how a peak is *built*.
   Setting it from an extreme degrades the peaks themselves and downstream filtering
   cannot undo it: a `ppm` at the distribution's maximum found far more chromatographic
   peaks than one near its bulk, produced *fewer* features, and widened each
@@ -301,7 +303,27 @@ the tests' known answers.
   scale per file, `round(lower / mean scan interval / 2)`, and below 6 the extra
   wavelets only split peaks. Every data set tested, the urine files included, lost
   repeatable features below scale 6. The floor lives in `xcms_values()` because it is
-  `CentWave`'s; MS-DIAL and MZmine keep the quantile.
+  `CentWave`'s.
+
+  MS-DIAL and MZmine test other quantities (2026-12-08, checked in MS-DIAL 5.5 and
+  MZmine 4.11 on the urine files and on Orbitrap lipidomics and HILIC data; the
+  numbers live in the local-only notes). MZmine's chromatogram builder and MS-DIAL's
+  centroid tolerance compare a centroid with the trace's apex mass, so each zone's
+  `ppm_apex` and `mz_apex` are measured, and MS-DIAL's mass slice must hold an ion's
+  full span, `mz_range`. Both apply `max(abs, ppm)`, so the unused part is emitted as
+  0. The factors over the q95 are calibrated, like `bw`'s. MZmine's scan-to-scan
+  tolerance is 4× `ppm_apex` (the count peaked at 3-4× and fell past 6× on both
+  instrument classes), its join aligner 2× the shifts, and MS-DIAL's alignment 3×
+  (4× was little better and opened the HILIC RT window wide enough to merge
+  isomers). The clean isolated zones wander less than every trace the programs build.
+  MZmine's peak duration range is a post-filter at both ends, so it is a threshold at
+  both and runs from the narrowest to the widest `width_seconds`; the q05-q90 range
+  dropped known lipids outright. Its minimum search range is ½ the median width, the
+  FWHM MZmine's own wizard sets. MS-DIAL compares its minimum peak height with the
+  apex minus the higher edge, so it takes the smallest *noise*, not the smallest
+  height. MS-DIAL cuts every peak at apex ± 20 points, which no setting reaches, so
+  `to_msdial()` warns. The resolver's own height, chromatographic threshold and min
+  ratio stay at MZmine's defaults, because changing them did not help.
 
   A **threshold** (`noise`, `snthresh`, `min_peak_height`, `width_scans`) governs how
   many candidates *pass*. A permissive one only adds candidates, and QC and blank
@@ -312,11 +334,10 @@ the tests' known answers.
   of false positive features", and tells users to raise thresholds by hand.
 
   `check_estimates()` reports the estimate-to-median ratio per quantity with this label
-  attached, so a user can tell a problem from the design. `mz_diff` is the exception:
-  `point_estimates()` rounds it up to 0.01 Da (the original's MS-DIAL rule), which
-  alone puts it many times the median on Orbitrap data, so its ratio reads the value
-  before rounding while `estimate` keeps the rounded one. The `ppm` row reads its median
-  from `ppm_step`, the distribution the estimate is drawn from.
+  attached, so a user can tell a problem from the design. Its rows report the quantile
+  each setting starts from, before the MS-DIAL and MZmine factors. The `ppm` row reads
+  its median from `ppm_step`, the distribution the estimate is drawn from. `mz_diff`
+  (the zones' 2 SD in Da) is still measured and plotted, but no setting reads it.
 
   Note one quirk that is faithful to the original and deliberately kept: `noise` and
   `width_scans` are trimmed on the tail that is never read, so their `min()` is a raw
@@ -398,9 +419,10 @@ only top-level construction needs `@include`.
 ## Roadmap
 
 The measurement and translation layers are complete and verified, `DESCRIPTION` and the
-README are written, and `README.Rmd` knits the demo-data workflow end to end. What
-remains: field-validating the MS-DIAL and MZmine exports in the programs themselves,
-and checking that each of their tolerances matches the test that program applies.
+README are written, and `README.Rmd` knits the demo-data workflow end to end. The
+MS-DIAL and MZmine exports were checked in the programs themselves (2026-12-08). On
+the Orbitrap data both stay short of xcms in repeatable features; on the urine files
+MS-DIAL is ahead of it.
 
 ### CI and the site (2026-12-07)
 

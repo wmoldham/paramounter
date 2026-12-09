@@ -692,13 +692,16 @@ reference m/z, outside the fences, and the walk stopped there.
 The masses recorded in step 6 are repeated measurements of one ion, and their
 spread measures the mass precision of the instrument for that ion, the
 scan-to-scan variation in the m/z it reports. `zoi_features()` reduces the output
-of step 6 to seven measurements.
+of step 6 to ten measurements.
 
 | measurement | calculation |
 |---|---|
 | `ppm`, mass spread in ppm | twice the standard deviation of the masses, divided by the reference m/z, × 10^6^ |
 | `mz_diff`, mass spread in Da | twice the standard deviation of the masses |
 | `ppm_step`, largest step from the running mean | in scan order, the largest distance of a mass from the mean of the masses before it, in ppm |
+| `mz_apex`, largest distance from the apex mass | the largest distance of a mass from the mass at the apex, in Da |
+| `ppm_apex`, the same in ppm | `mz_apex` divided by the reference m/z, × 10^6^ |
+| `mz_range`, full m/z span | the largest mass less the smallest, in Da |
 | `width_seconds`, base width | the width at 5% of the apex intensity (below) |
 | `width_scans`, width in scans | the number of scans the walk spans |
 | `sn`, signal-to-noise ratio | the apex intensity less the noise mean, divided by the noise standard deviation |
@@ -928,7 +931,8 @@ it (grey) are discarded.
 
 Each distribution then draws on its own subset of the zones that remain.
 
-* The mass tolerances, `ppm`, `ppm_step` and `mz_diff`, come from the isolated
+* The mass tolerances, `ppm`, `ppm_step`, `mz_diff`, `mz_apex`, `ppm_apex` and
+  `mz_range`, come from the isolated
   zones (step 8) at least five scans wide (`tolerance_min_scans`),
   `r fmt(nrow(tol))` zones on the urine files. Most zones are noise spikes a few
   scans wide, and those spikes would otherwise set the mass tolerances.
@@ -1037,6 +1041,8 @@ each and marks the value from which each parameter is taken (Figure 17).
 |---|---|
 | `ppm`, `mz_diff` | mass spread, relative and absolute |
 | `ppm_step` | the largest step of a mass trace from its running mean |
+| `ppm_apex`, `mz_apex` | the largest distance from the apex mass, relative and absolute |
+| `mz_range` | the full m/z span |
 | `noise` | the noise cutoff of each bin |
 | `width_seconds`, `width_scans` | the chromatographic peak width |
 | `sn` | the signal-to-noise ratio |
@@ -1053,6 +1059,6 @@ distribution of one quantity, as drawn by `plot(params)`. Dashed lines mark the
 value from which each parameter is taken. For a tolerance this value is the 95th
 percentile (q95), for a threshold the minimum, for the two bounds of the peak width
 the 5th and 90th percentiles of the base width, and for the scan interval the
-median. The drift panels carry two marks. MS-DIAL and MZmine take their alignment
+median. The drift panels carry two marks. MS-DIAL and MZmine start their alignment
 tolerances from the 95th percentile, and xcms takes the tolerances of its anchor
 grouping from the largest value after the top 3% is discarded (q97).
