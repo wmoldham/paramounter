@@ -51,12 +51,12 @@ back into the package, its tests, or the README.
 
 ### Unpublished data (2026-12-08)
 
-The rules were tuned on Will's unpublished Orbitrap lipidomics and HILIC data. Saying
-that the method was tuned on Orbitrap polar and lipid analyses, in those general
-terms, is fine. The repository is public, and nothing more specific about that data
-may appear in any committed file, commit message, or pull request: no study
-design, sample type, injection or pool counts, instrument model, scan interval,
-compound names, or any number measured on it. State the direction of a finding ("on Orbitrap lipidomics and HILIC data, a
+The rules were tuned on Will's unpublished Orbitrap lipidomics and HILIC data. Naming
+those data sets as Orbitrap HILIC, polar or lipid analyses is fine, and so is calling
+them plasma data sets, though that is rarely needed. The repository is public, and
+nothing more specific about that data may appear in any committed file, commit
+message, or pull request: no study design, injection or pool counts, instrument
+model, scan interval, compound names, or any number measured on it. State the direction of a finding ("on Orbitrap lipidomics and HILIC data, a
 lower bound below 12 scans cost repeatable features") and quote numbers only from
 the urine demo files, which are published. The numbers live in the local-only
 notes under `reference/`, which also hold a copy of this file from before
@@ -124,7 +124,7 @@ copy and watch the test fail.
 
 What the tests cannot show is that a rule is *better*: that comes from known
 compounds and repeatable features on real studies, data that cannot ship and runs
-that take hours. That evidence lives in the roxygen block, NEWS, and the pkgdown
+that take hours. That evidence lives in NEWS and the pkgdown
 articles, chiefly "Improvements on the published method"
 (`vignettes/articles/improvements.Rmd`).
 
@@ -257,7 +257,7 @@ reproducing Table S-7, is served by the `v0.5.0` tag. The removal was checked to
 leave the default output identical on the urine files and three Orbitrap files.
 
 Do not reintroduce a flag for a new change. Make the change, record the evidence in
-the roxygen block and NEWS, add an entry to the improvements article, and update
+NEWS and the articles, add an entry to the improvements article, and update
 the tests' known answers.
 
 ### Other decisions
@@ -411,9 +411,14 @@ only top-level construction needs `@include`.
   multi-line function **definitions** get one argument per line.
 - `stop()` uses `call. = FALSE` with backtick-quoted argument names. Functions validate
   up front and error rather than silently coercing.
-- Roxygen blocks are prose-heavy: they explain *why* a step exists, how it relates to its
-  neighbours, and where behaviour matches or deviates from the original. Match that
-  depth on new functions.
+- Roxygen is short and declarative (Will, 2026-12-08). A block says what the function
+  does, what each argument means, and what it returns, in short sentences or a table,
+  and an exported block ends with a link to the article that holds the detail. An
+  internal step names its step in the method article ("Step 6 of the method").
+  Evidence, data sets, counts, comparisons with the original and caveats go in the
+  articles and NEWS, never in roxygen. Before then the blocks repeated the articles'
+  evidence at length, and the reference pages were unreadable. Exported examples run
+  on two urine files inside `\donttest{}`.
 - Every R file opens with a `# <filename>.R` comment.
 
 ## Roadmap

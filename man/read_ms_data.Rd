@@ -7,56 +7,31 @@
 read_ms_data(file, ms_level = 1L, polarity = NULL)
 }
 \arguments{
-\item{file}{Single path to an existing mass-spectrometry data file.}
+\item{file}{Path to an mzML, mzXML or netCDF file.}
 
-\item{ms_level}{Single positive integer giving the MS level to extract
-(default \code{1}).}
+\item{ms_level}{The MS level to read.}
 
-\item{polarity}{The polarity to extract, in the coding Spectra and xcms use:
-\code{1} for positive, \code{0} for negative. \code{NULL}, the default, reads every scan,
-and is an error when the file holds both polarities at \code{ms_level}.}
+\item{polarity}{\code{1} for positive scans, \code{0} for negative scans, or \code{NULL} for
+every scan.}
 }
 \value{
-A named list with \code{mz} and \code{intensity} (each a list holding one
-numeric vector per scan, parallel to one another) and \code{rtime} (a numeric
-vector of scan retention times). All three have one entry per scan at the
-requested MS level.
+A list with one entry per scan in each of three elements. \code{mz} and
+\code{intensity} are lists of numeric vectors, and \code{rtime} is a numeric vector of
+retention times in seconds.
 }
 \description{
-Reads a single mass-spectrometry data file and extracts the per-scan peak
-data the analysis works from: for each scan at the requested MS level, the m/z
-values and their intensities, together with the scan retention times. Reading
-uses the Spectra package with its mzR backend, so any format mzR supports
-(mzML, mzXML, CDF) can be read.
+\code{read_ms_data()} reads the centroids of every scan at one MS level, using
+Spectra with the mzR backend. \code{\link[=paramounter]{paramounter()}} calls it for each file.
 }
 \details{
-The analysis expects centroided spectra. Profile data can be read, but
-centroid it first or the measurements will not mean anything.
-
-A file acquired with polarity switching holds two runs interleaved scan by
-scan, and must be measured one polarity at a time: read whole, every ion is
-missing from every other scan, so no mass trace survives more than one scan
-and nothing is measured. \code{polarity} selects one. Left at \code{NULL} on such a
-file, reading stops with an error rather than return the interleaved scans.
-To measure a polarity-switching run, pass a reader to \code{\link[=paramounter]{paramounter()}} that
-selects one, and run it once per polarity.
+The data must be centroided. A file acquired with polarity switching must be
+read one polarity at a time, and reading it whole is an error.
 }
 \examples{
-\dontrun{
-f <- system.file("microtofq/MM14.mzML", package = "msdata")
-traces <- read_ms_data(f)
-length(traces$rtime)
-
-# one polarity of a polarity-switching file, then both through paramounter()
-traces <- read_ms_data("switching.mzML", polarity = 1)
-positive <- paramounter(
-  files,
-  reader = function(file) read_ms_data(file, polarity = 1)
-)
-negative <- paramounter(
-  files,
-  reader = function(file) read_ms_data(file, polarity = 0)
-)
+\donttest{
+file <- system.file("extdata", "UrineOriginal1.mzXML", package = "paramounter")
+scans <- read_ms_data(file)
+length(scans$rtime)
 }
 
 }

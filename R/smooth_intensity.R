@@ -1,23 +1,17 @@
 # smooth_intensity.R
 
-#' Smooth a chromatographic intensity trace
+#' Smooth a chromatogram
 #'
-#' Applies a triangular (Bartlett) weighted moving average to an intensity
-#' vector. This is the smoothing step used when building extracted-ion
-#' chromatograms prior to zone-of-interest detection. The window is symmetric,
-#' with `half_window` points on each side of the centre; weights rise linearly
-#' towards the centre (`1, 2, ..., half_window + 1, ..., 2, 1`) and are
-#' renormalised at the two ends so that each position is averaged only over the
-#' points that actually exist. A `half_window` of `0` returns the input unchanged.
+#' Step 3 of the method. Replaces each intensity with a weighted mean of the
+#' intensities within `half_window` scans on either side. The weights fall
+#' linearly from the centre, `1, 2, ..., half_window + 1, ..., 2, 1`, and are
+#' renormalised at the ends of the trace. A `half_window` of `0` returns the
+#' input unchanged.
 #'
-#' @param intensity Numeric vector of intensities ordered by scan (retention
-#'   time). Must be finite: no `NA`, `NaN`, or infinite values.
-#' @param half_window Single non-negative integer giving the number of points
-#'   on each side of the smoothing window. `0` (the default) applies no
-#'   smoothing.
+#' @param intensity Numeric vector of finite intensities in scan order.
+#' @param half_window Number of scans on each side of the centre.
 #'
 #' @return A numeric vector the same length as `intensity`.
-#'
 #' @noRd
 smooth_intensity <- function(intensity, half_window = 0L) {
   check_numeric_vector(intensity, "intensity")

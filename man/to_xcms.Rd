@@ -2,7 +2,7 @@
 % Please edit documentation in R/to_xcms.R
 \name{to_xcms}
 \alias{to_xcms}
-\title{Translate universal parameters to xcms settings}
+\title{Translate the measurements into xcms settings}
 \usage{
 to_xcms(params, data = NULL, samples = NULL, sample_groups = NULL)
 }
@@ -10,162 +10,77 @@ to_xcms(params, data = NULL, samples = NULL, sample_groups = NULL)
 \item{params}{A \link{universal_parameters} object from \code{\link[=paramounter]{paramounter()}}.}
 
 \item{data}{Optional aligned \code{XcmsExperiment}, after \code{findChromPeaks()} and
-\code{adjustRtime()}. When given, \code{group} is measured on its peaks (see the
-section below).}
+\code{adjustRtime()}. If given, \code{group} is measured on its peaks.}
 
-\item{samples}{Optional integer indices of the pooled QC (or other replicate)
-injections in the experiment, at least 3. Without \code{data} they become the
-\code{PeakGroupsParam} alignment subset; with \code{data}, grouping is measured on
-them, so pass the same indices with and without \code{data}. Without \code{samples},
-alignment uses every injection, and grouping is measured on up to 30
-injections evenly spaced through \code{data}, which spans the run (assuming
-acquisition order) and bounds the time taken.}
+\item{samples}{Optional indices of at least 3 replicate injections, such as
+the pooled QCs. Alignment and the grouping measurement use them. Pass the
+same indices with and without \code{data}. Without \code{samples}, alignment uses
+every injection, and the grouping is measured on up to 30 injections spread
+through \code{data}.}
 
-\item{sample_groups}{Optional vector assigning each file of the \strong{experiment
-you are about to process} to a sample group, one entry per file, passed to
-the \code{PeakDensityParam}. This vector is normally longer than \code{params@files},
-because measuring a handful of representative injections spares you
-measuring all of them; its length is not checked against them.
-
-The default puts every \emph{measured} file in one group, which is only right
-when you are processing exactly the files you measured. Otherwise set it to
-the study's injection classes. With one group, a feature must be found in
-half of all injections, so a feature carried only by the pooled QCs or by
-one sample group is dropped. Without \code{data}, a \code{samples} index past the
-measured files shows that more injections are being processed, so leaving
-\code{sample_groups} out then is an error. With \code{data}, the default is one group
-over every injection in \code{data}.}
+\item{sample_groups}{The sample group of each injection to be processed. The
+default puts every injection in one group, in which xcms keeps a feature
+only if it is found in half of all injections. Without \code{data}, it is
+required when \code{samples} reaches past the measured files.}
 }
 \value{
-A named list with \code{chrom_peaks} (a \code{CentWaveParam}), \code{group} (a
-\code{PeakDensityParam}), and \code{retention} (a \code{PeakGroupsParam}), ready for
-\code{findChromPeaks()}, \code{groupChromPeaks()}, and \code{adjustRtime()}; and \code{merge}
-(a \code{MergeNeighboringPeaksParam}) for \code{refineChromPeaks()}.
+A list of four xcms parameter objects. \code{chrom_peaks} is a
+\code{CentWaveParam} for \code{findChromPeaks()}, \code{merge} a
+\code{MergeNeighboringPeaksParam} for \code{refineChromPeaks()}, \code{group} a
+\code{PeakDensityParam} for \code{groupChromPeaks()}, and \code{retention} a
+\code{PeakGroupsParam} for \code{adjustRtime()}.
 }
 \description{
-Converts a \link{universal_parameters} object into the parameter objects for an
-xcms workflow. A \code{CentWaveParam} sets chromatographic peak detection, a
-\code{MergeNeighboringPeaksParam} joins the pieces \code{CentWave} splits a peak into,
-a \code{PeakDensityParam} sets correspondence (grouping), and a \code{PeakGroupsParam}
-sets retention-time alignment.
+\code{to_xcms()} returns the parameter objects for peak detection, merging of
+split peaks, grouping and retention time alignment in xcms.
 }
 \details{
-The conversions follow the Paramounter method. \code{CentWave}'s
-region-of-interest step adds a centroid to a mass trace only if the centroid
-lies within \code{ppm} of the mean m/z of the centroids already in the trace, so
-\code{ppm} is the rounded-up 0.95 quantile of the largest such distance measured
-on each zone (\code{ppm_step}). \code{noise} and the prefilter intensity are the
-rounded-down minimum noise, and the prefilter peak count is the rounded-down
-minimum peak width in scans. \code{snthresh} is the minimum signal-to-noise
-floored at 3. The peak-width range is the 0.05 and 0.9 quantiles of the
-peaks' base widths, at 5\% of the apex (by default; see \link{pm_config}'s
-\code{tolerance_quantile} and \code{width_quantile}), with the lower bound raised to
-at least 12 MS1 scans.
-
-The 12-scan floor is twelve times the median across files of each file's
-mean scan interval, rounded up to 0.1 s. \code{CentWave} works in scans, not
-seconds. It turns the lower bound into its smallest wavelet scale,
-\code{round(lower / mean(diff(rtime)) / 2)}, and asks every region of interest
-for \code{max(4, scale - 2)} points. Below scale 6 that minimum is already at 4,
-so a smaller bound only adds smaller wavelets, which split peaks. Twelve
-scans is the middle of the band that rounds to scale 6. On every data set we
-checked, Orbitrap lipidomics and HILIC data in both polarities and the
-shipped urine Q-TOF data, fewer features repeated within 30\% RSD when the
-lower bound fell below scale 6. On the urine data, whose 2.8 s scan interval
-puts the 5th percentile of the base widths at 3.4 scans, a lower bound of
-9 s rather than 34 s found 35\% fewer such features. On the lipidomics data
-the floor integrated the known compounds as well as the percentile did.
-Where the 5th percentile already lies above the floor, the lower bound stays
-at the 5th percentile. On HILIC data the 5th percentile lies above the
-floor, and lower bounds between the two cut the tails off more of the known
-compounds than the percentile did. The floor belongs to \code{CentWave}, so MS-DIAL and MZmine
-keep the percentile.
-
-\code{integrate} is \code{2}. Under \code{2}, \code{CentWave} places each peak's edges on the
-raw trace; under \code{1} it places them by descending the wavelet coefficients,
-and a tailing peak loses its tail. On Orbitrap HILIC and lipidomics data, the
-largest piece of a known compound kept more of its tail under \code{2} than under
-\code{1}, with no more split peaks and about the same area RSD across pooled QC
-injections. The cost is that the edges of a tall peak run down to the
-baseline, which adds a little baseline to the peak's area.
-}
-\section{Merging split peaks}{
-
-\code{merge} is for \code{refineChromPeaks()}, run directly after \code{findChromPeaks()}.
-At the \code{peakwidth} that \code{to_xcms()} returns, \code{CentWave} finds many peaks in
-pieces, which overlap or sit within a few seconds of each other, a fraction
-of a ppm apart. On Orbitrap lipidomics data without merging, many known
-compounds came out in more than one piece, and far more features held two
-peaks from one injection than under hand-tuned processing of the same data.
-The pieces also leave few features to measure grouping on, because
-\code{to_xcms(params, data)} measures grouping only on features that never hold
-two peaks from one injection. Merging peaks within 4 s at the detection
-\code{ppm}, when the signal between them stays above 75\% of the smaller apex,
-brought the features found, and the features holding two peaks from one
-injection, level with the hand-tuned processing, and left many more features
-to measure grouping on. We took \code{expandRt = 4} and \code{minProp = 0.75} from
-that hand-tuned processing and did not measure them. The merge is slow on a
-large study.
+\tabular{ll}{
+   setting \tab value \cr
+   \code{ppm} \tab \code{tolerance_quantile} of \code{ppm_step}, rounded up \cr
+   \code{peakwidth} \tab \code{1 - tolerance_quantile} and \code{width_quantile} of \code{width_seconds}, with a lower bound of at least 12 MS1 scans \cr
+   \code{noise} and the intensity of \code{prefilter} \tab smallest \code{noise} \cr
+   the scan count of \code{prefilter} \tab smallest \code{width_scans} \cr
+   \code{snthresh} \tab smallest \code{sn}, and at least 3 \cr
+   \code{integrate} \tab \code{2} \cr
+   \code{merge} \tab \code{expandRt = 4}, \code{minProp = 0.75} and the detection \code{ppm} \cr
+   \code{retention} \tab \code{minFraction = 0.9}, \code{span = 0.4}, and \code{samples} as the subset \cr
 }
 
-\section{Settings for detection and for grouping}{
 
-Detection works on each raw file alone, so its settings come from the raw
-files \code{\link[=paramounter]{paramounter()}} measured. The final \code{groupChromPeaks()} acts on peaks
-that are already detected and aligned, and it needs the spread that one
-ion's peaks still have after alignment, which the raw files cannot show.
-\itemize{
-\item \code{to_xcms(params)}, used before processing, returns a \code{group} whose
-\code{binSize} and \code{bw} come from the raw-file shifts (\code{mass_shift},
-\code{rt_shift}), which describe the run \emph{before} alignment. These values suit
-the initial grouping that \code{PeakGroupsParam} alignment anchors on, and no
-later grouping.
-\item \code{to_xcms(params, data)}, used after \code{adjustRtime()}, measures \code{group} on
-the aligned peaks of \code{data}. It groups the peaks of the \code{samples}
-injections once at a wide window and keeps the features that hold one ion,
-found in at least 70\% of the injections and never twice in one. The m/z
-window is twice the \code{tolerance_quantile} of their m/z range. It is a ppm
-window when the range grows with m/z, as it does on an Orbitrap, and a
-fixed \code{binSize} when it does not. \code{bw} is six times their median aligned
-retention-time SD. On Orbitrap lipidomics and HILIC data in both
-polarities, and on the shipped urine Q-TOF data, these values fell on the
-plateau of the windows we found by sweeping, at the cost of one grouping
-pass. A message reports what was measured.
+Without \code{data}, the \code{binSize} and \code{bw} of \code{group} are the largest
+\code{mass_shift} and \code{rt_shift} after \code{trim}. They describe the drift between
+files before alignment and suit only the grouping that anchors alignment.
+When the drift was not measured, as with one file, they fall back to a
+\code{binSize} of 0.012 Da and a \code{bw} of 5 s, with a warning. With an aligned \code{XcmsExperiment} as \code{data}, \code{to_xcms()}
+measures \code{group} on its peaks for the final grouping.
+
+\href{https://wmoldham.github.io/paramounter/articles/xcms.html}{Processing a study with xcms}
+gives the workflow.
+\href{https://wmoldham.github.io/paramounter/articles/parameters.html}{From measurements to settings}
+gives the evidence for each value.
 }
-
-When the instrument shifts were never measured, \code{to_xcms(params)} falls back
-to a \code{bw} of \code{5} and a \code{binSize} of \code{0.012} and issues a warning. The shifts
-go unmeasured with a single file, and also when several files share no zone
-that matched across all of them.
-}
-
-\section{Alignment}{
-
-\code{retention} is a \code{PeakGroupsParam}, which aligns on peak groups found in
-nearly every injection (\code{minFraction = 0.9}) with a loess fit
-(\code{span = 0.4}). When \code{samples} is given it becomes the alignment subset, and
-every other injection takes the average adjustment of the subset injections
-either side of it (\code{subsetAdjust = "average"}), which suits pooled QC
-injections spread through the run. We took these settings from our own
-processing of Orbitrap lipidomics and HILIC data. Obiwarp, which warps the
-whole profile rather than anchoring on peaks, made the shipped urine data
-worse. Across the five injections, the median retention-time SD of one ion
-rose from 1.13 s unaligned to 2.01 s after Obiwarp, while peak-group
-alignment lowered it to 1.04 s.
-}
-
 \examples{
+\donttest{
+files <- list.files(
+  system.file("extdata", package = "paramounter"),
+  pattern = "\\\\.mzXML$",
+  full.names = TRUE
+)
+params <- paramounter(files[1:2])
+to_xcms(params)$chrom_peaks
+}
+
 \dontrun{
-params <- paramounter(files)
-groups <- sampleData(data)$type # one sample group per injection in data
+# `data` is an XcmsExperiment, `qc` the indices of its pooled QC injections,
+# and `groups` the sample group of each injection
 xp <- to_xcms(params, samples = qc, sample_groups = groups)
-data <- findChromPeaks(data, xp$chrom_peaks)
-data <- refineChromPeaks(data, xp$merge) # join split peaks
-data <- groupChromPeaks(data, xp$group) # anchors for alignment
-data <- adjustRtime(data, xp$retention)
-# grouping measured on the aligned peaks
+data <- xcms::findChromPeaks(data, xp$chrom_peaks)
+data <- xcms::refineChromPeaks(data, xp$merge)
+data <- xcms::groupChromPeaks(data, xp$group)
+data <- xcms::adjustRtime(data, xp$retention)
 xp <- to_xcms(params, data, samples = qc, sample_groups = groups)
-data <- groupChromPeaks(data, xp$group)
+data <- xcms::groupChromPeaks(data, xp$group)
 }
 
 }

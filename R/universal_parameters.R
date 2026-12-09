@@ -17,43 +17,41 @@ empty_distributions <- function() {
   stats::setNames(rep(list(numeric(0)), length(PM_QUANTITIES)), PM_QUANTITIES)
 }
 
-#' Universal LC-MS parameters measured from the data
+#' Distributions measured by paramounter()
 #'
-#' The result of a Paramounter analysis: the software-agnostic parameter
-#' distributions measured across the input files, together with the settings and
-#' the files they came from. Software-specific parameter sets (for xcms,
-#' MS-DIAL, and MZmine) are produced from this object by the translation
-#' functions, and `plot()` draws its distributions. Normally created by the
-#' analysis rather than by hand.
+#' [paramounter()] returns a `universal_parameters` object. It holds one
+#' distribution for each measured quantity, the files measured, and the
+#' [pm_config] used. Pass it to [to_xcms()], [to_msdial()], [to_mzmine()],
+#' [check_estimates()] or `plot()`.
 #'
-#' The `summary` property is computed on access from `distributions`, so it
-#' always reflects them: one row per quantity giving the count and the minimum,
-#' maximum, mean, and median. The translation layer reads whichever statistic a
-#' given software parameter requires.
+#' | quantity | description |
+#' |---|---|
+#' | `ppm`, `mz_diff` | twice the standard deviation of a zone's masses, in ppm and in Da |
+#' | `ppm_step` | the largest step of a zone's masses from their running mean, in ppm |
+#' | `ppm_apex`, `mz_apex` | the largest distance of a zone's masses from its apex mass, in ppm and in Da |
+#' | `mz_range` | the full m/z span of a zone's masses, in Da |
+#' | `noise` | the noise cutoff of each bin |
+#' | `width_seconds` | the base width of a zone, in seconds |
+#' | `width_scans` | the number of scans a zone's mass trace spans |
+#' | `sn` | the signal-to-noise ratio of a zone |
+#' | `height` | the apex intensity of a zone |
+#' | `mass_shift`, `rt_shift` | the range of an ion's apex m/z, in Da, and of its apex retention time, in seconds, across files |
+#' | `scan_interval` | the mean MS1 scan interval of each file, in seconds |
 #'
-#' @param distributions Named list holding one finite numeric vector per
-#'   universal quantity. Must contain exactly `ppm` and `mz_diff` (relative mass
-#'   tolerance in ppm and absolute in Da, each zone's 2 SD), `ppm_step` (each
-#'   zone's largest step from its running mean m/z, in ppm, which sets the
-#'   `ppm` estimate), `ppm_apex` and `mz_apex` (each zone's largest distance
-#'   from its apex mass, in ppm and Da) and `mz_range` (its full m/z span, Da),
-#'   which MS-DIAL's and mzmine's mass tolerances test, `noise`,
-#'   `width_seconds` and `width_scans` (peak width in seconds and in scans),
-#'   `sn`, `height`, `mass_shift` (Da), `rt_shift` (seconds), and
-#'   `scan_interval` (each file's mean MS1 scan interval in seconds, which
-#'   floors [to_xcms()]'s lower `peakwidth` bound). A quantity with no
-#'   measurements, such as the shifts when only
-#'   one file was analysed, is an empty vector.
-#' @param files Character vector of the files the parameters were measured from.
-#' @param config The [pm_config] used for the analysis.
+#' A quantity that was not measured is an empty vector. `mass_shift` and
+#' `rt_shift` need two or more files. The `summary` property gives the count,
+#' minimum, maximum, mean and median of each distribution.
 #'
-#' @return A `universal_parameters` object. Its `summary` property is a data
-#'   frame with columns `quantity`, `n`, `min`, `max`, `mean`, and `median`.
+#' @param distributions A named list with one numeric vector for each quantity in
+#'   the table.
+#' @param files Paths of the files measured.
+#' @param config The [pm_config] used.
+#'
+#' @return A `universal_parameters` object.
 #'
 #' @include pm_config.R
 #'
 #' @examples
-#' # normally produced by the analysis; an empty instance shows the structure
 #' universal_parameters()@summary
 #'
 #' @export
@@ -129,51 +127,40 @@ method(print, universal_parameters) <- function(x, ...) {
   invisible(x)
 }
 
-#' Plot the universal-parameter distributions
+#' Plot the measured distributions
 #'
-#' Draws a diagnostic panel of histograms, one per measured quantity, each marked
-#' at the value its software parameter is drawn from:
+#' `plot()` draws a histogram of each measured distribution. A dashed line marks
+#' each value a setting is read from.
 #'
-#' * the minimum, for the thresholds (`noise`, `width_scans`, `sn`, `height`);
-#' * [pm_config]'s `tolerance_quantile` (`q95` by default), for the tolerances
-#'   `ppm_step`, `ppm_apex`, `mz_apex` and `mz_range`, and its
-#'   `width_quantile` (`q90`) for the upper bound of `width_seconds`;
-#' * the maximum after dropping the top `1 - trim` (`q97`), for the instrument
-#'   shifts (`mass_shift`, `rt_shift`), which sets [to_xcms()]'s anchor
-#'   grouping, and also their `tolerance_quantile`, which [to_msdial()] and
-#'   [to_mzmine()] widen into their alignment tolerances.
+#' | quantity | marked at |
+#' |---|---|
+#' | the thresholds `noise`, `width_scans`, `sn` and `height` | the minimum |
+#' | the mass tolerances `ppm_step`, `ppm_apex`, `mz_apex` and `mz_range` | `tolerance_quantile` |
+#' | `width_seconds` | `1 - tolerance_quantile` and `width_quantile` |
+#' | `mass_shift`, `rt_shift` | `tolerance_quantile`, and the maximum after `trim` |
+#' | `scan_interval` | the median |
 #'
-#' The `ppm` estimate is drawn from `ppm_step`, each zone's largest step from
-#' its running mean m/z, so the panel shows `ppm_step` in place of `ppm`, the
-#' zones' 2 SD, which sets only the ppm cutoff. No setting reads `mz_diff`, the
-#' same 2 SD in Da, so `mz_apex` takes its panel.
-#'
-#' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
-#' its lower end, at `1 - tolerance_quantile` (`q5` by default). The MS1 scan
-#' interval is marked at its median, the
-#' value [to_xcms()]'s floor on the lower bound is drawn from. Quantities with no measurements, such as the instrument
-#' shifts when only one file was analysed, are omitted. The parameters
-#' themselves are derived from the marked values, rounded; the exact
-#' per-software values come from [to_xcms()],
-#' [to_msdial()], and [to_mzmine()].
+#' `ppm` and `mz_diff` are not drawn, because no software setting is read from
+#' them.
 #'
 #' @param x A [universal_parameters] object.
-#' @param y Ignored, and present only because the `plot` generic it specialises
-#'   takes it. The panel is drawn entirely from `x`.
-#' @param ... Ignored.
+#' @param y Unused. The `plot()` generic requires it.
+#' @param ... Unused.
 #'
 #' @return `x`, invisibly.
 #'
-# No \usage block. roxygen2 renders an S7 method on an S4 generic as a bare
-# `plot(x, y, ...)`, which R CMD check reads as documenting `plot` itself and
-# wants an \alias{plot} for; the \S4method{} form it would accept cannot express
-# the `paramounter::universal_parameters` signature, because the `::` breaks its
-# \usage parser. The call is just `plot(params)`, shown in the examples.
+# No \usage block. roxygen2 renders this S7 method as a bare `plot(x, y, ...)`, which
+# R CMD check reads as documenting `plot` itself. See CLAUDE.md.
 #' @usage NULL
 #'
 #' @examples
-#' \dontrun{
-#' params <- paramounter(files)
+#' \donttest{
+#' files <- list.files(
+#'   system.file("extdata", package = "paramounter"),
+#'   pattern = "\\.mzXML$",
+#'   full.names = TRUE
+#' )
+#' params <- paramounter(files[1:2])
 #' plot(params)
 #' }
 #'
@@ -242,10 +229,7 @@ method(plot, universal_parameters) <- function(x, y, ...) {
 
 #' Keep a panel's mark labels inside its plot region
 #'
-#' A mark at the end of the axis, such as the trimmed maximum of a shift
-#' distribution, places its label partly beyond the plot region, and the
-#' figure clips it. This slides the panel's labels, together so that their
-#' order and spacing hold, back inside `lim`.
+#' Shifts the labels together so that none is clipped at the edge of the plot.
 #'
 #' @param at Numeric. The marks' positions, in user coordinates.
 #' @param adj Numeric. Each label's `adj`, as `mtext()` takes it.
@@ -261,19 +245,15 @@ fit_labels <- function(at, adj, width, lim) {
 
 #' Where `plot()` marks each distribution
 #'
-#' The value each point estimate is drawn from, as listed in the `plot()` method:
-#' the minimum of a threshold, the maximum of an instrument shift with its
-#' alignment tolerance, the median scan interval, and the upper
-#' end of a tolerance as `point_estimates()` takes it, through the same
-#' `tolerance_upper()`, with the lower peak-width bound through `width_lower()`.
-#' Separate from the plot so the marks can be tested.
+#' Returns the values that the `plot()` method marks. It uses the same helpers
+#' as `point_estimates()`, so each mark is the value a setting is read from. It
+#' is separate from the plot so that the marks can be tested.
 #'
 #' @param x A [universal_parameters] object.
 #'
 #' @return A named list with one element per non-empty quantity, in
-#'   `PM_QUANTITIES` order: a numeric vector of marks named by their labels
-#'   (`"min"`, `"max"`, `"median"`, or `"q95"`, `"q5"` and `"q90"` for the
-#'   default `tolerance_quantile` and `width_quantile`).
+#'   `PM_QUANTITIES` order. Each element is a numeric vector of marks named by
+#'   their labels, such as `"min"`, `"median"` or `"q95"`.
 #' @noRd
 plot_marks <- function(x) {
   d <- x@distributions

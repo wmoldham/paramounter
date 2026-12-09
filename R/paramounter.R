@@ -1,39 +1,33 @@
 # paramounter.R
 
-#' Measure universal LC-MS parameters from data files
+#' Measure LC-MS parameters from data files
 #'
-#' Runs the complete Paramounter analysis over a set of centroided
-#' mass-spectrometry data files.
+#' `paramounter()` reads each centroided data file, measures its chromatographic
+#' peaks, and pools the measurements across files. With two or more files, it
+#' also measures how far the m/z and retention time of each ion drift between
+#' files.
 #'
-#' Each file is read and measured in turn. Its peaks are binned, and every mass
-#' bin's noise, zones of interest, mass tolerance, peak width, signal-to-noise,
-#' and height are determined. The per-file results are then pooled and trimmed
-#' into a single [universal_parameters] object. Given two or more files, the
-#' estimated instrument mass and retention-time shifts are included too.
+#' Pass the result to [to_xcms()], [to_msdial()] or [to_mzmine()] to get
+#' settings. [The method step by step](https://wmoldham.github.io/paramounter/articles/method.html)
+#' describes each measurement.
 #'
-#' Translate that object to software-specific settings with [to_xcms()],
-#' [to_msdial()], or [to_mzmine()].
+#' @param files Paths to centroided mzML, mzXML or netCDF files.
+#' @param config A [pm_config] object with the measurement settings.
+#' @param reader A function that reads one file. It takes a path and returns a
+#'   list like the one [read_ms_data()] returns. For one polarity of a
+#'   polarity-switching file, use `function(f) read_ms_data(f, polarity = 1)`.
 #'
-#' @param files Character vector of paths to the data files to analyse (mzML,
-#'   mzXML, or CDF). At least two files are needed to estimate instrument shifts;
-#'   with a single file the shift distributions are empty.
-#' @param config A [pm_config] giving the analysis settings (default
-#'   `pm_config()`).
-#' @param reader Function used to read one file into per-scan traces, called as
-#'   `reader(file)` and returning a list with `mz`, `intensity`, and `rtime`.
-#'   Defaults to [read_ms_data()]; override it to read a format the default
-#'   reader does not handle, or to supply pre-processed data. For one polarity
-#'   of a polarity-switching run, pass
-#'   `function(file) read_ms_data(file, polarity = 1)` (or `0` for negative).
-#'
-#' @return A [universal_parameters] object holding the measured parameter
-#'   distributions, their summary, and the files and configuration used.
+#' @return A [universal_parameters] object.
 #'
 #' @examples
-#' \dontrun{
-#' files <- list.files("demo_data", pattern = "\\.mzXML$", full.names = TRUE)
-#' params <- paramounter(files)
-#' params@summary
+#' \donttest{
+#' files <- list.files(
+#'   system.file("extdata", package = "paramounter"),
+#'   pattern = "\\.mzXML$",
+#'   full.names = TRUE
+#' )
+#' params <- paramounter(files[1:2])
+#' params
 #' }
 #'
 #' @export

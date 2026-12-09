@@ -1,25 +1,16 @@
 # estimate_instrument_shift.R
 
-#' Estimate instrument mass and retention-time shift
+#' Measure the drift of each matched ion
 #'
-#' Summarises the matched features from `match_zoi_across_files()` into the two
-#' shift distributions that set the cross-file alignment tolerances: for each
-#' feature, the spread of its m/z across files (`max - min`) and the spread of
-#' its retention time across files. The maxima of these two distributions set the
-#' alignment windows for the target software. Trimming and the maximum are
-#' applied downstream, alongside the other distributions, so this function
-#' returns the untrimmed per-feature values.
+#' Part of step 11 of the method. For each ion matched by
+#' `match_zoi_across_files()`, the drift is the range of its m/z and of its
+#' retention time across files. The values are returned untrimmed.
 #'
-#' @param matched List of two numeric matrices `mz` and `rt`, as returned by
-#'   `match_zoi_across_files()`: one row per matched feature, one column per
-#'   file, with matching dimensions and at least two columns. Values must be
-#'   finite.
+#' @param matched The list of `mz` and `rt` matrices from
+#'   `match_zoi_across_files()`.
 #'
-#' @return A named list with elements `mass_shift` and `rt_shift`, each a numeric
-#'   vector with one value per matched feature giving the across-file range of
-#'   m/z and of retention time respectively. Both are empty when `matched` has no
-#'   rows.
-#'
+#' @return A list with `mass_shift` and `rt_shift`, each with one value per
+#'   matched ion.
 #' @noRd
 estimate_instrument_shift <- function(matched) {
   if (!is.list(matched) || !all(c("mz", "rt") %in% names(matched))) {

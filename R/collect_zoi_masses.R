@@ -1,79 +1,34 @@
 # collect_zoi_masses.R
 
-#' Follow a mass trace outward from a zone-of-interest apex
+#' Follow the mass trace of a zone
 #'
-#' Starting at the apex of a zone of interest, walks left and then right across
-#' adjacent scans, collecting at each scan the m/z value nearest the reference
-#' m/z. The walk in a given direction stops at the end of the trace, at a scan
-#' with no signal in the mass bin, or at a scan whose intensity falls below the
-#' noise cutoff.
+#' Step 6 of the method. Walks from the apex one scan at a time to the left, then
+#' to the right, and takes at each scan the centroid closest to `reference_mz`.
+#' The walk in each direction stops at the first scan that meets any of these
+#' conditions, and records nothing there.
 #'
-#' It also stops when the m/z it collects is a Tukey-fence outlier against the
-#' values gathered so far, which marks an adjacent coeluting peak. That test
-#' applies only once more than `min_points` values have been collected and the
-#' smoothed intensity has begun rising again.
+#' * The bin holds no centroid at the scan, or the closest centroid lies more
+#'   than `max_offset` from `reference_mz`.
+#' * The intensity of the closest centroid is below `cutoff`.
+#' * `eic` rises again, more than `min_points` masses are recorded, and the new
+#'   mass lies outside Tukey's fences of the masses with `fence` times the
+#'   interquartile range.
 #'
-#' Three rules keep the walk on one ion, and all concern what it lets into the
-#' mass tolerance.
+#' @param mz_list,int_list The bin's m/z values and intensities at each scan,
+#'   from `assemble_bin_traces()`.
+#' @param eic The bin's smoothed chromatogram.
+#' @param cutoff The noise cutoff of the bin.
+#' @param apex Scan index of the zone's apex.
+#' @param reference_mz The m/z of the most intense centroid at the apex.
+#' @param min_points The outlier test applies once more than this many masses
+#'   are recorded.
+#' @param fence Multiple of the interquartile range in the outlier test.
+#' @param max_offset Largest distance from `reference_mz`, as a fraction of it,
+#'   at which a centroid is taken for the ion.
 #'
-#' * The walk drops the outlier that ends it. That mass belongs to the
-#'   neighbouring peak by the walk's own test, and as the most extreme value in
-#'   the set it would widen the standard deviation that `ppm` and `mz_diff` are
-#'   measured from.
-#' * The intensity test reads the centroid the walk takes. A bin is
-#'   `bin_width` wide (0.05 Da), so on a crowded Orbitrap run it often holds a
-#'   second ion. Read on the bin's mean intensity, that ion would move the edge,
-#'   because a strong neighbour holds the walk open past the end of the peak and
-#'   a weak one closes it early. The test reads the intensity of the centroid
-#'   the walk collects, the one nearest `reference_mz`, so the edge belongs to
-#'   the ion measured. With one centroid in the bin, the usual case, the two
-#'   intensities are the same.
-#' * A scan without the ion ends the walk. Where the ion has no centroid at a
-#'   scan but another ion in the bin does, the nearest centroid belongs to the
-#'   other ion, and taking it would walk on along that ion. A centroid farther
-#'   from `reference_mz` than `max_offset` is taken as a scan without the ion,
-#'   and the walk stops there as it does at an empty bin. `measure_file()` sets
-#'   `max_offset` per file with `resolved_half_gap()`, as half the narrowest
-#'   separation at which that file resolves two ions. A centroid that far out
-#'   is nearer any neighbour so spaced than the ion. On the urine demo files
-#'   (Q-TOF) `max_offset` is 23 ppm. On those files 90% of the walk's
-#'   centroids lie within 10 ppm of the reference, and the nearest other ion in
-#'   the bin lies no closer than 54 ppm (1st percentile). On Orbitrap data
-#'   `max_offset` and both distances are smaller.
-#'
-#' The rise test still reads `eic`, the bin's smoothed chromatogram, because the
-#' noise cutoff and the zones themselves come from that trace.
-#'
-#' The collected m/z values are used downstream to measure mass tolerance, and
-#' the scan boundaries to measure peak width.
-#'
-#' @param mz_list List with one element per scan; each element is the numeric
-#'   vector of m/z values falling in the mass bin at that scan (possibly empty).
-#' @param int_list List parallel to `mz_list` giving the corresponding
-#'   intensities; element `i` must have the same length as `mz_list[[i]]`.
-#' @param eic Numeric vector of per-scan intensities for the bin (the smoothed
-#'   extracted-ion chromatogram). Must be finite and the same length as
-#'   `mz_list`. Used to detect the rise into an adjacent peak.
-#' @param cutoff Single non-negative noise cutoff. A scan is included while the
-#'   intensity of the centroid taken is at or above this value.
-#' @param apex Single integer scan index of the ZOI apex (the starting point),
-#'   typically an `apex` element from `find_zoi()`.
-#' @param reference_mz Single finite reference m/z, typically the m/z of the most
-#'   intense point at the apex. The nearest value to this is taken at each scan.
-#' @param min_points Single non-negative integer. The outlier test is applied
-#'   only once more than this many values have been collected (default `5`).
-#' @param fence Single non-negative multiplier for the inter-quartile range in
-#'   the Tukey outlier test (default `1.5`).
-#' @param max_offset Single positive number or `Inf` (the default), the largest
-#'   distance from `reference_mz`, as a fraction of it, at which a centroid is
-#'   still taken for the ion.
-#'
-#' @return A named list with elements `masses` (the collected m/z values, one
-#'   per included scan: `reference_mz`, then the walk leftwards, then
-#'   rightwards), `left_edge` and `right_edge` (the leftmost
-#'   and rightmost included scan indices; both equal `apex` when no neighbouring
-#'   scans are included).
-#'
+#' @return A list with `masses`, the recorded m/z values in the order apex, then
+#'   leftward, then rightward, and `left_edge` and `right_edge`, the first and
+#'   last scans of the walk.
 #' @noRd
 collect_zoi_masses <- function(
     mz_list,
@@ -153,18 +108,9 @@ collect_zoi_masses <- function(
 
 #' Half the narrowest separation at which a file resolves two ions
 #'
-#' Sets `collect_zoi_masses()`'s `max_offset` for one file. Two centroids in
-#' one scan are two ions, so the gaps between neighbouring centroids show how
-#' close two ions can come and still be told apart. Their 1st percentile is
-#' taken as the narrowest such separation, as a fraction of m/z, and half of it
-#' is returned, because a centroid farther than that from an ion is nearer a
-#' neighbour at that separation than the ion itself.
-#'
-#' On every data set we measured, the 1st percentile of all gaps came within
-#' half of the 1st percentile of the distance to the nearest other ion at the
-#' walk's own steps (46 against 54 ppm on the urine demo files), so the
-#' separation can be read from the scans without walking first. Zero gaps, from
-#' duplicated m/z, are dropped.
+#' Sets `max_offset` of `collect_zoi_masses()` for one file. It returns half the
+#' 1st percentile of the gaps between neighbouring centroids within a scan, as
+#' a fraction of m/z. Zero gaps are dropped.
 #'
 #' @param mz List with one numeric vector of m/z values per scan.
 #'

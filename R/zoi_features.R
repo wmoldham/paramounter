@@ -1,92 +1,43 @@
 # zoi_features.R
 
-#' Measure universal parameters for a single zone of interest
+#' Measure one zone
 #'
-#' Converts the mass trace and scan boundaries of one zone of interest (as
-#' produced by `collect_zoi_masses()`) into the per-ZOI measurements that feed
-#' the universal parameters: relative mass tolerance (ppm), absolute mass
-#' tolerance (Da), peak width in scans, signal-to-noise ratio, and peak height.
-#' The width in seconds is measured separately, as the base width, by
-#' `zoi_base_width()`. One validity filter is applied first: the mass vector must
-#' contain between `min_masses` and `max_masses` values, which drops single-point
-#' spikes and runs merged with a neighbour. The ppm cutoff is applied later, in
-#' `aggregate_files()`, because it is derived from the pooled ppm values of every
-#' zone measured here.
+#' Step 7 of the method. Reduces the mass trace of one zone to its
+#' measurements. A zone whose trace holds fewer than `min_masses` or more than
+#' `max_masses` masses returns `NULL`.
 #'
-#' The relative mass tolerance is `sd_range * sd(masses) / reference_mz * 1e6`
-#' and the absolute tolerance is `sd_range * sd(masses)`. Both describe the mass
-#' fluctuation across the peak, scaled by `sd_range` (default `2`). The
-#' signal-to-noise ratio is
-#' `(apex_intensity - noise_mean) / noise_sd`; when `noise_sd` is zero it is
-#' infinite.
+#' | measurement | calculation |
+#' |---|---|
+#' | `ppm` | `sd_range * sd(masses) / reference_mz * 1e6` |
+#' | `mz_diff` | `sd_range * sd(masses)` |
+#' | `ppm_step` | the largest distance, in ppm, of a mass from the mean of the masses before it in scan order |
+#' | `mz_apex` | `max(abs(masses - masses[1]))`, the largest distance from the apex mass |
+#' | `ppm_apex` | `mz_apex / reference_mz * 1e6` |
+#' | `mz_range` | `max(masses) - min(masses)` |
+#' | `width_scans` | `right_edge - left_edge + 1` |
+#' | `sn` | `(apex_intensity - noise_mean) / noise_sd` |
+#' | `height` | `apex_intensity` |
 #'
-#' `CentWave`'s region-of-interest step (xcms `src/mzROI.c`) adds a centroid
-#' to a trace only if the centroid lies within `ppm`, of its own m/z, of the
-#' trace's running mean m/z, the mean of the centroids before it, and closes
-#' the trace at the first scan without one. A mass trace therefore stays whole
-#' only if every centroid, in scan order, lies that close to the mean of those
-#' before it. `ppm_step` is the largest such distance on the zone,
-#' `max(abs(m[k] - mean(m[1:(k - 1)])) / m[k]) * 1e6` over `k >= 2`, and the
-#' `ppm` estimate is drawn from it (`point_estimates()`). The zone's `ppm` is
-#' its 2 SD, which sets the ppm cutoff. On real traces two standard deviations
-#' understate the step, and more so the longer the trace. On the urine demo
-#' files the 95th percentile of the step is 12.2 ppm and that of 2 SD is
-#' 11.0 ppm. On Orbitrap lipidomics data the step's 95th percentile held steady
-#' across trace lengths, while that of 2 SD fell as the traces grew longer.
-#' Drawn from 2 SD, `ppm` fell short of what the traces needed, and `CentWave`
-#' cut short the traces that wander, integrating only part of their area.
+#' `ppm_step` matches the test of centWave, which adds a centroid to a trace
+#' only within `ppm` of the trace's running mean m/z (xcms `src/mzROI.c`).
+#' `mz_apex` matches MZmine and MS-DIAL, which compare a centroid with the apex
+#' mass (`startNewChromatogramLimitMzRanges()` in MZmine and
+#' `GetRecalculatedChromPeakFeaturesByMs1MsTolerance()` in MS-DIAL).
 #'
-#' The step needs the masses in scan order. `collect_zoi_masses()` returns the
-#' apex mass, then the walk leftwards, then rightwards, so they are put back in
-#' order from `apex` and `left_edge`, which needs one mass per scan of the walk,
-#' as `collect_zoi_masses()` returns them. When the count does not match the
-#' span, `ppm_step` is `NA`.
+#' @param masses The recorded m/z values from `collect_zoi_masses()`.
+#' @param reference_mz The m/z of the most intense centroid at the apex.
+#' @param left_edge,right_edge First and last scans of the walk.
+#' @param apex Scan index of the apex.
+#' @param rtime Retention time of each scan.
+#' @param apex_intensity Intensity of the smoothed chromatogram at the apex.
+#' @param noise_mean,noise_sd Mean and standard deviation of the noise, from
+#'   `estimate_noise()`.
+#' @param cutoff The noise cutoff. When it is zero, `sn` is `apex_intensity`.
+#' @param sd_range Number of standard deviations in `ppm` and `mz_diff`.
+#' @param min_masses,max_masses Fewest and most masses a zone may hold.
 #'
-#' `mz_apex` is the zone's largest distance from its apex mass, in Da, and
-#' `ppm_apex` the same relative to `reference_mz`: `max(abs(masses -
-#' masses[1]))`, `collect_zoi_masses()` returning the apex mass first. A window
-#' fixed on the apex centroid admits a mass within this distance. MZmine's chromatogram
-#' builder takes centroids in order of intensity and opens a trace's m/z range
-#' around its most intense one, never re-centred or widened
-#' (`ModularADAPChromatogramBuilderTask`, `startNewChromatogramLimitMzRanges()`),
-#' and MS-DIAL re-extracts every peak at its apex centroid plus or minus `MS1
-#' tolerance for centroid` (`PeakSpottingCore`,
-#' `GetRecalculatedChromPeakFeaturesByMs1MsTolerance()`). `mz_range` is the
-#' zone's full span, `max(masses) - min(masses)`, in Da. MS-DIAL slices the m/z
-#' axis into windows of `mass slice width` either side of a centre stepped by
-#' that width, so an ion lies whole in one slice when its span is no wider.
-#'
-#' `width_scans` is the inclusive span `right_edge - left_edge + 1`.
-#'
-#' @param masses Numeric vector of m/z values gathered across the peak, the
-#'   `masses` element from `collect_zoi_masses()`. Must be finite.
-#' @param reference_mz Single positive reference m/z used to convert the mass
-#'   fluctuation to ppm.
-#' @param left_edge,right_edge Single integer scan indices of the leftmost and
-#'   rightmost points of the peak (`left_edge <= right_edge`), from
-#'   `collect_zoi_masses()`.
-#' @param apex Single integer scan index of the apex, satisfying
-#'   `left_edge <= apex <= right_edge`.
-#' @param rtime Numeric vector of retention times per scan. Must be finite and
-#'   long enough to contain `right_edge`.
-#' @param apex_intensity Single non-negative intensity at the apex (the value of
-#'   the smoothed extracted-ion chromatogram at `apex`).
-#' @param noise_mean,noise_sd Single non-negative mean and standard deviation of
-#'   the noise floor, from `estimate_noise()`.
-#' @param cutoff Single non-negative noise cutoff. When it is zero the
-#'   signal-to-noise ratio falls back to `apex_intensity`.
-#' @param sd_range Single positive multiplier on the mass standard deviation
-#'   (default `2`).
-#' @param min_masses,max_masses Single positive integers bounding the number of
-#'   collected masses for a zone to be measured (defaults `2` and `199`).
-#'
-#' @return A named list with elements `reference_mz`, `apex_rt`, `ppm`,
-#'   `ppm_step` (`NA` for a single mass, or when the masses are not one per
-#'   scan of the span), `mz_diff` (absolute tolerance, Da), `ppm_apex`,
-#'   `mz_apex` and `mz_range` (Da), `width_scans`,
-#'   `sn`, and `height`; or `NULL` if the zone fails the
-#'   mass-count filter.
-#'
+#' @return A named list with `reference_mz`, `apex_rt` and the measurements in
+#'   the table, or `NULL`.
 #' @noRd
 zoi_features <- function(
     masses,
@@ -163,16 +114,15 @@ zoi_features <- function(
 
 #' The largest step of a mass trace from its running mean, in ppm
 #'
-#' See `zoi_features()`, which documents the quantity and why it is measured.
+#' Puts the masses back in scan order and returns the largest distance of a mass
+#' from the mean of the masses before it.
 #'
-#' @param masses Numeric vector in `collect_zoi_masses()`'s order: the apex
-#'   mass, the walk leftwards, then the walk rightwards.
-#' @param n_left Single non-negative integer, the number of masses walked
-#'   leftwards, `apex - left_edge`.
-#' @param n_scans Single positive integer, the scans the walk spans.
+#' @param masses Masses in the order of `collect_zoi_masses()`.
+#' @param n_left Number of masses walked leftward, `apex - left_edge`.
+#' @param n_scans Number of scans the walk spans.
 #'
-#' @return A single number, or `NA` when `masses` holds fewer than two values
-#'   or is not one per scan.
+#' @return A single number, or `NA` when `masses` holds fewer than two values or
+#'   not one per scan.
 #' @noRd
 roi_step <- function(masses, n_left, n_scans) {
   n <- length(masses)

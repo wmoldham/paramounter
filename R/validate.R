@@ -169,8 +169,7 @@ check_flag <- function(x, name) {
 
 #' Validate that an argument is an instance of an S7 class
 #'
-#' The class name in the message is taken from the class itself, so the wording
-#' cannot drift away from the class it checks.
+#' The error message takes the class name from the class itself.
 #'
 #' @param x Value to check.
 #' @param class An S7 class object, such as [pm_config].
@@ -207,12 +206,10 @@ check_list <- function(x, name) {
 
 #' Validate that two parallel lists have element-wise matching lengths
 #'
-#' The per-scan m/z and intensity lists must line up element by element, not just
-#' in overall length. Only that inner check is shared: callers verify the outer
-#' length themselves, since they differ in what they compare it against.
+#' Checks that each element of `mz_list` is as long as the matching element of
+#' `int_list`. Callers check the lengths of the lists themselves.
 #'
-#' @param mz_list,int_list Parallel lists, already known to have the same outer
-#'   length.
+#' @param mz_list,int_list Parallel lists of the same length.
 #'
 #' @return `mz_list`, invisibly.
 #' @noRd
