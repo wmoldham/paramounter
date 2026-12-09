@@ -8,8 +8,11 @@ A modern R implementation of the Paramounter method (HuanLab/Paramounter; Guo et
 2022, *Anal. Chem.* 94:4260), refined since on lipidomics, HILIC and Q-TOF data. It
 measures universal LC-MS parameters (mass tolerance, noise, peak width, S/N, peak
 height, instrument mass/RT shift) directly from centroided MS data files, then translates them into settings for xcms (primary), MS-DIAL, and MZmine.
-Original authors Jian Guo and Tao Huan are credited as copyright holders in
-`DESCRIPTION`.
+The original repository is MIT-licensed, "Copyright (c) 2021 HuanLab", and the
+package ships its urine demo files, so `DESCRIPTION` names HuanLab as `cph` beside
+Will, who holds the copyright on this package's code, and `inst/COPYRIGHTS`
+reproduces their notice (2026-12-08). Jian Guo and Tao Huan are
+credited as the method's authors in the README.
 
 Distribution is GitHub-only. Object system is S7. The MS stack is modern
 xcms/`Spectra`, not legacy MSnbase/xcmsSet.
@@ -37,7 +40,7 @@ on a **Bruker maXis impact Q-TOF, ESI RP(+), centroided, 7473 scans per file**. 
 them with `system.file("extdata", package = "paramounter")`.
 
 Runtime is ~4.2 s per file, ~21 s for all five urine files, measured end to end
-through `paramounter()`; a lipid pool file takes ~85 s.
+through `paramounter()`; high-resolution Orbitrap files take much longer.
 
 ### The original's behaviour
 
@@ -45,6 +48,20 @@ The package does not reproduce the original and does not aim to. The `v0.5.0` ta
 does, with `pm_config(ppm_cutoff = 30, legacy = TRUE)`: 11 of the 12 xcms values
 Table S-7 of the SI publishes for the urine files. That is history; do not bring it
 back into the package, its tests, or the README.
+
+### Unpublished data (2026-12-08)
+
+The rules were tuned on Will's unpublished Orbitrap lipidomics and HILIC data. Saying
+that the method was tuned on Orbitrap polar and lipid analyses, in those general
+terms, is fine. The repository is public, and nothing more specific about that data
+may appear in any committed file, commit message, or pull request: no study
+design, sample type, injection or pool counts, instrument model, scan interval,
+compound names, or any number measured on it. State the direction of a finding ("on Orbitrap lipidomics and HILIC data, a
+lower bound below 12 scans cost repeatable features") and quote numbers only from
+the urine demo files, which are published. The numbers live in the local-only
+notes under `reference/`, which also hold a copy of this file from before
+2026-12-08 with the evidence it used to carry. Do not name those notes' folders in a
+committed file.
 
 ## Commands
 
@@ -74,8 +91,7 @@ Rscript -e 'devtools::build_readme()'
 
 `knitr::knit()` alone runs without pandoc but is **not** a substitute: pandoc rewraps
 prose, pads table cells, and emits ` ``` r ` fences, so a knitr-only pass rewrites most
-of the file. The README's two live chunks run the real pipeline, so a knit takes a
-couple of minutes.
+of the file. The README's live chunk runs the real pipeline on the urine files.
 
 Neither `faahKO` nor `msdata` (both Suggests) is installed locally, so a clean run
 reports one skip at `test-read_ms_data.R:22`. Suggested packages are used behind
@@ -108,8 +124,9 @@ copy and watch the test fail.
 
 What the tests cannot show is that a rule is *better*: that comes from known
 compounds and repeatable features on real studies, data that cannot ship and runs
-that take hours. That evidence lives in the roxygen block, NEWS, and the README's
-"Improvements on the published method" list.
+that take hours. That evidence lives in the roxygen block, NEWS, and the pkgdown
+articles, chiefly "Improvements on the published method"
+(`vignettes/articles/improvements.Rmd`).
 
 `test-paramounter.R` pins the output on two shipped urine files, read through
 `Spectra`: a regression guard, not a claim of correctness. When a change is meant to
@@ -197,9 +214,9 @@ when the range grows with m/z; `bw` = `bw_factor` x *median* aligned RT SD). The
 of two in the m/z window is xcms's half-stepped slicing (`breaks_ppm(by = binSize/2,
 ppm = ppm/2)`), not a fit. `bw` uses the median because the 95th percentile of the RT SD
 followed the seed bandwidth on the 5-injection urine data, while the median did not. The
-`bw` factor was calibrated once on the fasting study's four arms; that data and the
-calibration live in `reference/fasting/` (local only). `test-grouping_spread.R` checks
-it against synthetic peaks with known spread.
+`bw` factor was calibrated once on unpublished Orbitrap data; the calibration lives in
+the local notes under `reference/`. `test-grouping_spread.R` checks it against
+synthetic peaks with known spread.
 
 xcms's own order is `findChromPeaks` -> `adjustRtime` -> `groupChromPeaks`.
 `adjustRtime(PeakGroupsParam)` drops the anchor features, so grouping runs again
@@ -210,12 +227,12 @@ one ion from 1.13 s to 2.01 s, peak groups lowered it to 1.04 s, and Will's expe
 on other studies matches.
 
 The README runs `refineChromPeaks(data, xp$merge)` straight after `findChromPeaks`
-(proposal 8, 2026-12-06). At the emitted `peakwidth` centWave finds most lipid peaks
-in pieces; unmerged, the fasting lipid arms held 1,440 / 5,711 doubled features against
-the hand-tuned arms' 275 / 83, and `grouping_spread()`, which drops any feature twice
-in one injection, measured lipid neg's window on 311 of 9,753 seed features. With the
-arms' merge, lipid pos matched its arm. `expandRt` and `minProp` are the arms' values,
-not measured. `grouping_spread()` was deliberately left as is.
+(proposal 8, 2026-12-06). At the emitted `peakwidth` centWave finds many lipid peaks
+in pieces. Unmerged, Orbitrap lipidomics data held many times the doubled features of
+hand-tuned processing, and `grouping_spread()`, which drops any feature found twice
+in one injection, measured its window on a small fraction of the seed features.
+`expandRt` and `minProp` were chosen by hand, not measured. `grouping_spread()` was
+left as is.
 
 ### Validation
 
@@ -235,10 +252,10 @@ and the step functions carried their own `legacy_*` switches. It was removed on
 2026-12-07: the corrected path had been the default since 0.1.0, every legacy
 branch doubled the code a change had to keep in step, and its one remaining use,
 reproducing Table S-7, is served by the `v0.5.0` tag. The removal was checked to
-leave the default output identical on the urine files and three fasting files.
+leave the default output identical on the urine files and three Orbitrap files.
 
 Do not reintroduce a flag for a new change. Make the change, record the evidence in
-the roxygen block and NEWS, add an entry to the README's improvements list, and update
+the roxygen block and NEWS, add an entry to the improvements article, and update
 the tests' known answers.
 
 ### Other decisions
@@ -252,70 +269,67 @@ the tests' known answers.
   the three translators.
 - **Tolerances and thresholds are not the same kind of parameter.** This is the rule
   for when drawing an estimate from the end of a distribution is safe, and it came out
-  of a field report on Orbitrap lipidomics (438 injections) with controlled xcms runs.
+  of controlled xcms runs on unpublished Orbitrap lipidomics data.
 
-  A **tolerance** — `ppm`, `mz_diff`, `peakwidth` — governs how a peak is *built*.
+  A **tolerance** (`ppm`, `mz_diff`, `peakwidth`) governs how a peak is *built*.
   Setting it from an extreme degrades the peaks themselves and downstream filtering
-  cannot undo it: `ppm 46` versus `ppm 10` found 1.97× the chromatographic peaks and
-  produced ~6% *fewer* features, with QC RSD identical and per-feature m/z spans nearly
-  doubled. These are drawn at `tolerance_quantile`.
+  cannot undo it: a `ppm` at the distribution's maximum found far more chromatographic
+  peaks than one near its bulk, produced *fewer* features, and widened each
+  feature's m/z span, with QC RSD unchanged. Tolerances are drawn at
+  `tolerance_quantile`.
 
-  A tolerance must also be the quantity the software tests. centWave's ROI step adds
-  a centroid to a trace only if it lies within `ppm` of the mean m/z of those before
-  it, so `ppm` is drawn from `ppm_step`, each zone's largest step from
-  its running mean, not from its 2 SD (proposal 10 (a1), 2026-12-06). 2 SD falls
-  short, and more the longer the trace: on fasting lipid neg it gave 4 where the
-  step gave 5, and at 4 centWave cut the wandering traces short, 295 fewer features
-  repeating within 30% batch RSD on the 28 pools, known lipids unchanged. The zone's
-  2 SD is still measured: it sets the ppm cutoff, which is part 1 of the original.
+  A tolerance must also match the test the software applies. centWave's ROI step adds
+  a centroid to a trace only if it lies within `ppm` of the mean m/z of the centroids
+  already in the trace, so `ppm` comes from `ppm_step`, each zone's largest distance
+  from that running mean, not from its 2 SD (proposal 10 (a1), 2026-12-06). 2 SD falls
+  short, and more the longer the trace; at the 2 SD value centWave cut wandering
+  traces short and fewer features repeated across pooled QCs. The zone's 2 SD is
+  still measured, because it sets the ppm cutoff, which is part 1 of the original.
 
-  `peakwidth` has one bound of each kind. Its upper bound acts as a tolerance: on
-  fasting plasma lipids, raising it from 33-35 s (the 95th percentile of the
-  isolated zones' base widths) to 64 or 90 s left every known lipid's integration unchanged and added
-  10-80% more peaks. It is drawn at `width_quantile` (0.9), not `tolerance_quantile`:
-  a fifth of measured zones span two resolved peaks at one mass, so the top of the
-  width distribution is not the widest peaks, and in `CentWave` the 95th percentile
-  ran 1.4-1.7× as long as the 90th with no known compound integrated better (fasting
-  lipids and HILIC, 2026-12-05). A rule dropping the two-peak zones by the valley
-  between them was tried and rejected: the bound tracked the valley threshold, with
-  no natural cut. Its lower bound acts as a threshold: 4 s instead of 6 s took the
-  narrowest lipids from 54-60% of their area integrated to 83-95%, at the price of
-  splits that merging repairs. So it is drawn from the other end, at
-  `1 - tolerance_quantile`. For xcms it has a floor as well, 12 MS1 scans
-  (proposal 10 (b3), 2026-12-07): `CentWave` turns the bound into a wavelet scale
-  per file, `round(lower / mean scan interval / 2)`, and below 6 the extra
-  wavelets only split peaks. Every data set lost 9-47% of its repeatable features
-  below 6, at 0.4-2.8 s per scan. The floor lives in `xcms_values()` because it
-  is `CentWave`'s; MS-DIAL and MZmine keep the quantile.
+  `peakwidth` has one bound of each kind. Its upper bound acts as a tolerance: raising
+  it well past the 95th percentile of the base widths left every known compound's
+  integration unchanged and added many peaks. It is drawn at `width_quantile` (0.9),
+  not `tolerance_quantile`, because a share of measured zones span two resolved peaks
+  at one mass, so the top of the width distribution is not the widest peaks, and the
+  95th percentile ran well past the 90th with no known compound integrated better
+  (2026-12-05). A rule dropping the two-peak zones by the valley between them was
+  tried and rejected: the bound tracked the valley threshold, with no natural cut. Its
+  lower bound acts as a threshold: a lower value integrated the narrowest peaks far
+  more completely, at the price of splits that merging repairs. So it is drawn from
+  the other end, at `1 - tolerance_quantile`. For xcms it has a floor as well, 12 MS1
+  scans (proposal 10 (b3), 2026-12-07): `CentWave` turns the bound into a wavelet
+  scale per file, `round(lower / mean scan interval / 2)`, and below 6 the extra
+  wavelets only split peaks. Every data set tested, the urine files included, lost
+  repeatable features below scale 6. The floor lives in `xcms_values()` because it is
+  `CentWave`'s; MS-DIAL and MZmine keep the quantile.
 
-  A **threshold** — `noise`, `snthresh`, `min_peak_height`, `width_scans` — governs how
+  A **threshold** (`noise`, `snthresh`, `min_peak_height`, `width_scans`) governs how
   many candidates *pass*. A permissive one only adds candidates, and QC and blank
-  filtering remove what does not reproduce. Tightening them was measured to be actively
-  harmful: the count of features with QC RSD < 30% fell from 5,880 to 3,944. **Leave
-  these on the extremes.** The authors' manual says the same thing in their own words —
+  filtering remove what does not reproduce. Tightening them was measured to be
+  harmful: raising `snthresh` cost many of the features that repeated across pooled
+  QCs. **Leave these on the extremes.** The authors' manual says the same thing in their own words —
   Paramounter "maximize[s] the number of true positive features", accepts "a higher rate
   of false positive features", and tells users to raise thresholds by hand.
 
   `check_estimates()` reports the estimate-to-median ratio per quantity with this label
   attached, so a user can tell a problem from the design. `mz_diff` is the exception:
   `point_estimates()` rounds it up to 0.01 Da (the original's MS-DIAL rule), which
-  alone put it 10-34× the median on the fasting Orbitraps, so its ratio reads the value
+  alone puts it many times the median on Orbitrap data, so its ratio reads the value
   before rounding while `estimate` keeps the rounded one. The `ppm` row reads its median
   from `ppm_step`, the distribution the estimate is drawn from.
 
   Note one quirk that is faithful to the original and deliberately kept: `noise` and
   `width_scans` are trimmed on the tail that is never read, so their `min()` is a raw
-  global extreme. It is inert in practice (an 11-fold `noise` increase cost 8% of peaks
-  and 3% of features). The original's wide-peak branch is gone rather than re-tuned:
+  global extreme. It is inert in practice: raising `noise` far above it cost few peaks
+  and fewer features. The original's wide-peak branch is gone rather than re-tuned:
   its `ratio > 515` guard compares intensity-per-second against a constant calibrated
   on Bruker Q-TOF counts, so it does not transfer between instrument classes.
 - **Resolved original inconsistencies**: the demo `XCMS.R` used `integrate = 2` and
   `snthresh = 1.065`, but part 2's computed output uses `integrate = 1` and floors S/N
   at 3. We follow part 2 — the tool's actual output — not the demo script, except
   that `integrate` is `2` (2026-12-05): under `1` `CentWave` cut the
-  tails off tailing peaks (HILIC known compounds kept a median 62-67% of the tail,
-  against 100% under `2`; negative-mode lipids 0.89 against 1.00), with no more splits
-  and pooled-QC area RSD within 1.5 points.
+  tails off tailing peaks of known compounds, which `2` kept whole, with no more
+  splits and pooled-QC area RSD essentially unchanged.
 - **Export policy**: exactly eight things are `@export`ed — `paramounter()`, the
   `pm_config` and `universal_parameters` classes, `read_ms_data()`, `check_estimates()`,
   and `to_xcms()`, `to_msdial()`, `to_mzmine()`. That is precisely what the README
@@ -386,7 +400,7 @@ only top-level construction needs `@include`.
 The measurement and translation layers are complete and verified, `DESCRIPTION` and the
 README are written, and `README.Rmd` knits the demo-data workflow end to end. What
 remains: field-validating the MS-DIAL and MZmine exports in the programs themselves,
-and checking that each of their tolerances is the quantity that program tests.
+and checking that each of their tolerances matches the test that program applies.
 
 ### CI and the site (2026-12-07)
 
@@ -402,10 +416,45 @@ and checking that each of their tolerances is the quantity that program tests.
 - pkgdown renders every `.md` in the package root as a public page, with no setting to
   exclude one. That is why this file lives at `.claude/CLAUDE.md`, not the root; do
   not move it back.
-- `_pkgdown.yml` loads mermaid from a CDN in the page header to draw the README's
-  flowchart, which GitHub draws natively and pkgdown shows as code.
 - Preview the site locally with `pkgdown::build_site()` (pandoc as for the README)
-  and serve `docs/` over http; a `file://` preview cannot load mermaid.
+  and serve `docs/` over http.
+
+### Documentation layout (2026-12-07)
+
+The README carries the main points only: what the package does across detection,
+alignment and grouping, usage, a one-paragraph summary of the method, and the
+tolerance/threshold rule. It summarizes and links; it does not repeat an article.
+Everything else is a pkgdown article in `vignettes/articles/` (`.Rbuildignore`d, so
+`R CMD check` never builds them; `_pkgdown.yml` orders them):
+
+- `method.Rmd`: every rule of the eleven steps, with at least one figure per step
+  (17 in all), each placed beside the text it illustrates and numbered in reading
+  order (Will, 2026-12-08). Most follow one ion of the urine files (m/z 536.1588 at
+  1232 s). Where that ion cannot show a rule, a figure uses another zone, chosen by
+  m/z and retention time: each of the walk's three stop rules has its own example,
+  and steps 8 and 9 have theirs. A `stopifnot()` in the hidden data chunk checks
+  that each example still shows its rule, so a method change that breaks one fails
+  the knit instead of mislabelling a figure. Panels only where they show the same
+  thing two ways. Hidden chunks call the internal steps through `paramounter:::`,
+  and the captions carry their numbers as inline R; re-read the captions' prose
+  after a method change all the same. The article measures the five urine files,
+  so it takes about a minute to knit. It names the internal functions
+  in code font (never as links: they have no Rd topic). Its step headings carry
+  explicit ids (`{#step-6}`), because pandoc turns "Step 6." into a double-hyphen
+  anchor; link to `method.html#step-6`.
+- `parameters.Rmd`: how distributions become settings, with the evidence. Its one
+  live chunk runs `paramounter()` on the urine files for `check_estimates()`.
+- `xcms.Rmd`: the xcms workflow, merging, alignment, and the grouping measurement.
+- `improvements.Rmd`: each change from the published method.
+
+The README and articles are written in Will's voice: first person plural, present
+tense for the method and past tense for experiments, complete sentences, each term
+defined once, every number with its unit, and numbers only from the urine files
+(see "Unpublished data"). He rejects "X is what Y tests", narration of the API's
+shape ("and we call it twice"), colon reveals, em-dash asides, fragments, filler
+modifiers and bold lead-ins. The README names only the eight exports. Links from
+the README to an article use the absolute site URL, so they work on GitHub as well
+as on the site.
 
 **Decided against — do not revisit without new information:**
 
@@ -415,11 +464,8 @@ and checking that each of their tolerances is the quantity that program tests.
   format template for a specific named version of each tool, which is an acquisition
   problem rather than a coding one, and the payoff does not justify pinning the package
   to particular tool versions.
-- **A vignette.** The README already walks the demo-data workflow step by step with live
-  output; a vignette would duplicate it and double the maintenance surface. If long-form
-  docs are wanted, write an article on something the README does *not* cover — the
-  evidence behind each difference from the original, or the `mzwid` diagnosis as a
-  methods note.
+- **A vignette** built by `R CMD check`. Long-form documentation lives in the pkgdown
+  articles above instead, which need no `VignetteBuilder` and do not slow the check.
 - **Dropping the argument checks from the internal step functions.** An
   over-engineering audit (2026-12-04) counted ~300 lines of checks in functions only
   the pipeline calls, each fed by the step before. They stay: they are the house rule

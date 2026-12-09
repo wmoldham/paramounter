@@ -105,9 +105,9 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
   kept <- zoi_pooled[zoi_pooled$ppm < cutoff, , drop = FALSE]
   trim <- config@trim
 
-  # The zones the tolerances are measured on: those that are chromatographic
-  # peaks - isolated, and wide enough to be more than a blip. See pm_config()'s
-  # `tolerance_isolated` and `tolerance_min_scans` for the data behind this.
+  # The tolerances are measured on the zones that are chromatographic peaks,
+  # those isolated and wide enough to be more than a blip. See pm_config()'s
+  # `tolerance_isolated` and `tolerance_min_scans` for the evidence.
   use <- kept$width_scans >= config@tolerance_min_scans
   if (config@tolerance_isolated) {
     use <- use & kept$isolated
@@ -126,23 +126,23 @@ aggregate_files <- function(per_file, files, config = pm_config()) {
 
   # The tolerance distributions are kept whole, so that `tolerance_quantile` is
   # taken from the measured values rather than from an already-trimmed prefix
-  # of them. Trimming first would compose with the quantile: 0.97 then 0.95
-  # lands at 0.9215. It also means `summary` and `plot()` show the real tail,
-  # which is what makes check_estimates() useful.
+  # of them. Trimming first would compose with the quantile, and 0.97 then 0.95
+  # lands at 0.9215. Kept whole, `summary` and `plot()` also show the real
+  # tail, which check_estimates() needs to be useful.
   distributions <- empty_distributions()
   distributions$ppm <- as.numeric(tol$ppm)
-  # what the ppm estimate is drawn from; see zoi_features()
+  # the ppm estimate is drawn from the step; see zoi_features()
   distributions$ppm_step <- as.numeric(tol$ppm_step)
   distributions$mz_diff <- as.numeric(tol$mz_diff)
   distributions$noise <- trim_distribution(noise_pooled, trim, "high")
-  # every zone wide enough, isolated or not. The base width is NA where it
-  # could not be measured (base not reached, or too near the noise; see
-  # measure_file()), and that, not isolation, is what picks the peaks: on a
-  # HILIC run nearly every real peak has a neighbour within `isolation_gap`, so
-  # the isolated zones were the void and the column wash. A zone wider than
-  # `isolation_gap` is taken as a baseline plateau rather than a peak; on the
-  # fasting lipid and polar files these ran 5-30 minutes and were about 1% of
-  # the measured widths. Only the upper bound, which centWave was found
+  # Every zone wide enough enters, isolated or not. The base width is NA where
+  # it could not be measured (base not reached, or too near the noise; see
+  # measure_file()), and the NA, not isolation, picks the peaks. On a HILIC run
+  # nearly every real peak has a neighbour within `isolation_gap`, so the
+  # isolated zones were the void and the column wash. A zone wider than
+  # `isolation_gap` is taken as a baseline plateau rather than a peak; on
+  # Orbitrap lipidomics and HILIC data such zones were a small share of the
+  # measured widths. Only the upper bound, which centWave was found
   # insensitive to, can feel the cap.
   w <- kept$width_seconds[kept$width_scans >= config@tolerance_min_scans]
   distributions$width_seconds <- w[!is.na(w) & w <= config@isolation_gap]

@@ -30,31 +30,31 @@ picker. \code{ratio} is how many times further from the median the estimate sits
 the data. A large ratio means it is not.
 
 The \code{ppm} row reads \code{ppm_step}, each zone's largest step from its running
-mean m/z, because that is what the estimate is drawn from; its \code{median} is
-the step's, not the 2 SD's.
+mean m/z, because the \code{ppm} estimate is drawn from \code{ppm_step}; its \code{median}
+is the step's, not the 2 SD's.
 
 \code{mz_diff} is the one exception. Its estimate is rounded up to 0.01 Da for
-MS-DIAL, and on an Orbitrap that rounding alone puts it 10-34
-times above the median, whatever the data. So its ratio is computed from the
-value before rounding, the \code{tolerance_quantile}, while \code{estimate} still
-shows the rounded value MS-DIAL receives. Lowering \code{tolerance_quantile}
-lowers that ratio but rarely the
-rounded estimate.
+MS-DIAL, and that rounding alone puts it far above the median. On the urine
+demo files 0.01 Da is 6.8 times the median of 1.47 mDa, and on an Orbitrap,
+whose masses scatter less, the rounding puts it further above. Its ratio is
+therefore computed from the value before rounding, the \code{tolerance_quantile},
+while \code{estimate} still shows the rounded value MS-DIAL receives. Lowering
+\code{tolerance_quantile} lowers that ratio but rarely the rounded estimate.
 
 Read the \code{kind} column before acting on a large ratio, because the two kinds
-fail differently:
+fail differently.
 \itemize{
-\item A \strong{tolerance} governs how a peak is built. A loose one is not recoverable
-later — it widens features and splits peaks that should have merged. On a
-high-dynamic-range Orbitrap dataset a \code{ppm} of 46 against a median of 2
-found twice the chromatographic peaks and produced \emph{fewer} features than a
-\code{ppm} of 10. Lower \link{pm_config}'s \code{tolerance_quantile} (\code{width_quantile}
-for the peak width) when you see this.
-\item A \strong{threshold} governs how many candidates pass. A loose one only adds
-candidates, and downstream filtering removes what does not reproduce. A
-large ratio here is the method working as intended, and tightening it has
-been measured to destroy real features. Leave these alone unless you have
-evidence from your own data.
+\item A \strong{tolerance} governs how a peak is built. A loose tolerance cannot be
+corrected later, because it widens features and splits peaks that should
+have merged. On Orbitrap lipidomics data a \code{ppm} far above the median
+found more chromatographic peaks and produced \emph{fewer} features than a
+tighter \code{ppm}. When a tolerance shows a large ratio, lower \link{pm_config}'s
+\code{tolerance_quantile} (\code{width_quantile} for the peak width).
+\item A \strong{threshold} governs how many candidates pass. A loose threshold only
+adds candidates, and downstream filtering removes what does not reproduce.
+A large ratio for a threshold is the method working as intended, and
+tightening a threshold lost real features when we measured it. Leave the
+thresholds alone unless you have evidence from your own data.
 }
 }
 \examples{

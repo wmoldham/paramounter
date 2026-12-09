@@ -141,9 +141,9 @@ method(print, universal_parameters) <- function(x, ...) {
 #'   grouping, and also their `tolerance_quantile`, which sets the alignment
 #'   tolerances of [to_msdial()] and [to_mzmine()].
 #'
-#' `ppm_step`, each zone's largest step from its running mean m/z, is what the
-#' `ppm` estimate is drawn from, so it takes the panel of `ppm`, the zones'
-#' 2 SD, which sets only the ppm cutoff.
+#' The `ppm` estimate is drawn from `ppm_step`, each zone's largest step from
+#' its running mean m/z, so the panel shows `ppm_step` in place of `ppm`, the
+#' zones' 2 SD, which sets only the ppm cutoff.
 #'
 #' Peak width in seconds sets both `peakwidth` bounds, so it is also marked at
 #' its lower end, at `1 - tolerance_quantile` (`q5` by default). The MS1 scan
@@ -212,18 +212,45 @@ method(plot, universal_parameters) <- function(x, y, ...) {
     )
     m <- marks[[q]]
     graphics::abline(v = scale(m), col = "firebrick", lty = 2, lwd = 2)
+    text <- sprintf("%s %.4g", names(m), m)
+    # two marks can sit close together: end the lower label at its line and
+    # start the upper one at its line
+    adj <- if (length(m) == 2L) c(1, 0) else 0.5
     graphics::mtext(
-      sprintf("%s %.4g", names(m), m),
+      text,
       side = 3,
-      at = scale(m),
-      # two marks can sit close together: end the lower label at its line and
-      # start the upper one at its line
-      adj = if (length(m) == 2L) c(1, 0) else 0.5,
+      at = fit_labels(
+        scale(m),
+        adj,
+        # mtext's cex is absolute, strwidth's is relative to par("cex")
+        graphics::strwidth(text, cex = 0.7 / graphics::par("cex")),
+        graphics::par("usr")[1:2]
+      ),
+      adj = adj,
       cex = 0.7,
       col = "firebrick"
     )
   }
   invisible(x)
+}
+
+#' Keep a panel's mark labels inside its plot region
+#'
+#' A mark at the end of the axis, such as the trimmed maximum of a shift
+#' distribution, places its label partly beyond the plot region, and the
+#' figure clips it. This slides the panel's labels, together so that their
+#' order and spacing hold, back inside `lim`.
+#'
+#' @param at Numeric. The marks' positions, in user coordinates.
+#' @param adj Numeric. Each label's `adj`, as `mtext()` takes it.
+#' @param width Numeric. Each label's width, in user coordinates.
+#' @param lim Numeric of length 2. The plot region's x limits.
+#' @return `at`, shifted.
+#' @noRd
+fit_labels <- function(at, adj, width, lim) {
+  left <- at - adj * width
+  right <- left + width
+  at + max(0, lim[1] - min(left)) - max(0, max(right) - lim[2])
 }
 
 #' Where `plot()` marks each distribution

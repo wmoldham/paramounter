@@ -3,18 +3,19 @@
 #' Measure the spread of single ions across aligned injections
 #'
 #' Grouping (`groupChromPeaks()` with a `PeakDensityParam`) runs on peaks that have
-#' already been detected and aligned, so the tolerances it needs are the spread one
-#' ion's peaks still have *after* alignment: in m/z across injections, and in
-#' retention time once the drift has been corrected. Nothing measured on raw files
-#' can see that. The raw-file shifts `paramounter()` reports (`mass_shift`,
-#' `rt_shift`) describe the run as acquired; on the fasting study they put grouping
-#' `bw` at 2-4 times the value that grouped best, and `binSize` well short of it.
+#' already been detected and aligned, so its tolerances must cover the spread one
+#' ion's peaks still have *after* alignment, in m/z across injections and in
+#' retention time once the drift has been corrected. No measurement on raw files
+#' can see that spread. The raw-file shifts `paramounter()` reports (`mass_shift`,
+#' `rt_shift`) describe the run as acquired. On Orbitrap lipidomics and HILIC
+#' data they put grouping `bw` well above the value that grouped best, and
+#' `binSize` well short of it.
 #'
 #' This step measures the spread on the user's own aligned peaks, in one pass. The
-#' peaks of the chosen injections are grouped once at a deliberately wide window
-#' (`seed_ppm` on a 0.5 mDa floor, `seed_bw`). The features that are plainly one
-#' ion are kept: found in at least `min_found` of the injections, and never with two
-#' peaks in the same injection. A feature with two peaks in one injection holds
+#' peaks of the chosen injections are grouped once at a wide window
+#' (`seed_ppm` on a 0.5 mDa floor, `seed_bw`). We keep the features that hold
+#' one ion, those found in at least `min_found` of the injections and never with
+#' two peaks in the same injection. A feature with two peaks in one injection holds
 #' either two ions or two isomers, and its spread would describe the window rather
 #' than the ion. For each kept feature it reports the m/z range, that range in ppm
 #' of the feature's mean m/z, and the standard deviation of its aligned retention
@@ -119,43 +120,43 @@ grouping_spread <- function(
 #'
 #' Collapses the spread from `grouping_spread()` into the three numbers a
 #' `PeakDensityParam` needs. The m/z window is a tolerance drawn at
-#' `tolerance_quantile`, like `ppm`; the bandwidth is not (below).
+#' `tolerance_quantile`, like `ppm`. The bandwidth is drawn at the median
+#' instead, for the reason given below.
 #'
-#' **The m/z window is twice the spread.** `do_groupChromPeaks_density()` slices
-#' m/z into windows `binSize + ppm x m/z` wide, stepped by half that. A feature is
-#' certain to fall whole inside one window only when its range is at most half the
-#' window, so the window must be twice the range. Setting the two equal leaves an
-#' ion at that range a zero chance of landing whole.
+#' The m/z window is twice the spread, because `do_groupChromPeaks_density()`
+#' slices m/z into windows `binSize + ppm x m/z` wide, stepped by half a window.
+#' A feature is certain to fall whole inside one window only when its range is
+#' at most half the window. A window equal to the range leaves an ion at that
+#' range no chance of landing whole.
 #'
-#' **ppm or Da.** On Orbitrap data an ion's m/z spread grows with m/z, so a fixed
-#' `binSize` is too wide at low m/z and too narrow at high m/z; on every arm of the
-#' fasting study the spread in ppm was nearly flat across the m/z range while the
-#' spread in Da grew three- to four-fold. When the `tolerance_quantile` of the Da
-#' range in the top third of m/z is at least 1.5 times that of the bottom third,
-#' the window is a ppm window (`ppm` twice the ppm-range quantile, `binSize` a 0.5
-#' mDa floor). Otherwise the spread is constant in Da and `binSize` is twice the
-#' Da-range quantile, with `ppm = 0`.
+#' On an Orbitrap an ion's m/z spread grows with m/z, so a fixed `binSize` is
+#' too wide at low m/z and too narrow at high m/z. On Orbitrap lipidomics and
+#' HILIC data the spread in ppm was nearly flat across the m/z range, while the
+#' spread in Da grew several-fold. When the `tolerance_quantile` of the Da range
+#' in the top third of m/z is at least 1.5 times that of the bottom third, the
+#' window is a ppm window, with `ppm` twice the ppm-range quantile and `binSize`
+#' a 0.5 mDa floor. Otherwise the spread is constant in Da, and `binSize` is
+#' twice the Da-range quantile, with `ppm = 0`.
 #'
-#' **Bandwidth.** `bw` is `bw_factor` times the *median* aligned retention-time SD
-#' of one ion across injections. `bw` is the standard deviation of the kernel xcms
-#' smooths each m/z slice's retention times with, and a feature ends where that
-#' density dips, so it has to be wide enough to keep a typical ion's peaks in one
-#' mode and narrow enough to keep two compounds eluting close together apart. The
-#' median rather than an upper quantile, because the tail of the SD distribution
-#' is not a property of the instrument: on the five urine injections its 95th
-#' percentile followed the seed bandwidth (4.3 s at a 4.9 s seed, 2.6 s at 2 s),
-#' since with few injections the never-twice filter lets more mixed features
-#' through, while the median held at 1.1 s. On the fasting arms the q95 also grew
-#' as fewer pools were measured (twice-q95 24 s on 10 pools, 14 s on all 27), while
-#' the median moved at most 11% between 10 pools and all of them, and under 5% when
-#' the seed bandwidth was halved.
+#' `bw` is `bw_factor` times the *median* aligned retention-time SD of one ion
+#' across injections. xcms smooths each m/z slice's retention times with a
+#' kernel whose standard deviation is `bw`, and a feature ends where that
+#' density dips. `bw` therefore has to be wide enough to keep a typical ion's
+#' peaks in one mode and narrow enough to keep apart two compounds eluting
+#' close together. We use the median rather than an upper quantile, because the
+#' tail of the SD distribution is not a property of the instrument. On the five
+#' urine injections the 95th percentile of the SD followed the seed bandwidth
+#' (4.3 s at a 4.9 s seed, 2.6 s at a 2 s seed), because with few injections
+#' the never-twice filter lets more mixed features through, while the median
+#' held at 1.1 s. On Orbitrap lipidomics and HILIC data the 95th percentile
+#' also grew as fewer pooled QC injections were measured, while the median
+#' moved little with the number of injections or with the seed bandwidth.
 #'
-#' The factor is empirical, calibrated once on the four fasting arms (HILIC and
-#' reversed-phase Orbitrap, both polarities, 23-28 pooled QCs each) against the
-#' bandwidths found there by sweeping. Six times the median (polar 11.9-12.1 s, lipid
-#' 3.8-4.6 s) was the only multiple tried that kept every arm within 0.5% of the
-#' swept well-found count without adding two-ion joins; five lost 1% on lipid
-#' positive, four lost up to 1.8%.
+#' We chose the factor empirically, once, on Orbitrap lipidomics and HILIC data
+#' in both polarities, against the bandwidths found there by sweeping. Six
+#' times the median was the only multiple we tried that kept every data set
+#' close to the swept count of well-found features without joining two ions.
+#' Smaller multiples lost features.
 #'
 #' @param spread Data frame from `grouping_spread()`.
 #' @param tolerance_quantile Single number in `(0, 1]`, for the m/z window.

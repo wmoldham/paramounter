@@ -64,13 +64,14 @@ assemble_zoi <- function(rows) {
 #'
 #' A base width is also `NA` when 5% of the zone's height is less than
 #' `width_noise_margin` times its bin's noise cutoff, both read on the bin's
-#' chromatogram, which is what `find_zoi()` sees. Below that the 5% level lies
-#' too close to the floor to be found: a small peak's trace drops into the floor
-#' before its real base, and its width comes out too narrow. On polar Orbitrap
-#' data a compound's M+1 isotope, the same peak shape at a few percent of the
-#' height, measured 0.22-0.51 of the main peak's base width when its 5% level
-#' was at or under the floor beside it, and 0.92-1.00 from three times above
-#' it. The check comes first so the walk is skipped where it would be discarded.
+#' chromatogram, the trace `find_zoi()` sees. Below that margin the 5% level
+#' lies too close to the floor to be found, because a small peak's trace drops
+#' into the floor before its real base and its width comes out too narrow. On
+#' Orbitrap HILIC data a compound's M+1 isotope, the same peak shape at a few
+#' percent of the height, measured well short of the main peak's base width
+#' when the isotope's 5% level was at or under the floor beside it, and close
+#' to the full width when that level stood three times above the floor. The
+#' check comes first so the walk is skipped where it would be discarded.
 #'
 #' It also returns the file's mean MS1 scan interval, `mean(diff(rtime))`, the
 #' number `CentWave` divides `peakwidth` by to turn it into wavelet scales.

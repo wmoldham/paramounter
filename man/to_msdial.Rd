@@ -32,7 +32,8 @@ decimals. A shift is one feature's range across the files, and that range is
 all the aligner needs: it matches each peak within the tolerance either side
 of one of the feature's own peaks, so the factor of two that \code{\link[=to_xcms]{to_xcms()}}'s
 grouping needs does not apply. A maximum would be set by a single far-off
-feature, and three decimals would print 1.29 mDa as 0.001 Da.
+feature. Four decimals keep the urine demo files' alignment mass tolerance
+of 3.37 mDa as 0.0034 Da, where three would print 0.003 Da.
 }
 \examples{
 \dontrun{

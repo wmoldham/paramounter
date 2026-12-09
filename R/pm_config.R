@@ -29,8 +29,8 @@ checked <- function(check, name) {
 #' object, which the analysis threads through to each step. The measurement
 #' settings default to the published Paramounter values. The settings that
 #' choose which zones a tolerance is measured on, and where in each distribution
-#' a parameter is drawn from, were set on lipidomics, HILIC and Q-TOF data; each
-#' argument below gives the evidence.
+#' a parameter is drawn from, were set on Orbitrap lipidomics and HILIC data and
+#' on Q-TOF data; each argument below gives the evidence.
 #'
 #' @param bin_width Single positive number. The width of the mass bins, in Da
 #'   (default `0.05`).
@@ -43,10 +43,11 @@ checked <- function(check, name) {
 #'   rather than noise (default `3`).
 #' @param mass_sd_range Single positive number. The mass tolerance reported for a
 #'   zone, `ppm` and `mz_diff`, is this many standard deviations of its
-#'   collected masses (default `2`). `ppm` sets the ppm cutoff; the `ppm`
-#'   estimate is drawn from each zone's largest step from its running mean m/z
-#'   (`ppm_step`), the quantity `CentWave` tests, which this setting does not
-#'   scale.
+#'   collected masses (default `2`). The zone's `ppm` sets the ppm cutoff. The
+#'   `ppm` estimate is drawn instead from `ppm_step`, each zone's largest
+#'   distance from the mean m/z of the centroids before it, because `CentWave`
+#'   adds a centroid to a mass trace only within `ppm` of that mean. This
+#'   setting does not scale `ppm_step`.
 #' @param ppm_cutoff Single positive number. Zones whose relative mass tolerance
 #'   reaches this value are discarded as noise. `NULL`, the default, takes the
 #'   cutoff from the data at `ppm_quantile` instead.
@@ -58,16 +59,17 @@ checked <- function(check, name) {
 #' @param isolation_gap Single non-negative number. The retention-time
 #'   separation, in seconds, a zone needs from its neighbours to count as
 #'   isolated (default `300`, five minutes). It also caps the peak widths
-#'   `peakwidth` is drawn from: on real data, zones wider than this
-#'   were mostly baseline plateaus of 5-30 minutes rather than peaks.
+#'   `peakwidth` is drawn from, because on Orbitrap lipidomics and HILIC data
+#'   the zones wider than the gap were mostly baseline plateaus rather than
+#'   peaks.
 #' @param match_mz_tol,match_rt_tol Single positive numbers. The half-windows for
 #'   matching zones across files: m/z in Da, retention time in seconds (defaults
 #'   `0.015` and `30`).
-#' @param trim Single number in `(0, 1]`. The fraction of each *threshold*
-#'   distribution kept — `noise`, `width_scans`, `sn` and `height`. The rest is
+#' @param trim Single number in `(0, 1]`. The fraction kept of each *threshold*
+#'   distribution, `noise`, `width_scans`, `sn` and `height`. The rest is
 #'   dropped from one end, whichever is opposite the statistic that quantity is
 #'   summarised by (default `0.97`). The tolerance distributions are not
-#'   trimmed: their quantile already sets the tail aside.
+#'   trimmed, because their quantile already sets the tail aside.
 #' @param tolerance_quantile Single number in `(0, 1]`. The position taken from
 #'   each *tolerance* distribution, `ppm_step` and `mz_diff` (default `0.95`).
 #'   The lower peak-width bound is taken at `1 - tolerance_quantile`, the upper
@@ -76,14 +78,14 @@ checked <- function(check, name) {
 #'   The split matters because the two kinds of parameter fail differently. A
 #'   loose threshold only lets more candidates through, and downstream filtering
 #'   removes what does not reproduce. A loose tolerance changes how peaks are
-#'   built, which cannot be undone later: on a high-dynamic-range Orbitrap
-#'   dataset an over-wide `ppm` doubled the chromatographic peaks and returned
-#'   *fewer* features. Lower this when [check_estimates()] shows a tolerance
-#'   estimate sitting far above the bulk of its distribution.
+#'   built, which cannot be undone later. On Orbitrap lipidomics data an
+#'   over-wide `ppm` found many more chromatographic peaks and returned *fewer*
+#'   features. Lower `tolerance_quantile` when [check_estimates()] shows a
+#'   tolerance estimate sitting far above the bulk of its distribution.
 #'
-#'   This is taken directly from the untrimmed distribution rather than stacked
-#'   on `trim`. The two would otherwise compose: trimming to `0.97` and then
-#'   taking `0.95` of what remains lands at `0.9215`, not `0.95`.
+#'   The quantile is taken directly from the untrimmed distribution rather than
+#'   stacked on `trim`. Stacked, the two would compose, and trimming to `0.97`
+#'   and then taking `0.95` of what remains lands at `0.9215`, not `0.95`.
 #' @param tolerance_isolated Single `TRUE` or `FALSE`. When `TRUE`, the
 #'   *tolerance* distributions `ppm`, `ppm_step` and `mz_diff` are measured only
 #'   on isolated zones, those with no neighbour in the same mass bin within
@@ -95,24 +97,25 @@ checked <- function(check, name) {
 #'   across files for the instrument shifts (`mass_shift`, `rt_shift`), which
 #'   are tolerances too and are always measured on isolated zones.
 #'
-#'   The two settings answer the same problem and are meant to be used together.
-#'   On some data most measured zones are not chromatographic peaks at all: on a
-#'   polarity-switching HILIC run the median zone was 2 scans (1.2 s) wide, and
-#'   only 230 of 27,654 were isolated. Those zones set the tolerances. `ppm` came
-#'   out at 45 at the 95th percentile in every intensity decile, so no quantile
-#'   rescues it, and the upper peak-width bound (27 s) fell below the median width
-#'   of a real peak (~25 s), which made `CentWave` split broad peaks. Restricted to
-#'   isolated zones at least 5 scans wide, the same file gave a 95th-percentile
-#'   `ppm` of 2.7 and peak widths of 5-104 s. Isolation alone was not enough - the
-#'   isolated set still had a 95th-percentile `ppm` of 30 - because an isolated
-#'   2-scan blip is still a blip.
+#'   `tolerance_isolated` and `tolerance_min_scans` answer the same problem and
+#'   are meant to be used together. On some data most measured zones are not
+#'   chromatographic peaks at all. On an Orbitrap HILIC run the median zone was
+#'   only a couple of scans wide, few zones were isolated, and these blips set
+#'   the tolerances. Their 95th-percentile `ppm` was high in every intensity
+#'   decile, so no quantile rescued it. The upper peak-width bound sat barely
+#'   above the median width of a real peak, so nearly half the real peaks were
+#'   wider than the bound and `CentWave` split them. Restricted to isolated
+#'   zones at least 5 scans wide, the same file gave a far lower `ppm` and a
+#'   width range that spanned the real peaks (by the width rule of the time,
+#'   before the base width). Isolation alone was not enough, because an
+#'   isolated blip of two scans is still a blip.
 #'
-#'   That is why both are on by default. On a reversed-phase Orbitrap
-#'   lipidomics run the default zones were also blips (median 3 scans), giving
-#'   `ppm` 8-10 where known plasma lipids scatter at most about 3 ppm, and a
-#'   negative-mode `peakwidth` of 5-13 s against real base widths of 24-64 s. The
-#'   isolated zones of at least 5 scans gave 5 ppm in both polarities, which keeps
-#'   at least 99.2% of every known lipid's area.
+#'   Both settings are therefore on by default. On Orbitrap lipidomics data the
+#'   zones measured without either setting were also mostly blips. They gave a
+#'   `ppm` well above the scatter of the known compounds, and a `peakwidth` far
+#'   narrower than most known compounds' base widths. The isolated zones of at
+#'   least 5 scans gave a `ppm` that kept nearly all of every known compound's
+#'   area.
 #'
 #'   Only tolerances are restricted. The *threshold* distributions (`noise`,
 #'   `sn`, `height`, `width_scans`) keep every zone, because a loose threshold is
@@ -120,8 +123,8 @@ checked <- function(check, name) {
 #'   `tolerance_quantile`. Use [check_estimates()] to see whether a tolerance is
 #'   being set by the bulk of its distribution or by its tail.
 #'
-#'   Peak widths have since left isolation behind (see `width_noise_margin`) but
-#'   keep this minimum.
+#'   Peak widths no longer use isolation (see `width_noise_margin`) but keep
+#'   the scan minimum.
 #' @param width_noise_margin Single non-negative number. A zone's base width, at
 #'   5% of its apex, is measured only where that 5% level is at least this many
 #'   times its bin's noise cutoff (default `3`; `0` measures every zone whose
@@ -130,31 +133,33 @@ checked <- function(check, name) {
 #'   `peakwidth` is drawn from.
 #'
 #'   Too near the noise, a small peak's trace drops into the floor before its
-#'   real base and its width comes out too narrow. On polar Orbitrap data a
-#'   compound's M+1 isotope, its own peak shape at a few percent of the height,
-#'   measured 0.22-0.51 of the main peak's base width with its 5% level at or
-#'   under the floor, and 0.92-1.00 from three times above it. Isolation, which
-#'   chose these zones before, fails on a crowded run: on HILIC nearly every real
-#'   peak has a neighbour within `isolation_gap`, so the isolated zones were the
-#'   void and the column wash and set a lower bound of 9-14 s. With the margin
-#'   at 3 the lower bound came within 2 s of the narrowest known compounds' (5th
-#'   percentile of their base widths) on reversed-phase lipids and HILIC polar
-#'   metabolites, both polarities: 6, 4, 27 and 18 s against 5, 4, 29 and 20.
+#'   real base, and its width comes out too narrow. On Orbitrap HILIC data a
+#'   compound's M+1 isotope, which has the compound's peak shape at a few
+#'   percent of its height, measured well short of the main peak's base width
+#'   when the isotope's 5% level was at or under the floor, and close to the
+#'   full width when that level stood three times above the floor. Isolation,
+#'   which chose these zones before, fails on a crowded run. On a HILIC run
+#'   nearly every real peak has a neighbour within `isolation_gap`, so the
+#'   isolated zones were the void and the column wash, and they set too high a
+#'   lower bound. With the margin at 3, the lower bound came close to the 5th
+#'   percentile of the known compounds' base widths on Orbitrap lipidomics and
+#'   HILIC data in both polarities.
 #' @param width_quantile Single number in `(0, 1]`. The quantile of the base
 #'   widths the upper peak-width bound is drawn at (default `0.9`).
 #'
 #'   It sits below `tolerance_quantile` because the top of the width
-#'   distribution is not the widest peaks. A fifth of the measured zones hold
-#'   two resolved peaks at one mass, spanned as one, and on the fasting lipids
-#'   they were half the zones wider than the widest known compounds; no
-#'   threshold on the valley between them separated them cleanly. And
-#'   `CentWave` needs less than the widest peak: of 329 known lipid and polar
-#'   compound-files, the area integrated changed for 7 between the 75th, 90th
-#'   and 95th percentiles. Three needed the 90th; two were integrated past
-#'   their own base only at the 95th. What the bound does set is runtime:
-#'   `CentWave` transforms every mass trace at more wavelet scales, and pads it
-#'   further, the higher it is. The 95th percentile ran 1.4-1.7 times as long
-#'   as the 90th and found more duplicate peaks.
+#'   distribution is not the widest peaks. Some measured zones hold two
+#'   resolved peaks at one mass, spanned as one, and on Orbitrap lipidomics
+#'   data many of the zones wider than the widest known compound were of this
+#'   kind. No threshold on the valley between the two peaks separated these
+#'   zones cleanly. `CentWave` also needs less than the widest peak. On
+#'   Orbitrap lipidomics and HILIC data the area integrated for the known
+#'   compounds rarely changed between the 75th, 90th and 95th percentiles. A
+#'   few compounds needed the 90th, and at the 95th a few were integrated past
+#'   their own base. The bound does set the runtime, because the higher it is,
+#'   the more wavelet scales `CentWave` transforms every mass trace at, and the
+#'   further it pads the trace. The 95th percentile ran longer than the 90th
+#'   and found more duplicate peaks.
 #'
 #' @return A `pm_config` object.
 #'

@@ -16,29 +16,30 @@
 #' Three rules keep the walk on one ion, and all concern what it lets into the
 #' mass tolerance.
 #'
-#' * **The outlier is not kept.** The mass that ends the walk belongs to the
+#' * The walk drops the outlier that ends it. That mass belongs to the
 #'   neighbouring peak by the walk's own test, and as the most extreme value in
 #'   the set it would widen the standard deviation that `ppm` and `mz_diff` are
-#'   measured from. It is dropped before the walk stops.
-#' * **The intensity test reads the centroid taken.** A bin is `bin_width` wide
-#'   (0.05 Da), so on a crowded Orbitrap run it often holds a second ion. Read
-#'   on the bin's mean intensity, that ion would move the edge: a strong
-#'   neighbour holds the walk open past the end of the peak, and a weak one
-#'   closes it early. The test reads the intensity of the centroid the walk
-#'   collects, the one nearest `reference_mz`, so the edge belongs to the ion
-#'   measured. With one centroid in the bin, the usual case, the two are the same.
-#' * **A scan without the ion ends the walk.** Where the ion has no centroid at a
+#'   measured from.
+#' * The intensity test reads the centroid the walk takes. A bin is
+#'   `bin_width` wide (0.05 Da), so on a crowded Orbitrap run it often holds a
+#'   second ion. Read on the bin's mean intensity, that ion would move the edge,
+#'   because a strong neighbour holds the walk open past the end of the peak and
+#'   a weak one closes it early. The test reads the intensity of the centroid
+#'   the walk collects, the one nearest `reference_mz`, so the edge belongs to
+#'   the ion measured. With one centroid in the bin, the usual case, the two
+#'   intensities are the same.
+#' * A scan without the ion ends the walk. Where the ion has no centroid at a
 #'   scan but another ion in the bin does, the nearest centroid belongs to the
 #'   other ion, and taking it would walk on along that ion. A centroid farther
 #'   from `reference_mz` than `max_offset` is taken as a scan without the ion,
-#'   and the walk stops there as it does at an empty bin.
-#'   `measure_file()` sets `max_offset` per file with `resolved_half_gap()`:
-#'   half the narrowest separation at which that file resolves two ions. A
-#'   centroid that far out is nearer any neighbour so spaced than the ion. On the
-#'   fasting files that is 7-14 ppm (Orbitrap) and on the urine demo 23 ppm
-#'   (Q-TOF). There 90% of the walk's centroids lie within 1-3 and 10 ppm of the
-#'   reference, and the nearest other ion in the bin no closer than 12-22 and
-#'   54 ppm (1st percentile).
+#'   and the walk stops there as it does at an empty bin. `measure_file()` sets
+#'   `max_offset` per file with `resolved_half_gap()`, as half the narrowest
+#'   separation at which that file resolves two ions. A centroid that far out
+#'   is nearer any neighbour so spaced than the ion. On the urine demo files
+#'   (Q-TOF) `max_offset` is 23 ppm. On those files 90% of the walk's
+#'   centroids lie within 10 ppm of the reference, and the nearest other ion in
+#'   the bin lies no closer than 54 ppm (1st percentile). On Orbitrap data
+#'   `max_offset` and both distances are smaller.
 #'
 #' The rise test still reads `eic`, the bin's smoothed chromatogram, because the
 #' noise cutoff and the zones themselves come from that trace.
@@ -156,13 +157,14 @@ collect_zoi_masses <- function(
 #' one scan are two ions, so the gaps between neighbouring centroids show how
 #' close two ions can come and still be told apart. Their 1st percentile is
 #' taken as the narrowest such separation, as a fraction of m/z, and half of it
-#' returned: a centroid farther than that from an ion is nearer a neighbour at
-#' that separation than the ion itself.
+#' is returned, because a centroid farther than that from an ion is nearer a
+#' neighbour at that separation than the ion itself.
 #'
-#' The 1st percentile of all gaps came within half of that of the nearest other
-#' ion at the walk's own steps on the five datasets measured (urine 46 against
-#' 54 ppm, fasting 14-28 against 12-22 ppm), so it can be read from the scans
-#' without walking first. Zero gaps, duplicated m/z, are dropped.
+#' On every data set we measured, the 1st percentile of all gaps came within
+#' half of the 1st percentile of the distance to the nearest other ion at the
+#' walk's own steps (46 against 54 ppm on the urine demo files), so the
+#' separation can be read from the scans without walking first. Zero gaps, from
+#' duplicated m/z, are dropped.
 #'
 #' @param mz List with one numeric vector of m/z values per scan.
 #'

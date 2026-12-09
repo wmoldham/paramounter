@@ -1,10 +1,10 @@
 # check_estimates.R
 
 # Which point estimate each measured quantity turns into, and whether it governs
-# how a peak is built or only how many candidates pass. The `kind` is what tells
-# a user whether a distant estimate is a problem or the intended design, and it
-# also fixes the end of the distribution the estimate is drawn from: tolerances
-# from the upper end, thresholds from the lower.
+# how a peak is built or only how many candidates pass. The `kind` tells a user
+# whether a distant estimate is a problem or the intended design, and it also
+# fixes the end of the distribution the estimate is drawn from, the upper end
+# for tolerances and the lower end for thresholds.
 ESTIMATE_MAP <- list(
   ppm = list(field = "max_ppm", kind = "tolerance"),
   mz_diff = list(field = "max_mz_diff", kind = "tolerance"),
@@ -32,31 +32,31 @@ ESTIMATE_MAP <- list(
 #' the data. A large ratio means it is not.
 #'
 #' The `ppm` row reads `ppm_step`, each zone's largest step from its running
-#' mean m/z, because that is what the estimate is drawn from; its `median` is
-#' the step's, not the 2 SD's.
+#' mean m/z, because the `ppm` estimate is drawn from `ppm_step`; its `median`
+#' is the step's, not the 2 SD's.
 #'
 #' `mz_diff` is the one exception. Its estimate is rounded up to 0.01 Da for
-#' MS-DIAL, and on an Orbitrap that rounding alone puts it 10-34
-#' times above the median, whatever the data. So its ratio is computed from the
-#' value before rounding, the `tolerance_quantile`, while `estimate` still
-#' shows the rounded value MS-DIAL receives. Lowering `tolerance_quantile`
-#' lowers that ratio but rarely the
-#' rounded estimate.
+#' MS-DIAL, and that rounding alone puts it far above the median. On the urine
+#' demo files 0.01 Da is 6.8 times the median of 1.47 mDa, and on an Orbitrap,
+#' whose masses scatter less, the rounding puts it further above. Its ratio is
+#' therefore computed from the value before rounding, the `tolerance_quantile`,
+#' while `estimate` still shows the rounded value MS-DIAL receives. Lowering
+#' `tolerance_quantile` lowers that ratio but rarely the rounded estimate.
 #'
 #' Read the `kind` column before acting on a large ratio, because the two kinds
-#' fail differently:
+#' fail differently.
 #'
-#' * A **tolerance** governs how a peak is built. A loose one is not recoverable
-#'   later — it widens features and splits peaks that should have merged. On a
-#'   high-dynamic-range Orbitrap dataset a `ppm` of 46 against a median of 2
-#'   found twice the chromatographic peaks and produced *fewer* features than a
-#'   `ppm` of 10. Lower [pm_config]'s `tolerance_quantile` (`width_quantile`
-#'   for the peak width) when you see this.
-#' * A **threshold** governs how many candidates pass. A loose one only adds
-#'   candidates, and downstream filtering removes what does not reproduce. A
-#'   large ratio here is the method working as intended, and tightening it has
-#'   been measured to destroy real features. Leave these alone unless you have
-#'   evidence from your own data.
+#' * A **tolerance** governs how a peak is built. A loose tolerance cannot be
+#'   corrected later, because it widens features and splits peaks that should
+#'   have merged. On Orbitrap lipidomics data a `ppm` far above the median
+#'   found more chromatographic peaks and produced *fewer* features than a
+#'   tighter `ppm`. When a tolerance shows a large ratio, lower [pm_config]'s
+#'   `tolerance_quantile` (`width_quantile` for the peak width).
+#' * A **threshold** governs how many candidates pass. A loose threshold only
+#'   adds candidates, and downstream filtering removes what does not reproduce.
+#'   A large ratio for a threshold is the method working as intended, and
+#'   tightening a threshold lost real features when we measured it. Leave the
+#'   thresholds alone unless you have evidence from your own data.
 #'
 #' @param params A [universal_parameters] object from [paramounter()].
 #'
@@ -96,8 +96,8 @@ check_estimates <- function(params) {
   )
   middle <- vapply(d[quantity], stats::median, numeric(1), USE.NAMES = FALSE)
   ratio <- estimate / middle
-  # mz_diff's estimate is rounded up to 0.01 Da, which on an Orbitrap alone puts
-  # it 10-34 times above the median; its ratio reads the value before rounding
+  # mz_diff's estimate is rounded up to 0.01 Da, which alone puts it several
+  # times above the median, so its ratio reads the value before rounding
   mz <- quantity == "mz_diff"
   if (any(mz)) {
     ratio[mz] <- tolerance_upper(d$mz_diff, params@config) / middle[mz]

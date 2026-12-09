@@ -17,17 +17,16 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: William Oldham \email{wm.oldham@gmail.com} (\href{https://orcid.org/0000-0003-3029-4866}{ORCID})
+\strong{Maintainer}: William Oldham \email{wm.oldham@gmail.com} (\href{https://orcid.org/0000-0003-3029-4866}{ORCID}) [copyright holder]
 
 Authors:
 \itemize{
-  \item William Oldham \email{wm.oldham@gmail.com} (\href{https://orcid.org/0000-0003-3029-4866}{ORCID})
+  \item William Oldham \email{wm.oldham@gmail.com} (\href{https://orcid.org/0000-0003-3029-4866}{ORCID}) [copyright holder]
 }
 
 Other contributors:
 \itemize{
-  \item Jian Guo [copyright holder]
-  \item Tao Huan [copyright holder]
+  \item HuanLab (original Paramounter code and the demo data in inst/extdata; see inst/COPYRIGHTS) [copyright holder]
 }
 
 }
